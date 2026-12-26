@@ -37,14 +37,38 @@ for an example with a tooltip and a local term.
 
 ## Catalog settings
 
-| Setting | Location | Meaning |
-| --- | --- | --- |
-| `catalog` | Cargo package metadata | TOML file relative to the consuming package's `Cargo.toml`. `..` may locate shared sources. |
-| `translations-directory` | Catalog TOML | Locale folders relative to this TOML. It defaults to `"."`. |
-| `source-language` | Catalog TOML | Language defining message keys, references and argument annotations. |
-| `default-language` | Catalog TOML | Startup metadata emitted as `DEFAULT_LANGUAGE`. |
-| `inheritance` | `[locales.<tag>]` | `automatic` (default), `root` or `explicit`. |
-| `parent` | `[locales.<tag>]` | Direct parent locale for missing translations. |
+Here is a complete `localization.toml` for the [Get Started](../README.md#get-started)
+files. It adds Mexican Spanish with Spanish as its parent. Spanish must
+supply its own translations for ordinary messages.
+
+```toml
+translations-directory = "translations"
+source-language = "en"
+default-language = "en"
+
+[locales.es]
+inheritance = "root"
+
+[locales.es-MX]
+parent = "es"
+```
+
+Put the top-level settings before the first table. All values below are
+non-empty strings. Each optional `[locales.<tag>]` table configures one locale
+at build time. Use canonical locale tags such as `en` and `es-MX`.
+
+| Setting | Location | Required or default | Meaning |
+| --- | --- | --- | --- |
+| `source-language` | Top level | Required | Locale whose files define message keys, references and argument annotations. Its directory must exist. |
+| `default-language` | Top level | Required | Startup locale emitted as `DEFAULT_LANGUAGE`. It must have a directory or a locale table. |
+| `translations-directory` | Top level | `"."` | Path to the locale folders relative to `localization.toml`. |
+| `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](#choose-the-parent). Also accepts `"root"` and `"explicit"`. |
+| `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
+
+In `Cargo.toml`, set `catalog` under `[package.metadata.localization]` to the
+path of this file relative to the consuming package. That path can use `..`
+to reach shared sources. Inside `localization.toml`, `translations-directory`
+must be relative and cannot contain `..` components, backslashes, `:` or `#`.
 
 Omit `translations-directory` when `en/`, `es/` and the other locale folders sit
 beside the catalog TOML. The legacy `languages-directory` alias is accepted.
@@ -59,8 +83,8 @@ messages without a usable parent are errors.
 
 ## Choose the parent
 
-Put root settings before the first TOML table. Each `[locales.<tag>]`
-table can specify a direct `parent` and an `inheritance` mode.
+Each `[locales.<tag>]` table can specify a direct `parent` and an
+`inheritance` mode.
 
 | Mode | Where missing ordinary translations come from | Automatic parent for others |
 | --- | --- | --- |

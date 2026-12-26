@@ -108,6 +108,9 @@ source-language = "en"
 default-language = "en"
 ```
 
+See the [`localization.toml` reference](docs/configuration.md#catalog-settings)
+for a complete example, all settings and their defaults.
+
 **`assets/localizations/translations/en/presentation/hud.ftl`**
 
 ```ftl
