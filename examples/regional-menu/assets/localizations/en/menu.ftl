@@ -6,5 +6,5 @@ play = Play
 quit = Quit
 # $name (String) - Player name
 welcome = Welcome, { $name }!
--berry = mulberry
-harvest = Harvest: { -berry }
+-crop = potatoes
+harvest = You harvested { -crop }.

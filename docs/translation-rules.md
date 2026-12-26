@@ -59,12 +59,12 @@ a translation from its parent.
 
 ```ftl
 # @localeFilterType=include
-# @localeFilterList=|ru,ja|
+# @localeFilterList=|es,ja|
 title = The Long Way Home
 ```
 
-Russian and Japanese use ordinary translations. `ru-KZ` can inherit from
-`ru`. Other locales can omit `title` to keep the English title.
+Spanish and Japanese use ordinary translations. `es-MX` can inherit from
+`es`. Other locales can omit `title` to keep the English title.
 `include` is the default, so you can omit the `@localeFilterType` line.
 
 ### Keep the original in selected languages
@@ -81,13 +81,13 @@ If `es` translates the title and `es-MX` omits it, `es-MX` displays
 ## Match a locale range
 
 Use a single range such as `es-MX` or enclose a comma-separated list in
-vertical bars, for example `|ru,ja|`. The generator matches each range
+vertical bars, for example `|es,ja|`. The generator matches each range
 against the **target tag** using
 [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647.html#section-3.3.2).
 
 | Range | Matches | Example outside the range |
 | --- | --- | --- |
-| `ru` | `ru`, `ru-KZ` | `uk` |
+| `es` | `es`, `es-MX` | `pt` |
 | `es-419` | `es-419` | `es-MX`, even if its parent is `es-419` |
 | `*-CA` | `en-CA`, `fr-CA` | `fr-FR` |
 
@@ -112,8 +112,8 @@ Use [`origins`](cli.md#find-the-source-of-a-message) to locate a rule.
 ## Format the original in another language
 
 `@translate=no` keeps the template. Fluent still formats it in the target
-locale. A protected English `Welcome to { -brand }!` with a local Russian
-`-brand = Орбита` displays `Welcome to Орбита!`. Selectors also use the
+locale. A protected English `Welcome to { -brand }!` with a local Spanish
+`-brand = Órbita` displays `Welcome to Órbita!`. Selectors also use the
 target locale.
 
 ```ftl

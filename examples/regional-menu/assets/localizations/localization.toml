@@ -1,6 +1,6 @@
 translations-directory = "."
 source-language = "en"
-default-language = "ru-KZ"
+default-language = "es-MX"
 
-[locales.ru-KZ]
-parent = "ru"
+[locales.es-MX]
+parent = "es"

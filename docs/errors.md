@@ -134,7 +134,7 @@ use std::path::Path;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Path::new("assets/localizations/localization.toml");
-    let menu = fluent_typed_codegen::check(catalog, Some("ru-KZ"), Some("menu.ftl"))?;
+    let menu = fluent_typed_codegen::check(catalog, Some("es-MX"), Some("menu.ftl"))?;
     print!("{}", menu.render("origins", Some("quit")));
     if !menu.is_valid() {
         return Err("menu check failed".into());

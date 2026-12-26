@@ -16,10 +16,10 @@ fn embedded_menu_combines_the_original_parent_and_local_entries() {
 		lines,
 		[
 			"Orbit",
-			"Начать — Открыть",
-			"Выход",
-			"Привет, Ada!",
-			"Урожай: тутовник"
+			"Empezar — Jugar una partida",
+			"Salir",
+			"¡Hola, Ada!",
+			"Has cosechado papas."
 		]
 	);
 }

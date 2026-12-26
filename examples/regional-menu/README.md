@@ -1,8 +1,9 @@
 # A regional menu with two local changes
 
-The Russian menu says `Играть` and calls a mulberry `шелковица`. The
-`ru-KZ` menu uses `Начать` and `тутовник`. Its translator only needs to
-supply one button with a tooltip and one term.
+The game tells players they harvested potatoes. The Spanish menu says
+`Has cosechado patatas.` In Mexican Spanish, the same line reads
+`Has cosechado papas.` The translator changes one term and reuses
+the entire sentence. The only other change is the Play button and its tooltip.
 
 From the root of this repository, run the example with Rust 1.95 or newer.
 
@@ -12,10 +13,10 @@ cargo run --locked --manifest-path examples/regional-menu/Cargo.toml
 
 ```text
 Orbit
-Начать — Открыть
-Выход
-Привет, Ada!
-Урожай: тутовник
+Empezar — Jugar una partida
+Salir
+¡Hola, Ada!
+Has cosechado papas.
 ```
 
 The example embeds the translations. You can run it without the CLI or
@@ -32,23 +33,23 @@ isolation marks around `Ada`.
 ## Where each line comes from
 
 [`localization.toml`](assets/localizations/localization.toml) sets English
-as the source, Russian as the parent of `ru-KZ` and `ru-KZ` as the startup
+as the source, Spanish as the parent of `es-MX` and `es-MX` as the startup
 locale. Compare the [English original](assets/localizations/en/menu.ftl),
-[Russian translation](assets/localizations/ru/menu.ftl) and
-[regional overrides](assets/localizations/ru-KZ/menu.ftl).
+[Spanish translation](assets/localizations/es/menu.ftl) and
+[regional overrides](assets/localizations/es-MX/menu.ftl).
 
 | Output | Why it appears |
 | --- | --- |
 | Orbit | English marks `product` with [`@translate=no`](../../docs/translation-rules.md#keep-the-original). Both other files omit it. |
-| Начать — Открыть | The region defines `play` and its `.tooltip` together. The program prints them side by side. |
-| Выход | The region omits `quit`, so the build takes the Russian definition. |
-| Привет, Ada! | The inherited `welcome` uses the name passed by [`main.rs`](src/main.rs). |
-| Урожай: тутовник | Russian supplies `harvest = Урожай: { -berry }`. Fluent resolves `-berry` from the regional file. |
+| Empezar — Jugar una partida | The region defines `play` and its `.tooltip` together. The program prints them side by side. |
+| Salir | The region omits `quit`, so the build takes the Spanish definition. |
+| ¡Hola, Ada! | The inherited `welcome` uses the name passed by [`main.rs`](src/main.rs). |
+| Has cosechado papas. | The region inherits `harvest` from `es` and supplies its own term, `-crop = papas`. |
 
 [`build.rs`](build.rs) prepares a complete menu for each locale. At runtime
-the program reads just the selected menu. To try an edit, change `-berry`
-in the regional file and run the same command again. Only the last line
-changes. Restore the original spelling before running the example tests.
+the program reads just the selected menu. Remove `-crop = papas` from the
+regional file and run the same command again. Only the last line changes
+to `Has cosechado patatas.` Restore the term before running the tests.
 
 ## Try the parent settings
 
@@ -57,24 +58,24 @@ and work in `examples/regional-menu` in a copy of the checkout. Start each
 section with the original example files.
 
 ```sh
-cargo fluent-codegen origins --locale ru-KZ --key quit
-cargo fluent-codegen summary --locale ru-KZ
+cargo fluent-codegen origins --locale es-MX --key quit
+cargo fluent-codegen summary --locale es-MX
 ```
 
-The first command points to `assets/localizations/ru/menu.ftl:3`. The
+The first command points to `assets/localizations/es/menu.ftl:3`. The
 second counts one local, three inherited and one original message.
 The tooltip and term add no messages to the total.
 
-1. In [the TOML](assets/localizations/localization.toml), remove `parent = "ru"`
-   but leave `[locales.ru-KZ]`. Automatic selection still finds `ru`.
+1. In [the TOML](assets/localizations/localization.toml), remove `parent = "es"`
+   but leave `[locales.es-MX]`. Automatic selection still finds `es`.
    Repeat the first command to see the link.
 2. Add `inheritance = "root"` to that table and run `cargo fluent-codegen check`.
    The missing `quit`, `welcome` and `harvest` now cause errors. The source
    rule still supplies `product`. Restore the original table.
-3. Add `quit = Выход` to `assets/localizations/ru-KZ/menu.ftl`. Run
+3. Add `quit = Salir` to `assets/localizations/es-MX/menu.ftl`. Run
    `cargo fluent-codegen copies --key quit` and repeat the summary. It now
    counts two local, two inherited and one original message. This copy
-   keeps its wording even if `ru` changes.
+   keeps its wording even if `es` changes.
 
 See [Locale inheritance](../../docs/locale-inheritance.md) for choosing
 between `automatic`, `root` and `explicit` in a larger project.
@@ -86,10 +87,10 @@ to [export complete files](../../docs/cli.md#export-complete-files) to a fresh d
 
 ```sh
 cargo fluent-codegen export --destination delivery
-cargo run --locked -- delivery/ru-KZ/menu.ftl
+cargo run --locked -- delivery/es-MX/menu.ftl
 ```
 
-Compare `delivery/ru-KZ/menu.ftl` with the three-line regional source.
+Compare `delivery/es-MX/menu.ftl` with the three-line regional source.
 The export contains all five messages and the term. The product comment
 remains, and the processed directive is gone. The output matches the
 embedded run. With a path argument, [`main.rs`](src/main.rs) passes
@@ -106,18 +107,18 @@ sources. The commands below use a POSIX shell.
 ```sh
 cargo build --locked --target-dir target
 cargo fluent-codegen export --destination baseline
-./target/debug/regional-menu baseline/ru-KZ/menu.ftl
+./target/debug/regional-menu baseline/es-MX/menu.ftl
 ```
 
-1. Change `quit = Выход` to `quit = Выйти` in `assets/localizations/ru/menu.ftl`.
+1. Change `quit = Salir` to `quit = Salir del juego` in `assets/localizations/es/menu.ftl`.
    Export again with `cargo fluent-codegen export --destination wording`.
-   Run `./target/debug/regional-menu wording/ru-KZ/menu.ftl`. The same binary
-   now prints `Выйти`.
+   Run `./target/debug/regional-menu wording/es-MX/menu.ftl`. The same binary
+   now prints `Salir del juego`.
 2. Rename `$name` to `$player` in the English annotation and in the English
-   and Russian `welcome` messages. Run
+   and Spanish `welcome` messages. Run
    `cargo fluent-codegen export --destination renamed`. The new sources
    agree, so the export succeeds.
-3. Run `./target/debug/regional-menu renamed/ru-KZ/menu.ftl`. The old binary
+3. Run `./target/debug/regional-menu renamed/es-MX/menu.ftl`. The old binary
    rejects `welcome` because it still expects `$name`. Rebuild the application
    to adopt the new contract.
 
@@ -129,7 +130,7 @@ to check the full set with the deployed schema.
 ## Repair a broken translation
 
 In a fresh copy of `examples/regional-menu`, delete only the `.tooltip`
-line from `assets/localizations/ru-KZ/menu.ftl`. Add these two files.
+line from `assets/localizations/es-MX/menu.ftl`. Add these two files.
 
 **`assets/localizations/en/profile.ftl`**
 
@@ -138,37 +139,37 @@ line from `assets/localizations/ru-KZ/menu.ftl`. Add these two files.
 welcome = Welcome, { $name }!
 ```
 
-**`assets/localizations/ru/profile.ftl`**
+**`assets/localizations/es/profile.ftl`**
 
 ```ftl
-welcome = Привет, { $who }!
+welcome = ¡Hola, { $who }!
 ```
 
 Run [`cargo fluent-codegen check`](../../docs/cli.md#build-the-command). It reports both errors together.
 
 | File to fix | Expected by | Affected locales |
 | --- | --- | --- |
-| `ru-KZ/menu.ftl:1` lacks `play.tooltip` | `en/menu.ftl:4` | `ru-KZ` |
-| `ru/profile.ftl:1:21` uses `$who` instead of `$name` | `en/profile.ftl:2` | `ru`, `ru-KZ` |
+| `es-MX/menu.ftl:1` lacks `play.tooltip` | `en/menu.ftl:4` | `es-MX` |
+| `es/profile.ftl:1:20` uses `$who` instead of `$name` | `en/profile.ftl:2` | `es`, `es-MX` |
 
 The profile error appears once because both locales share a definition.
-Restore the indented `.tooltip = Открыть` line under `play`. Alternatively,
-remove the whole local `play` message to inherit the Russian button and tooltip.
+Restore the indented `.tooltip = Jugar una partida` line under `play`. Alternatively,
+remove the whole local `play` message to inherit the Spanish button and tooltip.
 
 ```sh
-cargo fluent-codegen check --locale ru-KZ --module menu.ftl
-cargo fluent-codegen check --locale ru-KZ
+cargo fluent-codegen check --locale es-MX --module menu.ftl
+cargo fluent-codegen check --locale es-MX
 ```
 
 The first check passes. The second still reports the profile. Replace
-`$who` with `$name` in `ru/profile.ftl` and run `cargo fluent-codegen check`
+`$who` with `$name` in `es/profile.ftl` and run `cargo fluent-codegen check`
 again. Both modules now pass. Rebuild before using the added module.
 
 ## Return one source file
 
 Send the translator the matching CLI executable and a snapshot of
 `assets/localizations/`. Agree on the source revision and ask for edits
-only to `ru-KZ/menu.ftl`. Keeping other folders in the snapshot preserves
+only to `es-MX/menu.ftl`. Keeping other folders in the snapshot preserves
 automatic parent selection.
 
 The translator can [check the menu without Cargo](../../docs/cli.md#check-without-cargo)

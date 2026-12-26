@@ -118,11 +118,25 @@ A local message replaces its value **and all its attributes**. If `play`
 has a `.tooltip`, translate both together or omit `play` to inherit both.
 A local value with a missing tooltip fails validation.
 
-Fluent resolves terms in the assembled target module. For example, an
-inherited `harvest = Урожай: { -berry }` displays `Урожай: тутовник` when
-the region defines `-berry = тутовник`. Review grammar after overriding a
-term. Replacing `груша` with `яблоко` in `Спелая { -fruit }` also requires
-changing `Спелая` to `Спелое`. Structural checks cannot catch this.
+Fluent resolves terms in the assembled target module. The
+[Spanish menu](../examples/regional-menu/assets/localizations/es/menu.ftl)
+defines the harvest message below. The
+[Mexican Spanish menu](../examples/regional-menu/assets/localizations/es-MX/menu.ftl)
+inherits the sentence and overrides `-crop`.
+
+```ftl
+harvest = Has cosechado { -crop }.
+```
+
+| Locale | Term | Result |
+| --- | --- | --- |
+| `es` | `-crop = patatas` | Has cosechado patatas. |
+| `es-MX` | `-crop = papas` | Has cosechado papas. |
+
+Check agreement when a term changes gender or number. For example, changing
+`patatas` to `tomates` in `Las { -crop } están listas.` also requires changing
+the message to `Los { -crop } están listos.` Structural checks cannot catch
+that grammar error.
 
 The generator keeps local terms and follows term references from retained
 definitions, including attributes and nested terms. It checks those terms

@@ -39,8 +39,8 @@ them on the [regional menu](../examples/regional-menu/README.md), run
 
 ```sh
 cargo fluent-codegen check
-cargo fluent-codegen check --locale ru-KZ
-cargo fluent-codegen check --locale ru-KZ --module menu.ftl
+cargo fluent-codegen check --locale es-MX
+cargo fluent-codegen check --locale es-MX --module menu.ftl
 ```
 
 With no subcommand, `cargo fluent-codegen` runs `check`. A successful
@@ -71,18 +71,18 @@ replaced locally can escape a scoped check. Run a full check before delivery.
 ## Find the source of a message
 
 ```sh
-cargo fluent-codegen origins --locale ru-KZ --key quit
+cargo fluent-codegen origins --locale es-MX --key quit
 ```
 
 In the regional menu, the relevant line looks like this, with the path shortened.
 
 ```text
-ru-KZ/menu.ftl quit Inherited …/ru/menu.ftl:3 [ru-KZ -> ru]
+es-MX/menu.ftl quit Inherited …/es/menu.ftl:3 [es-MX -> es]
 ```
 
-Paths here start at `assets/localizations/`. Edit `ru/menu.ftl` on line 3
-to change the shared wording. To change only `ru-KZ`, add `quit` to
-`ru-KZ/menu.ftl`.
+Paths here start at `assets/localizations/`. Edit `es/menu.ftl` on line 3
+to change the shared wording. To change only `es-MX`, add `quit` to
+`es-MX/menu.ftl`.
 
 `tree` and `origins` currently show the same parent links and entry details.
 `Local` means the target defines the entry. `Inherited` names a parent.
@@ -97,7 +97,7 @@ identifier across matching modules. It leaves the validation scope intact.
 
 ```sh
 cargo fluent-codegen copies --key quit
-cargo fluent-codegen summary --locale ru-KZ
+cargo fluent-codegen summary --locale es-MX
 ```
 
 `copies` lists explicit entries equivalent to what would replace them
@@ -121,7 +121,7 @@ directory and build output. Export validates one full catalog. Select a single p
 key filters are unavailable for export.
 
 The output contains only complete FTL files at `<locale>/<module>.ftl`.
-For example, `delivery/ru-KZ/menu.ftl` contains the inherited messages
+For example, `delivery/es-MX/menu.ftl` contains the inherited messages
 and can be loaded alone. When using a file manifest, ship a copy of the
 TOML with the correct relative layout. With `translations-directory = "."`,
 place it in `delivery/` beside the language folders.
@@ -140,7 +140,7 @@ a copy of the TOML and locale directories. From the folder containing
 
 ```sh
 cargo-fluent-codegen --version
-cargo-fluent-codegen check --catalog localization.toml --locale ru-KZ --module menu.ftl
+cargo-fluent-codegen check --catalog localization.toml --locale es-MX --module menu.ftl
 ```
 
 The version identifies the executable running the check. Agree on the
