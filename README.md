@@ -95,23 +95,23 @@ Create these files inside `localization-demo`.
 ```text
 assets/localizations/
 ├── localization.toml
-└── translations/
-    ├── en/presentation/hud.ftl
-    └── es/presentation/hud.ftl
+├── en/presentation/hud.ftl
+└── es/presentation/hud.ftl
 ```
 
 **`assets/localizations/localization.toml`**
 
 ```toml
-translations-directory = "translations"
+translations-directory = "."
 source-language = "en"
 ```
 
-Omit `default-language` to use `source-language` at startup.
+Both settings are required. `"."` tells the generator to look for `en/` and
+`es/` beside `localization.toml`. The startup language defaults to `source-language`.
 See the [`localization.toml` reference](docs/configuration.md#catalog-settings)
 for a complete example, all settings and their defaults.
 
-**`assets/localizations/translations/en/presentation/hud.ftl`**
+**`assets/localizations/en/presentation/hud.ftl`**
 
 ```ftl
 title = Dashboard
@@ -119,7 +119,7 @@ title = Dashboard
 greeting = Hello, { $name }!
 ```
 
-**`assets/localizations/translations/es/presentation/hud.ftl`**
+**`assets/localizations/es/presentation/hud.ftl`**
 
 ```ftl
 title = Panel
@@ -217,7 +217,7 @@ Validate ICU's documented operand limits for unconstrained input precision.
 ### ICU example
 
 These snippets use the [runnable example](examples/minimal/src/main.rs),
-which includes a [Russian catalog](examples/minimal/assets/localizations/translations/ru/numbers.ftl)
+which includes a [Russian catalog](examples/minimal/assets/localizations/ru/numbers.ftl)
 and a `plural_key` helper. The example calls the generator `l10n` in Cargo.
 It adds the following ICU dependencies to the application.
 

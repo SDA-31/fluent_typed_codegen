@@ -27,6 +27,18 @@ ICU4X fallback data. Normal `runtime` consumers need no new features.
 
 ## Review your catalogs
 
+**Breaking change.** The generator, CLI and runtime manifest parser now require
+an explicit translation directory. If you previously omitted the key, add
+this line at the top of `localization.toml`, before any table headers.
+
+```toml
+translations-directory = "."
+```
+
+This keeps locale folders beside the TOML file. Keep existing paths such as
+`translations-directory = "translations"` if your project uses a subdirectory.
+The legacy `languages-directory` alias still works. Specify only one key.
+
 Existing `default-language` values still work. If the startup and source
 languages match, you can omit `default-language` once every tool and runtime
 that reads this TOML uses 0.4.0 or later. Older parsers require the key.

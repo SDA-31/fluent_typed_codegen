@@ -43,8 +43,9 @@ catalog = "assets/localizations/localization.toml"
 ```
 
 The path is relative to the consuming package's `Cargo.toml`. `../` can locate
-shared sources outside that package. `translations-directory` remains relative
-to the TOML; its directory restrictions and legacy alias are unchanged.
+shared sources outside that package. In `localization.toml`, the
+[required translation directory](migration-0.3.0.md#review-your-catalogs)
+is relative to that file. Use `translations-directory = "."` for adjacent locale folders.
 
 For direct generator calls, remove `Settings::asset_root` and use
 `Settings { catalog: "assets/localizations/localization.toml".into() }`.

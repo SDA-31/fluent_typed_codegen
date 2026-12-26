@@ -23,7 +23,7 @@ Run `cargo check`. The build now includes `texts::Locale::EsMx` even
 without an `es-MX` folder. It takes both `title` and `greeting` from `es`.
 
 To change just the title, create
-`assets/localizations/translations/es-MX/presentation/hud.ftl`.
+`assets/localizations/es-MX/presentation/hud.ftl`.
 
 ```ftl
 title = Tablero
@@ -44,7 +44,7 @@ Spanish, which inherits from Spanish. Spanish supplies its own translations
 for ordinary messages.
 
 ```toml
-translations-directory = "translations"
+translations-directory = "."
 source-language = "en"
 default-language = "es-MX"
 
@@ -61,9 +61,9 @@ at build time. Use canonical locale tags such as `en` and `es-MX`.
 
 | Setting | Location | Required or default | Meaning |
 | --- | --- | --- | --- |
+| `translations-directory` | Top level | Required | Path to the locale folders relative to `localization.toml`. Use `"."` for folders beside the file. |
 | `source-language` | Top level | Required | Locale whose files define message keys, references and argument annotations. Its directory must exist. |
 | `default-language` | Top level | Value of `source-language` | Startup locale emitted as `DEFAULT_LANGUAGE`. It must have a directory or a locale table. |
-| `translations-directory` | Top level | `"."` | Path to the locale folders relative to `localization.toml`. |
 | `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](#choose-the-parent). Also accepts `"root"` and `"explicit"`. |
 | `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
 
@@ -72,10 +72,11 @@ path of this file relative to the consuming package. That path can use `..`
 to reach shared sources. Inside `localization.toml`, `translations-directory`
 must be relative and cannot contain `..` components, backslashes, `:` or `#`.
 
-Omit `translations-directory` when `en/`, `es/` and the other locale folders sit
-beside the catalog TOML. The legacy `languages-directory` alias is accepted.
-Specifying both names is an error. The generator skips hidden directories
-such as `.history` at every level. Symbolic links are unsupported.
+For `en/` and `es/` beside the TOML, set `translations-directory = "."`.
+For `ftl/en/` and `ftl/es/`, set `translations-directory = "ftl"`.
+The legacy alias `languages-directory` still works. Specify exactly one of
+the two keys. The generator treats each visible subdirectory as a locale,
+skips hidden directories such as `.history` and rejects symbolic links.
 
 In this example, `texts::DEFAULT_LANGUAGE` is `"es-MX"`. Omit `default-language`
 and it becomes `"en"`. An empty value is an error. In both cases,

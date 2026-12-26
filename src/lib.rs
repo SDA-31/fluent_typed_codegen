@@ -60,10 +60,11 @@
 //! # Add translations
 //!
 //! Create `assets/localizations/localization.toml` at the package-relative
-//! `catalog` path. Its translation directory is relative to this TOML file.
+//! `catalog` path. Both settings below are required. The dot tells the
+//! generator to look for locale folders beside this TOML file.
 //!
 //! ```toml
-//! translations-directory = "translations"
+//! translations-directory = "."
 //! source-language = "en"
 //! ```
 //!
@@ -71,7 +72,7 @@
 //! Your application chooses the locale to load. `Locale::default()` always
 //! identifies the source language.
 //!
-//! In `assets/localizations/translations/en/presentation/hud.ftl`, supply
+//! In `assets/localizations/en/presentation/hud.ftl`, supply
 //! argument annotations in the source language.
 //!
 //! ```ftl
@@ -80,7 +81,7 @@
 //! greeting = Hello, { $name }!
 //! ```
 //!
-//! Put the Spanish translation in `assets/localizations/translations/es/presentation/hud.ftl`.
+//! Put the Spanish translation in `assets/localizations/es/presentation/hud.ftl`.
 //!
 //! ```ftl
 //! title = Panel

@@ -140,6 +140,12 @@ impl fmt::Display for ConfigError {
 			Self::MissingLocalizationTable => {
 				f.write_str("missing [package.metadata.localization] in Cargo.toml")
 			}
+			Self::InvalidField {
+				field: ConfigField::TranslationsDirectory,
+				reason: FieldError::Missing,
+			} => f.write_str(
+				"missing required field `translations-directory`. Use `translations-directory = \".\"` for locale folders beside the TOML file",
+			),
 			Self::InvalidField { field, reason } => write!(
 				f,
 				"localization.{field} must be a nonempty string ({reason})"

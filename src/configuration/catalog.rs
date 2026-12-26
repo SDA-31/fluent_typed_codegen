@@ -17,8 +17,8 @@ use toml_edit::{DocumentMut, Table};
 /// rebuilding; changing explicitly embedded translations requires a rebuild.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogConfig {
-	/// Resolved `translations-directory`, relative to the configuration file.
-	/// Defaults to `.`; `languages-directory` is accepted as a legacy TOML alias.
+	/// Required `translations-directory`, relative to the configuration file.
+	/// Use `.` for locale folders beside the file.
 	pub languages_directory: PathBuf,
 	/// Canonical locale code whose messages and annotations define the typed API.
 	pub source_language: String,
@@ -34,9 +34,9 @@ impl CatalogConfig {
 	/// `source-language` is required. If you omit `default-language`, the startup
 	/// locale matches the source. Both fields must be non-empty strings when present.
 	///
-	/// `translations-directory` is optional and defaults to `.` (locale folders
-	/// beside the TOML). The legacy `languages-directory` key is also accepted;
-	/// specifying both keys is an error, even when their values match.
+	/// Set `translations-directory` to the folder containing the locale directories.
+	/// The legacy `languages-directory` key is also accepted. Providing both keys
+	/// or omitting both is an error.
 	///
 	/// # Errors
 	/// Returns a diagnostic for invalid TOML, missing or invalid recognized fields,
@@ -45,7 +45,10 @@ impl CatalogConfig {
 	///
 	/// ```
 	/// use fluent_typed_codegen::CatalogConfig;
-	/// let config = CatalogConfig::parse("source-language = 'en'")?;
+	/// let config = CatalogConfig::parse(r#"
+	/// translations-directory = "."
+	/// source-language = "en"
+	/// "#)?;
 	/// assert_eq!(config.default_language, "en");
 	/// assert_eq!(config.languages_directory, std::path::Path::new("."));
 	/// # Ok::<(), fluent_typed_codegen::ConfigError>(())
@@ -85,9 +88,8 @@ fn translations_directory(table: &Table) -> Result<String, ConfigError> {
 		table.contains_key("languages-directory"),
 	) {
 		(true, true) => Err(ConfigError::ConflictingDirectories),
-		(true, false) => string_field(table, ConfigField::TranslationsDirectory),
 		(false, true) => string_field(table, ConfigField::LanguagesDirectory),
-		(false, false) => Ok(".".into()),
+		(_, false) => string_field(table, ConfigField::TranslationsDirectory),
 	}
 }
 

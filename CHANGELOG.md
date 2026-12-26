@@ -31,6 +31,9 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 - **Breaking** — stricter validation rejects broken references and cycles in
   unused local terms, colliding message and term names, and translations
   that remove a structured accessor promised by the original.
+- **Breaking** — `localization.toml` now requires `translations-directory` or its
+  legacy alias `languages-directory`. Use `translations-directory = "."` for
+  locale folders beside the TOML file.
 - [`default-language`](docs/configuration.md#catalog-settings) is now optional.
   When omitted, the generator and runtime manifest use `source-language`.
 - Embedded manifests use complete prepared FTL. Package exported modules for

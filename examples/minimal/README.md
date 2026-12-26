@@ -4,8 +4,9 @@ This example builds the generator directly from the repository checkout.
 
 A complete Rust application using a generated translation API. The default greeting
 and documentation are English; Spanish and Russian translations are included.
-Catalogs live under `assets/localizations/translations/{en,es,ru}/` with matching
-module paths. Generated files stay in Cargo OUT_DIR.
+The `en/`, `es/` and `ru/` folders sit beside `assets/localizations/localization.toml`,
+so the required `translations-directory` is `"."`. All three languages use the
+same module paths. Generated files stay in Cargo's `OUT_DIR`.
 
 Start with [main.rs](src/main.rs) for typed calls and ICU formatting, then
 [build.rs](build.rs) for the explicit generation step. Regression checks live

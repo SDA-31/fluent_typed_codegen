@@ -85,7 +85,7 @@ to the constructor.
 fluent_typed_codegen::translations!(pub mod texts);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let bytes = std::fs::read("assets/localizations/translations/en/presentation/hud.ftl")?;
+    let bytes = std::fs::read("assets/localizations/en/presentation/hud.ftl")?;
     let hud = texts::presentation::Hud::new(texts::Locale::En, bytes)?;
     println!("{}", hud.msg_greeting("Ada"));
     Ok(())
@@ -106,7 +106,7 @@ language, so one pair is its complete module set:
 fluent_typed_codegen::translations!(pub mod texts);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let source = std::fs::read_to_string("assets/localizations/translations/en/presentation/hud.ftl")?;
+    let source = std::fs::read_to_string("assets/localizations/en/presentation/hud.ftl")?;
     let translations = texts::Translations::from_modules(
         texts::Locale::En,
         &[(texts::presentation::Hud::PATH, source.as_str())],
@@ -131,8 +131,8 @@ compiled locale**. For the README's English/Spanish setup:
 fluent_typed_codegen::translations!(pub mod texts);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let english = std::fs::read_to_string("assets/localizations/translations/en/presentation/hud.ftl")?;
-    let spanish = std::fs::read_to_string("assets/localizations/translations/es/presentation/hud.ftl")?;
+    let english = std::fs::read_to_string("assets/localizations/en/presentation/hud.ftl")?;
+    let spanish = std::fs::read_to_string("assets/localizations/es/presentation/hud.ftl")?;
     let languages = texts::Translations::load_all(&[
         (texts::Locale::En, texts::presentation::Hud::PATH, english.as_str()),
         (texts::Locale::Es, texts::presentation::Hud::PATH, spanish.as_str()),
@@ -264,7 +264,7 @@ it. It still parses the input and uses temporary memory. This recipe needs no
 fluent_typed_codegen::translations!(pub mod texts);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let bytes = std::fs::read("assets/localizations/translations/en/presentation/hud.ftl")?;
+    let bytes = std::fs::read("assets/localizations/en/presentation/hud.ftl")?;
     texts::presentation::Hud::validate(&bytes)?;
     println!("The HUD translation matches the compiled contract.");
     Ok(())

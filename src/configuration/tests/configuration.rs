@@ -27,7 +27,8 @@ fn parents_merge_declarations_with_directories_without_changing_the_manifest() {
 
 #[test]
 fn parents_validate_locale_tables_and_field_names_only_during_preparation() {
-	let original = "source-language = 'en'\ndefault-language = 'en'\n";
+	let original =
+		"translations-directory = '.'\nsource-language = 'en'\ndefault-language = 'en'\n";
 	let config = CatalogConfig::parse(original).unwrap();
 	let folders = directories(&["en"]);
 
@@ -182,14 +183,15 @@ fn catalog_configuration_is_real_strict_toml() {
 }
 
 #[test]
-fn catalog_directory_defaults_to_siblings_and_accepts_a_legacy_alias() {
+fn catalog_directory_is_required_and_accepts_a_legacy_alias() {
 	let source = "source-language = 'en'\ndefault-language = 'es'\n";
-	let implicit = CatalogConfig::parse(source).unwrap();
-	assert_eq!(implicit.languages_directory, std::path::Path::new("."));
+	let error = CatalogConfig::parse(source).unwrap_err().to_string();
+
+	assert!(error.contains("translations-directory = \".\""), "{error}");
 
 	for key in ["translations-directory", "languages-directory"] {
 		let explicit = CatalogConfig::parse(&format!("{source}{key} = '.'\n")).unwrap();
-		assert_eq!(implicit, explicit);
+		assert_eq!(explicit.languages_directory, std::path::Path::new("."));
 
 		let nested = CatalogConfig::parse(&format!("{source}{key} = 'translations'\n")).unwrap();
 		assert_eq!(

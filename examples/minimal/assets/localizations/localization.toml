@@ -1,2 +1,2 @@
-translations-directory = "translations"
+translations-directory = "."
 source-language = "en"

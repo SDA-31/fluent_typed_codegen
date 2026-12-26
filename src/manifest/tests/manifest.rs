@@ -6,14 +6,14 @@ use std::{borrow::Cow, path::Path};
 fn only_an_omitted_default_language_uses_the_source_language() {
 	use crate::{ConfigError, ConfigField, FieldError};
 
-	let source = "source-language = 'pt-BR'";
+	let source = "translations-directory = '.'\nsource-language = 'pt-BR'";
 	let implicit = CatalogConfig::parse(source).unwrap();
 	let explicit = CatalogConfig::parse(&format!("{source}\ndefault-language = 'pt-BR'")).unwrap();
 
 	assert_eq!(implicit.default_language, "pt-BR");
 	assert_eq!(implicit, explicit);
 	assert!(matches!(
-		CatalogConfig::parse("default-language = 'es'"),
+		CatalogConfig::parse("translations-directory = '.'\ndefault-language = 'es'"),
 		Err(ConfigError::InvalidField {
 			field: ConfigField::SourceLanguage,
 			reason: FieldError::Missing,
@@ -268,9 +268,35 @@ fn logical_requests_and_manual_configuration_cannot_escape_their_root() {
 
 #[cfg(feature = "manifest")]
 #[test]
+fn file_manifests_require_an_explicit_translation_directory() {
+	use crate::{ConfigError, ConfigField, FieldError};
+
+	for source in [
+		"source-language = 'en'",
+		"source-language = 'en'\ndefault-language = 'fr'",
+		"source-language = 'en'\ntranslation-directory = '.'",
+	] {
+		let error = LocalizationManifest::parse(source, "localization.toml").unwrap_err();
+
+		assert!(matches!(
+			error,
+			ManifestError::Config {
+				source: ConfigError::InvalidField {
+					field: ConfigField::TranslationsDirectory,
+					reason: FieldError::Missing,
+				},
+			}
+		));
+	}
+}
+
+#[cfg(feature = "manifest")]
+#[test]
 fn parsing_contract_performs_no_io_and_preserves_host_origin() {
-	let source = "source-language = 'en'\ndefault-language = 'fr'\n";
+	let source = "translations-directory = '.'\nsource-language = 'en'\ndefault-language = 'fr'\n";
 	let manifest = LocalizationManifest::parse(source, "memory://pack/catalog.toml").unwrap();
+
+	assert_eq!(manifest.config().languages_directory, Path::new("."));
 	assert_eq!(
 		manifest.file_path(),
 		Some(Path::new("memory://pack/catalog.toml"))

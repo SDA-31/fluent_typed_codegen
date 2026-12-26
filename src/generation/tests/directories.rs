@@ -1,9 +1,9 @@
 use super::{Fixture, configuration, settings};
-use crate::generate;
+use crate::{BuildError, ConfigError, ConfigField, FieldError, generate};
 use std::fs;
 
 #[test]
-fn omitted_directory_generates_from_locale_folders_beside_the_definition() {
+fn sibling_locale_folders_require_an_explicit_directory() {
 	let fixture = Fixture::new();
 	let settings = settings();
 	let output = fixture.0.join("target/generated");
@@ -16,8 +16,22 @@ fn omitted_directory_generates_from_locale_folders_beside_the_definition() {
 		);
 	}
 
+	fixture.write("data/strings/localization.toml", source);
+	let error = generate(&fixture.0, &output, &settings).unwrap_err();
+
+	assert!(matches!(
+		error,
+		BuildError::Config {
+			source: ConfigError::InvalidField {
+				field: ConfigField::TranslationsDirectory,
+				reason: FieldError::Missing,
+			},
+			..
+		}
+	));
+	assert!(!output.exists());
+
 	for directory in [
-		"",
 		"translations-directory = '.'\n",
 		"languages-directory = '.'\n",
 	] {
