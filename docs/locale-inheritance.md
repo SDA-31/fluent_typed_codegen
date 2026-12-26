@@ -1,47 +1,71 @@
 # Locale inheritance
 
-Mexican Spanish can use the Spanish greeting and give the dashboard a
-different title. Only the title needs a translation in `es-MX`. The build
-combines the two files so the application can load `es-MX` on its own.
+**Locale inheritance is automatic by default.** At build time, the generator
+uses [ICU4X locale fallback](https://docs.rs/icu_locale_fallback/2.4.0/icu_locale_fallback/struct.LocaleFallbacker.html)
+to choose a parent. It fills in missing messages from the parent chain
+so the application can load each locale on its own.
 
+[Automatic inheritance](#automatic-inheritance) ·
 [Override one message](#override-one-message) ·
 [Choose a parent](#choose-a-parent) ·
 [Trace a missing translation](#trace-a-missing-translation) ·
 [Terms and attributes](#terms-and-attributes)
 
+## Automatic inheritance
+
+The generator discovers locales from directories and `[locales.<tag>]` tables.
+In `automatic` mode, if you omit `parent`, ICU4X supplies an ordered list of
+candidates. The generator skips the locale itself, locales missing from the
+project and locales marked `explicit`. The first remaining candidate becomes
+the parent. If none qualifies, the locale has no parent.
+
+`source-language` defines the typed API. `default-language` selects the
+startup language. Neither setting makes a locale the parent of all others.
+
+- **Locale names** follow [BCP 47 (RFC 5646 §2)](https://www.rfc-editor.org/rfc/rfc5646.html#section-2).
+  Use the [canonical spelling supported by the generator](configuration.md#catalog-settings).
+- **Parent order** comes from ICU4X with its default settings and bundled
+  [Unicode CLDR parent locale data](https://www.unicode.org/reports/tr35/tr35.html#Parent_Locales).
+  A parent can have a different region, even when a shorter tag exists.
+- **Locale filters** use [RFC 4647 §3.3.2](https://www.rfc-editor.org/rfc/rfc4647.html#section-3.3.2)
+  to [match the target tag](translation-rules.md#match-a-locale-range).
+  The range `es-419` does not match `es-MX` even when `es-MX` inherits from `es-419`.
+
 ## Override one message
 
 Start with the English and Spanish HUD from [Get Started](../README.md#3-add-the-catalogs).
-Append this table to [`localization.toml`](configuration.md#catalog-settings).
-
-```toml
-[locales.es-MX]
-parent = "es"
-```
-
-That is enough to add `Locale::EsMx` to the generated API. Without an
-`es-MX/` directory, the entire HUD comes from `es/`. To change just the
-title, create `assets/localizations/es-MX/presentation/hud.ftl`.
+Keep `localization.toml` unchanged. Create
+`assets/localizations/es-MX/presentation/hud.ftl` with just one line.
 
 ```ftl
 title = Tablero
 ```
+
+The new directory adds `Locale::EsMx` to the generated API. ICU4X considers
+`es-419` (Latin American Spanish) before `es`. This project has no `es-419`,
+so the generator picks `es` and inherits the greeting.
 
 | Call on the HUD | Spanish (`es`) | Mexican Spanish (`es-MX`) | Why |
 | --- | --- | --- | --- |
 | `msg_title()` | Panel | Tablero | The regional file defines `title`. |
 | `msg_greeting("Ada")` | ¡Hola, Ada! | ¡Hola, Ada! | The regional file omits `greeting`. |
 
-To start the example in Mexican Spanish, set `default-language = "es-MX"`
-**above** the first TOML table. The application can also request
-`texts::Locale::EsMx` directly. Changing the startup language leaves the
-parent chain intact.
+To start in Mexican Spanish, set `default-language = "es-MX"` at the top
+level of [`localization.toml`](configuration.md#catalog-settings). You can
+also request `texts::Locale::EsMx` directly in Rust.
 
 ## Choose a parent
 
-The generator discovers locales from directories and `[locales.<tag>]`
-tables. Each locale has at most one direct parent. Set `parent` to name it,
-or leave the choice to `inheritance`.
+To keep using `es` even if the project later adds `es-419`, pin the parent
+in `localization.toml`.
+
+```toml
+[locales.es-MX]
+parent = "es"
+```
+
+This table also declares `es-MX` if it has no directory. In that case the
+entire HUD comes from `es`. Each locale can have at most one direct parent.
 
 | `inheritance` | Where this locale looks for missing translations | Can other locales pick it automatically? |
 | --- | --- | --- |
@@ -49,17 +73,14 @@ or leave the choice to `inheritance`.
 | `"root"` | Nowhere. A `parent` setting is an error. | Yes |
 | `"explicit"` | Only the named `parent`, if present | No. A child can still name it. |
 
-**Which mode should I use?** To pin Mexican Spanish to Spanish, just set
-`parent = "es"`. Use `root` when a translation must stand on its own but
-may supply other locales. Use `explicit` when other locales should only
-inherit from it by request.
+Use `root` when a locale must stand on its own but may supply other locales.
+Use `explicit` when only children that name this locale may inherit from it.
 
 ### What changes in a chain of three locales?
 
-Suppose the project has `es`, `es-419` and `es-MX`, and the ICU4X chain
-for `es-MX` visits `es-419` before `es`. Remove any named `parent` from the
-earlier `[locales.es-MX]` table so the generator picks its parent
-automatically. Then change only `[locales.es-419]`.
+Add `es-419` to the project and remove `parent = "es"` from
+`[locales.es-MX]` to restore automatic selection. The search now depends
+on the mode you choose for `es-419`.
 
 | Mode on `es-419`, without a named parent | Search order for a missing `es-MX` message |
 | --- | --- |
@@ -82,11 +103,10 @@ parent = "es-419"
 
 ### Why did a parent change?
 
-Automatic selection follows [ICU4X locale fallback](https://docs.rs/icu_locale_fallback/2.4.0/icu_locale_fallback/struct.LocaleFallbacker.html)
-with its default settings. The first eligible project locale wins. ICU data
-can even connect different languages, for example `hi-Latn` and `en-IN`.
-Changing that data or adding or removing a locale can change the selection.
-Give translators the same set of locales as the build.
+Adding or removing a locale can change which candidate the generator finds
+first. Updating ICU4X can also change the fallback data. Some chains even
+cross language boundaries, such as `hi-Latn` to `en-IN`. Give translators
+the same set of locales as the build.
 
 On a repeat build the generator warns when a direct parent changes, even if
 the text stays the same. It compares with the last successful build of this
