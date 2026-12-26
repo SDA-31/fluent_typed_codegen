@@ -220,9 +220,9 @@ and a `plural_key` helper. The example calls the generator `l10n` in Cargo.
 It adds the following ICU dependencies to the application.
 
 ```toml
-icu_decimal = { version = "2.3", features = ["alloc"] }
-icu_locale_core = "2.3"
-icu_plurals = "2.3"
+icu_decimal = { version = "2.4", features = ["alloc"] }
+icu_locale_core = "2.4"
+icu_plurals = "2.4"
 ```
 
 Create the catalog and reusable formatters once for the selected locale:

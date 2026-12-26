@@ -88,7 +88,7 @@ Each `[locales.<tag>]` table can specify a direct `parent` and an
 
 | Mode | Where missing ordinary translations come from | Automatic parent for others |
 | --- | --- | --- |
-| `automatic` (default) | Explicit parent if set, otherwise the first eligible catalog in the [ICU4X fallback chain](https://docs.rs/icu_locale_fallback/2.3.0/icu_locale_fallback/struct.LocaleFallbacker.html) | Yes |
+| `automatic` (default) | Explicit parent if set, otherwise the first eligible catalog in the [ICU4X fallback chain](https://docs.rs/icu_locale_fallback/2.4.0/icu_locale_fallback/struct.LocaleFallbacker.html) | Yes |
 | `root` | No parent. Specifying one is an error. | Yes |
 | `explicit` | Only an explicit parent, if any | No. A child can name it explicitly. |
 
