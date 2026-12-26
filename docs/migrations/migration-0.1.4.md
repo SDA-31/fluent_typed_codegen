@@ -68,7 +68,7 @@ in the executable for its lifetime, even when parsed catalogs are dropped.
 There is no compressor/decompressor callback.
 
 The no-argument macro selects the complete tree. For named constants, follow the
-[selective embedding recipe](../loading.md#embed-one-module).
+[selective embedding recipe](../runtime-loading.md#embed-one-module).
 
 ## 3. Keep your storage or choose files
 
@@ -115,7 +115,7 @@ bytes to `Hud::new(locale, bytes)` or decoded text pairs to `from_modules`.
 Construction validates by default. `_unchecked` methods are safe Rust but skip
 schema compatibility checks; they still parse UTF-8/Fluent and can leave message
 calls unable to format. A separate `validate` call before checked construction
-is unnecessary. See [loading recipes](../loading.md) for independent leaf lifetimes,
+is unnecessary. See [loading recipes](../runtime-loading.md) for independent leaf lifetimes,
 validation-only use and loading every known language.
 
 ## 4. Update metadata and custom integrations
@@ -158,7 +158,7 @@ transfer acquired buffers automatically, while slices and embedded bytes are
 copied into Fluent's owned source. Validation and parsing still allocate.
 Applications continue to own fallback, caching and module eviction.
 
-[All changes](../../CHANGELOG.md) · [Loading recipes](../loading.md) · [Get Started](../../README.md#get-started)
+[All changes](../../CHANGELOG.md) · [Loading recipes](../runtime-loading.md) · [Get Started](../../README.md#get-started)
 
 ## Catalog-only build configuration
 

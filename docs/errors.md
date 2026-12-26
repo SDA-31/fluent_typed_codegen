@@ -61,123 +61,14 @@ catalog constructors retain their existing `LoadError` API. Build-only types and
 Rust syntax-generation dependencies remain behind `build`. The `runtime` feature
 provides pinned Fluent re-exports; std-only manifest contracts need no dependencies.
 
-## Repair a regional menu
+## Diagnose a translation
 
-Start from a fresh copy of the original four files in
-[Prepare a regional menu](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
-and follow its instructions to build the experimental command.
-Run the commands in the application directory.
-Remove only `.tooltip` from `assets/localizations/ftl/ru-KZ/menu.ftl` and
-add two files under `assets/localizations/ftl`.
-
-**`en/profile.ftl`**
-
-```ftl
-# $name (String) - Player name
-welcome = Welcome, { $name }!
-```
-
-**`ru/profile.ftl`**
-
-```ftl
-welcome = Привет, { $who }!
-```
-
-Run `cargo fluent-codegen check`. It exits with an error and identifies both
-edits. Paths below are shortened.
-
-| File to fix | Expected by | Affected locales |
-| --- | --- | --- |
-| `ru-KZ/menu.ftl:1` lacks `play.tooltip` | `en/menu.ftl:4` | `ru-KZ` |
-| `ru/profile.ftl:1:21` uses `$who` instead of `$name` | `en/profile.ftl:2` | `ru`, `ru-KZ` |
-
-The second problem appears once because both locales use the same broken
-definition. Restore the indented `.tooltip = Открыть` under `play`.
-Keeping a local value requires its full set of attributes. Deleting the
-entire local message would inherit both the parent value and tooltip.
-
-```sh
-cargo fluent-codegen check --locale ru-KZ --module menu.ftl
-cargo fluent-codegen check --locale ru-KZ
-```
-
-The menu now passes. Checking the whole locale still fails on the profile.
-Replace `$who` with `$name` in `ru/profile.ftl`. Keep the type annotation
-in the English file.
-Run `cargo fluent-codegen check` again. Both modules now pass. Rebuild
-before loading this new module inventory.
-
-### Return one source file
-
-Give the translator the same version of `cargo-fluent-codegen`, the source
-TOML and a snapshot of its locale directories. Specify the revision, target
-locale and relative module path. In this example, edit only
-`assets/localizations/ftl/ru-KZ/menu.ftl`. From the snapshot root, a
-translator with the executable on `PATH` can check it without Cargo or Rust.
-
-```sh
-cargo-fluent-codegen --version
-cargo-fluent-codegen check --catalog assets/localizations/localization.toml --locale ru-KZ --module menu.ftl
-```
-
-Return that one edited **source** file with its relative path and revision.
-Keep exported files separate. The developer applies the edit to the matching
-revision, repeats the same check and runs a full check before export.
-If the original, parent set or generator changed, review the new origins and
-recheck the edit against the current sources. Removing apparently unrelated
-directories can change automatic parent selection.
-
-### Choose the scope of a check
-
-- `cargo fluent-codegen` defaults to `check`. It uses Cargo metadata to
-  select the current package or workspace default members. Use repeated
-  `-p NAME` or `--workspace` for other members. Packages referring to one
-  catalog share a check. A group selection lists skipped packages without
-  localization metadata. An explicitly selected unconfigured package or
-  a selection with no catalogs fails. Use `--catalog FILE` on its own to
-  bypass Cargo discovery. Checking does not run the application's build script.
-- `--module` requires `--locale`. Use paths relative to the locale directory,
-  such as `ui/menu.ftl`. Choose a path in the original, even for a fully
-  inherited file. A check needs readable configuration, unambiguous locale
-  identifiers, the original and the selected locale's parent chain.
-  Even a complete local menu cannot
-  hide a cycle in its chain. An independent cycle elsewhere can wait for
-  a full check. A valid local replacement can avoid an invalid inherited
-  definition.
-- `tree`, `origins` and `copies` accept `--key` to show exact matches across
-  modules. This filters the display only. `summary` counts messages by
-  origin. Fix `Missing` or `Invalid` entries and rerun any `incomplete` report.
-  `Unchecked` means there was no reliable decision. An unreadable original
-  may even make the total unknown.
-- `export --destination DIR` always checks one complete catalog. Select one
-  package or TOML when the workspace has multiple catalogs. Validation
-  failure writes no modules. A later I/O failure can leave a partial export.
-  Discard it and retry in a fresh directory.
-
-### Interpret warnings
-
-A different translation of an excluded entry, such as `product = Новая орбита`,
-stays visible. Check the cited source rule and local definition. Keep a
-deliberate override or remove it to use the original. Equal templates stay
-quiet. Comparison ignores comments and attribute order and preserves actual
-text, references and selectors. Review `copies` before removing duplicates.
-
-Use one attached block of ordinary `#` lines. For repeated directives the
-last value wins with a warning. Every value must be valid. Remove blank
-lines before the entry, supply a list with `@localeFilterType` and never
-mix a locale filter with `@translate`. Directive names are case-sensitive.
-Ordinary notes, group comments and type annotations do not set translation
-policy.
-
-During generation a change in direct parent produces a warning with the
-old and new links, even if the displayed text is unchanged. This comparison
-uses the last successful build of the same catalog in the same output
-directory. A clean build has no baseline. Checks and exports leave it alone.
-Cargo can replay a cached warning. Inspect `origins` and pin `parent` in TOML
-if the new selection is unintended.
-
-During translation review, check grammatical agreement and the meaning of
-arguments passed to local terms. Structural validation cannot verify either.
+- [Trace a message to its FTL file](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md#find-the-source-of-a-message)
+  to see the selected parent and source rule.
+- [Repair a broken translation](https://github.com/SDA-31/fluent_typed_codegen/blob/main/examples/regional-menu/README.md#repair-a-broken-translation)
+  shows a missing tooltip and a mismatched argument in the same check.
+- [Interpret translation warnings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#handle-warnings-and-errors)
+  or [investigate a parent change](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md#why-did-a-parent-change).
 
 <a name="known-upstream-limitations"></a>
 

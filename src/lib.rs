@@ -20,7 +20,7 @@
 //! - **`runtime`:** [`translations!`] with re-exported `fluent_typed` 0.10.1 and
 //!   `fluent_syntax` 0.12.0. Enable in normal dependencies with defaults disabled.
 //!   Their versions are pinned by this crate; no direct Fluent dependencies are needed.
-//! - **`cli`:** host-side `build` and the experimental `cargo-fluent-codegen` binary.
+//! - **`cli`:** host-side `build` and the experimental [`cargo-fluent-codegen` binary](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md).
 //! - **`manifest`:** optional TOML parsing and file-manifest factory.
 //! - **No default features:** std-only source contracts, with no dependencies.
 //!   Declaring translations requires `runtime`; `build` includes it on the host.
@@ -113,12 +113,18 @@
 //! value and all attributes together. The startup language does not affect
 //! parent selection.
 //!
-//! [Configure a catalog](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md)
-//! explains automatic parents, `@translate`, `@localeFilterType` and `@localeFilterList`.
-//! Follow [Prepare a regional menu](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
-//! to try the experimental `cargo fluent-codegen` command. Use `check` to inspect
-//! the source tree and `export` to write complete modules for external loading.
-//! No runtime parent lookup is needed. Review the
+//! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md)
+//!   lists the keys in `localization.toml`.
+//! - [Locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
+//!   explains which parent supplies a missing translation.
+//! - [Translation rules and locale filters](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md)
+//!   covers `@translate=no`, `@localeFilterType` and `@localeFilterList`.
+//! - [Cargo CLI reference](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md)
+//!   explains how to check a catalog and export complete FTL files.
+//! - [Regional menu](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/regional-menu)
+//!   shows a working application that uses a regional override and an inherited message.
+//!
+//! Review the
 //! [known upstream limitations](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-upstream-limitations)
 //! before using structured messages.
 //!
@@ -174,7 +180,7 @@
 //! initializes shared metadata on first access. Bind `let manifest = &HUD;` before
 //! retaining a borrow of that metadata. Fluent parsing happens in `from_manifest`.
 //!
-//! See the [complete loading recipes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md)
+//! See the [complete loading recipes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md)
 //! for bytes, files, embedding, all languages and explicit module lifetimes.
 //!
 //! # Numbers, plural selection and presentation

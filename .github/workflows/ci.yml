@@ -100,15 +100,17 @@ jobs:
         run: |
           cargo tree --locked --no-default-features --edges normal,build --prefix none > "$CARGO_TARGET_DIR/macro-dependencies.txt"
           test "$(wc -l < "$CARGO_TARGET_DIR/macro-dependencies.txt")" -eq 1
-      - name: Test and run the generated consumer
+      - name: Test and run generated examples
         run: |
           cargo test --locked --manifest-path examples/minimal/Cargo.toml
+          cargo test --locked --manifest-path examples/regional-menu/Cargo.toml
           cargo run --locked --manifest-path examples/minimal/Cargo.toml
       - name: Remove project artifacts before caching dependencies
         if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}
         run: |
           cargo clean --locked --offline --workspace --manifest-path Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --workspace --manifest-path examples/minimal/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
+          cargo clean --locked --offline --workspace --manifest-path examples/regional-menu/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --doc --target-dir "$CARGO_TARGET_DIR"
       - name: Cache dependencies for subsequent checks
         if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}
@@ -149,10 +151,11 @@ jobs:
           key: generator-dependencies-v2-quality-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.revision }}-${{ hashFiles('**/Cargo.toml', '**/Cargo.lock') }}
           restore-keys: |
             generator-dependencies-v2-quality-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.revision }}-
-      - name: Check formatting, including the nested example
+      - name: Check formatting, including both examples
         run: |
           cargo fmt --all -- --check
           cargo fmt --manifest-path examples/minimal/Cargo.toml --all -- --check
+          cargo fmt --manifest-path examples/regional-menu/Cargo.toml --all -- --check
       - name: Clippy
         run: |
           cargo clippy --locked --all-targets --features manifest,cli -- -D warnings
@@ -160,6 +163,7 @@ jobs:
           cargo clippy --locked --all-targets --no-default-features -- -D warnings
           cargo clippy --locked --all-targets --no-default-features --features manifest -- -D warnings
           cargo clippy --locked --manifest-path examples/minimal/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path examples/regional-menu/Cargo.toml --all-targets -- -D warnings
       - name: Build documentation with and without generation
         run: |
           cargo doc --locked --no-deps --features manifest
@@ -174,6 +178,7 @@ jobs:
         run: |
           cargo clean --locked --offline --workspace --manifest-path Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --workspace --manifest-path examples/minimal/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
+          cargo clean --locked --offline --workspace --manifest-path examples/regional-menu/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --doc --target-dir "$CARGO_TARGET_DIR"
           # Cargo's package staging directory is not a standalone target directory.
           rm -rf -- "${CARGO_TARGET_DIR:?}/package"

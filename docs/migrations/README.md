@@ -25,5 +25,5 @@ After upgrading, regenerate the catalogs and run the application's translation
 tests. Check structured messages, file or embedded loading, and rejection of
 invalid external translations when those features are used.
 
-[Get Started](../../README.md#get-started) · [Loading recipes](../loading.md) ·
+[Get Started](../../README.md#get-started) · [Loading recipes](../runtime-loading.md) ·
 [Changelog](../../CHANGELOG.md)

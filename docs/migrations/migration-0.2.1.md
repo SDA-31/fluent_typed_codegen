@@ -97,7 +97,7 @@ happens when constructing a catalog. Unselected FTL remains absent from debug
 binaries without relying on optimization or stripping. Selected static bytes
 remain for the executable's lifetime even after a parsed catalog is dropped.
 
-Run your application tests after regeneration. See the [loading recipes](../loading.md)
+Run your application tests after regeneration. See the [loading recipes](../runtime-loading.md)
 for byte and file sources, and the [changelog](../../CHANGELOG.md) for release details.
 
 ## Typed configuration and build errors

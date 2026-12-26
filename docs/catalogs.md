@@ -1,7 +1,7 @@
 # Generated catalog API
 
 The examples use the English and Spanish files from [Get Started](../README.md#get-started).
-For complete programs, see [Loading translations in a Rust application](loading.md).
+For complete programs, see [Loading translations in a Rust application](runtime-loading.md).
 
 - [Typed translation scopes](#typed-translation-scopes)
 - [Loading and replacing translations](#loading-and-replacing-translations)
@@ -104,7 +104,7 @@ let manifest = fluent_typed_codegen::LocalizationManifest::from_file(runtime_pat
 let hud = texts::presentation::Hud::from_manifest(locale, &manifest)?;
 ```
 
-The [file-loading recipe](loading.md#read-files-through-a-manifest) includes
+The [file-loading recipe](runtime-loading.md#read-files-through-a-manifest) includes
 the exact dependency change and a complete `main`.
 
 `from_file` reads only TOML. The leaf constructor reads only its own module for
@@ -116,7 +116,7 @@ one language. To read a complete language in one call, use
 inspection without parsing. Runtime paths need not match build-time paths.
 
 For embedding, `build.rs` prepares the data. Declare a named manifest at
-module scope to [embed one module](loading.md#embed-one-module).
+module scope to [embed one module](runtime-loading.md#embed-one-module).
 
 ```rust
 texts::embed_manifest! {
@@ -177,7 +177,7 @@ not matter. You can release the input buffers once the catalog owns its data.
 Supply one consistent revision. Schema checks cannot detect a mixture of
 individually compatible revisions. The application owns publication and UI updates.
 
-Run the [export step](loading.md#export-and-load-the-menu) and package
+Run the [export step](cli.md#export-complete-files) and package
 the resulting complete FTL files. The generator reads source files at build
 time. Runtime loading assumes inheritance and filtering have already run.
 A file manifest also needs the TOML with the correct relative directory layout.
@@ -185,7 +185,7 @@ A file manifest also needs the TOML with the correct relative directory layout.
 `MODULES` records `(locale, relative module path)` without translation data.
 `CATALOG_PATH` and `LANGUAGES_DIRECTORY` describe the build-time layout.
 Runtime storage addresses and loader roots belong to the application.
-Use [a verifier compiled with the deployed build](loading.md#check-updates-with-an-existing-build)
+Use [a verifier compiled with the deployed build](../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
 to check a new translation pack against its consumer.
 
 Compatible prose updates need no new executable. Compiled locales, module paths

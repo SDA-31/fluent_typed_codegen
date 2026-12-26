@@ -19,13 +19,16 @@ generates the message methods and handles Fluent formatting. Rust checks the
 arguments at each call site.
 
 [Documentation](docs/README.md) · [API reference](https://docs.rs/fluent_typed_codegen/) ·
-[Runnable example](examples/minimal/README.md) · [Migration Guide](docs/migrations/README.md) ·
-[Changelog](CHANGELOG.md)
+[Minimal example](examples/minimal/README.md) · [Regional menu](examples/regional-menu/README.md) ·
+[Migration Guide](docs/migrations/README.md) · [Changelog](CHANGELOG.md)
 
 ## Contents
 
 - [Get Started](#get-started)
 - [Configuration](#configuration)
+- [Locale inheritance](#locale-inheritance)
+- [Translation rules and locale filters](#translation-rules-and-locale-filters)
+- [Cargo CLI](#cargo-cli)
 - [Loading translations](#loading-translations)
 - [Numbers, plurals and RTL](#numbers-plurals-and-rtl)
 - [Troubleshooting](#troubleshooting)
@@ -144,22 +147,38 @@ without running the application.
 
 ## Configuration
 
-A regional translation can contain just the messages that differ. For example,
-Mexican Spanish can override the dashboard title and reuse the Spanish greeting.
-The build prepares both messages so the application can load one locale on its own.
+[`localization.toml`](docs/configuration.md#catalog-settings) tells the
+generator where to find the files and which language defines the typed API.
+Set `default-language` to start in a different language.
 
-[Configure a catalog](docs/configuration.md) or
-[prepare a regional menu](docs/loading.md#prepare-a-regional-menu) to see
-where each message came from.
+## Locale inheritance
+
+[Mexican Spanish can override just the title](docs/locale-inheritance.md)
+and inherit the greeting from Spanish. The build prepares a complete catalog
+for each locale. [Run the regional menu](examples/regional-menu/README.md)
+to see where each line comes from.
+
+## Translation rules and locale filters
+
+Use [`# @translate=no`](docs/translation-rules.md#keep-the-original) to keep
+the original wording when a translation is missing. To apply this rule only
+to certain languages, use [`@localeFilterType` and `@localeFilterList`](docs/translation-rules.md#choose-languages).
+
+## Cargo CLI
+
+The optional [`cargo fluent-codegen` command](docs/cli.md) checks catalogs,
+traces a message to its source file and exports complete translations.
+Translators can [check files without Cargo](docs/cli.md#check-without-cargo).
 
 ## Loading translations
 
-The example embeds every language and parses only the one you select.
-You can also [embed one module](docs/loading.md#embed-one-module),
-[read files at runtime](docs/loading.md#read-files-through-a-manifest) or
+The [Get Started](#get-started) application embeds every language and
+parses only the one you select.
+You can also [embed one module](docs/runtime-loading.md#embed-one-module),
+[read files at runtime](docs/runtime-loading.md#read-files-through-a-manifest) or
 [load a translation pack](docs/catalogs.md#external-storage-and-translation-packs).
-For regional updates, ship the [complete files](docs/loading.md#export-and-load-the-menu)
-produced by the build. Calling a message method never starts a file read.
+For regional updates, [export complete files](docs/cli.md#export-complete-files)
+before delivery. Calling a message method never starts a file read.
 
 ## Numbers, plurals and RTL
 
@@ -261,8 +280,8 @@ implement a rendering engine.
 ## Troubleshooting
 
 If `translations!` cannot find `translations.rs`, check the first error from
-`build.rs`. For a missing or unexpected translation, [inspect its origin](docs/loading.md#inspect-the-result)
-and [repair the source file](docs/errors.md#repair-a-regional-menu).
+`build.rs`. For a missing or unexpected translation, [inspect its origin](docs/cli.md#find-the-source-of-a-message)
+and [repair the source file](examples/regional-menu/README.md#repair-a-broken-translation).
 See [Troubleshooting](docs/troubleshooting.md) for other build and loading errors.
 
 ## Framework extensions

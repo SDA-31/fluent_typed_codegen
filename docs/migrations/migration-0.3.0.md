@@ -69,7 +69,7 @@ See [catalog settings](../configuration.md#catalog-settings).
    are allowed there. Review exhaustive matches over `Locale`.
 3. Review source comments for `@translate`, `@localeFilterType` and
    `@localeFilterList`. They now control when missing entries use the
-   original. See [entry rules](../configuration.md#control-translation-per-entry).
+   original. See [entry rules](../translation-rules.md).
    Keep type annotations. A local override must include all its attributes.
 4. Check local references, including those in unused terms. Repair missing
    targets, cycles, generated name conflicts and changes to structured
@@ -78,7 +78,7 @@ See [catalog settings](../configuration.md#catalog-settings).
 
 ## Regenerate and deliver complete files
 
-Build the [experimental CLI](../loading.md#inspect-the-result) from the
+Build the [experimental CLI](../cli.md#build-the-command) from the
 matching generator version. From the application directory, inspect the parent graph
 and message origins before exporting to a fresh directory.
 
@@ -98,9 +98,8 @@ cannot replace a complete standalone module. Runtime constructors do not
 interpret directives or consult parents. Keep edited sources separate
 from the exported tree.
 
-Check candidate updates using [a verifier built with the deployed
-application](../loading.md#check-updates-with-an-existing-build). Test both
-a prose edit and an incompatible argument change. If the compiled schema
+Use the [deployed executable](../../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
+to test a wording change and an incompatible argument change. If the compiled schema
 or locale inventory changes, rebuild and distribute the matching consumer.
 
 [All migration paths](README.md) · [Changelog](../../CHANGELOG.md)

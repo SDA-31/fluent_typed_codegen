@@ -1,39 +1,42 @@
 # fluent_typed_codegen documentation
 
-[Get Started](../README.md#get-started) builds a small Rust application that
-greets a player in English or Spanish. If you already use the generator,
-start with the [Migration Guide](migrations/README.md).
+[Get Started](../README.md#get-started) builds a Rust application with
+English and Spanish translations. Upgrading an existing application?
+Choose your version in the [Migration Guide](migrations/README.md).
 
-## Work with translators
+## Write translations
 
-1. [Configure a catalog](configuration.md) and decide which translations a
-   regional locale can reuse.
-2. [Prepare a regional menu](loading.md#prepare-a-regional-menu) and
-   [inspect the result](loading.md#inspect-the-result) to find the file that
-   supplies each message.
-3. [Export and load the menu](loading.md#export-and-load-the-menu).
-   [Check updates with an existing build](loading.md#check-updates-with-an-existing-build)
-   before shipping a new translation pack.
-4. In a separate copy, [repair a regional menu](errors.md#repair-a-regional-menu)
-   and [return one source file](errors.md#return-one-source-file) for review.
+| I want to… | Start here |
+| --- | --- |
+| Set the catalog path, source or startup language | [`localization.toml` settings](configuration.md#catalog-settings) |
+| Translate just the regional differences | [Locale inheritance](locale-inheritance.md) |
+| Choose a parent or require complete translations | [`automatic`, `root` and `explicit`](locale-inheritance.md#choose-a-parent) |
+| Keep a name or phrase in the original language | [`@translate=no`](translation-rules.md#keep-the-original) |
+| Translate only in certain languages | [`@localeFilterType` and `@localeFilterList`](translation-rules.md#choose-languages) |
+| Override a tooltip or a term | [Terms and attributes](locale-inheritance.md#terms-and-attributes) |
+
+## Check and deliver translations
+
+- [Cargo CLI reference](cli.md) covers `cargo fluent-codegen` and the standalone executable.
+- [Find the source of a message](cli.md#find-the-source-of-a-message) explains why a translation appears.
+- [Check a translator's copy](cli.md#check-without-cargo) works without Rust or Cargo.
+- [Export complete files](cli.md#export-complete-files) for an application that loads external translations.
+- [Troubleshooting](troubleshooting.md) covers setup errors, warnings and rejected files.
 
 ## Use translations in Rust
 
 - [Generated catalog API](catalogs.md) maps files to Rust types and methods.
-- [Loading translations in a Rust application](loading.md) covers embedding,
-  files, archives and loading one module on demand.
-- [Numbers, plurals and RTL](../README.md#numbers-plurals-and-rtl) explains
-  how to keep displayed numbers and grammar in sync.
-- [Troubleshooting](troubleshooting.md) covers setup errors and rejected files.
-- [Known Issues](errors.md#known-issues) explains how to avoid panics with
-  nested `(Element)` markers and missing methods for indirect arguments.
-- [Typed errors](errors.md#typed-errors) shows how to handle failures in Rust.
+- [Runtime loading](runtime-loading.md) covers embedding, files, bytes and loading one module on demand.
+- [Numbers, plurals and RTL](../README.md#numbers-plurals-and-rtl) explains how to keep displayed numbers and grammar in sync.
+- [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and indirect arguments.
+- [Typed errors](errors.md#typed-errors) and [catalog checks in Rust](errors.md#check-a-catalog-from-rust) cover custom error handling.
+- [Build configuration and extensions](build.md) covers Cargo features, generated files and framework hooks.
+- Browse the [API reference](https://docs.rs/fluent_typed_codegen/) or run `cargo doc --open` for your installed version.
 
-## Integrate the generator
+## Run an example
 
-- [Build configuration and extensions](build.md) covers Cargo features,
-  generated files and framework hooks.
-- [Check a catalog from Rust](errors.md#check-a-catalog-from-rust) shows how
-  to validate and export translations from your own tools.
-- Browse the [API reference](https://docs.rs/fluent_typed_codegen/) or run
-  `cargo doc --open` in your application for the version you use.
+- Load English, Spanish and Russian modules in the [ICU formatting example](../examples/minimal/README.md).
+- [Regional menu](../examples/regional-menu/README.md) shows how five messages come from three files. Try
+  [repairing a translation](../examples/regional-menu/README.md#repair-a-broken-translation),
+  [returning one file](../examples/regional-menu/README.md#return-one-source-file)
+  or [testing an update against an existing build](../examples/regional-menu/README.md#test-an-update-with-the-same-executable).

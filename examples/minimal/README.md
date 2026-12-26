@@ -16,7 +16,7 @@ The dependency is deliberately renamed to `l10n` in both Cargo sections.
 The paths in this example are relative to this repository.
 For your own application, follow [Get Started](../../README.md#get-started).
 For file loading or loading one module on demand, use the separate
-[loading recipes](../../docs/loading.md); each provides a complete `main.rs`.
+[loading recipes](../../docs/runtime-loading.md); each provides a complete `main.rs`.
 
 ```toml
 [dependencies]
@@ -51,7 +51,7 @@ cargo tree --manifest-path examples/minimal/Cargo.toml --edges normal
 
 The example's path dependencies keep generation and runtime macros on the same
 source revision. Follow the
-[embedded recipe](../../docs/loading.md#embed-one-module) to try leaf/group selection.
+[embedded recipe](../../docs/runtime-loading.md#embed-one-module) to try leaf/group selection.
 Run `cargo doc --open` to inspect API reference pages for that checkout.
 
 The example loads the first HUD with `texts::Locale::default()`.
@@ -64,7 +64,7 @@ prints a greeting and a pluralized item count in each language. The application 
 and [PluralRules](https://docs.rs/icu_plurals/latest/icu_plurals/struct.PluralRules.html)
 directly. The example owns these formatting dependencies. On the build host
 the generator uses ICU4X locale fallback for
-[regional catalogs](../../docs/loading.md#prepare-a-regional-menu).
+[regional catalogs](../../docs/locale-inheritance.md).
 Both formatting services receive the same Decimal, preserving its visible
 precision. The small `plural_key` match maps ICU's enum to the corresponding
 Fluent String selector.

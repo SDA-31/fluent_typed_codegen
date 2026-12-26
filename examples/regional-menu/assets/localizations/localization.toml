@@ -1,0 +1,6 @@
+translations-directory = "."
+source-language = "en"
+default-language = "ru-KZ"
+
+[locales.ru-KZ]
+parent = "ru"
