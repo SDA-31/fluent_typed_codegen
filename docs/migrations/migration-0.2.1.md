@@ -2,8 +2,8 @@
 
 Update build configuration and selective embedding before rebuilding your
 application. Also apply the [fluent-typed 0.10 changes](migration-0.2.2.md), including
-structured accessor prefixes and the Into<Vec<u8>> constructor contract. Slice
-arguments remain supported; replace &Vec inputs with an explicit .as_slice().
+structured accessor prefixes and the `Into<Vec<u8>>` constructor contract.
+Slice arguments remain supported. Use `.as_slice()` for `&Vec<u8>` inputs.
 
 ## Update both dependencies
 

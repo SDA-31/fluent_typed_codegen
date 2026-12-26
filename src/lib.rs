@@ -112,9 +112,10 @@
 //! value and all attributes together. `default-language` is startup metadata.
 //! `Locale::default()` identifies the source language.
 //!
-//! The [regional menu walkthrough](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
-//! covers automatic parents, `@translate`, `@localeFilterType`, `@localeFilterList`
-//! and the experimental `cargo fluent-codegen` command. Use `check` to inspect
+//! [Configure a catalog](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md)
+//! explains automatic parents, `@translate`, `@localeFilterType` and `@localeFilterList`.
+//! Follow [Prepare a regional menu](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
+//! to try the experimental `cargo fluent-codegen` command. Use `check` to inspect
 //! the source tree and `export` to write complete modules for external loading.
 //! No runtime parent lookup is needed. Review the
 //! [known upstream limitations](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-upstream-limitations)
@@ -158,7 +159,9 @@
 //! }
 //!
 //! use texts::presentation::Hud as Interface;
-//! let hud: Interface = Interface::from_manifest(texts::Locale::En, &HUD)?;
+//! let manifest = &HUD;
+//! let config = manifest.config();
+//! let hud = Interface::from_manifest(texts::Locale::En, manifest)?;
 //! ```
 //!
 //! These constants have type [`LocalizationManifest`]. They contain source bytes,
@@ -167,7 +170,7 @@
 //! schema paths, independent of application imports; strings and type aliases are
 //! rejected as selectors. Attributes such as `#[cfg(...)]` apply to each declaration.
 //! Reading bytes borrows the selected static data; [`LocalizationManifest::config`]
-//! initializes shared metadata on first access. Bind `let manifest = &MENU;` before
+//! initializes shared metadata on first access. Bind `let manifest = &HUD;` before
 //! retaining a borrow of that metadata. Fluent parsing happens in `from_manifest`.
 //!
 //! See the [complete loading recipes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md)
@@ -184,7 +187,8 @@
 //! For decimal text, use [DecimalFormatter](https://docs.rs/icu_decimal/latest/icu_decimal/struct.DecimalFormatter.html).
 //! If grammar must follow visible precision, pass the same prepared Decimal to
 //! [PluralRules](https://docs.rs/icu_plurals/latest/icu_plurals/struct.PluralRules.html).
-//! Annotate the displayed text and category keyword as `(String)` in source FTL.
+//! In the example, `$plural` selects the branch and `$value` displays the number.
+//! Annotate both as `(String)` in source FTL and call `msg_remaining(plural, value)`.
 //! The [runnable example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
 //! uses ICU formatters directly. The host's ICU4X locale fallback data serves
 //! parent selection. Respect ICU's operand limits for arbitrary-precision input.
@@ -204,7 +208,7 @@
 //! With `build`, `Extension` adds an entrypoint decorated with typed Rust syntax,
 //! while preserving the plain generated API. It can add attributes, imports or
 //! application-specific registration code. See the
-//! [extension guide](https://github.com/SDA-31/fluent_typed_codegen/tree/main#framework-extensions)
+//! [extension guide](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/build.md#framework-extensions)
 //! for its syntax hooks and consumer-compilation requirements.
 //! Repository links follow main; this API reference describes the viewed version.
 #![cfg_attr(feature = "build", doc = include_str!("../docs/errors.md"))]

@@ -131,10 +131,12 @@ validation-only use and loading every known language.
 | Manual `include!` with only Fluent imports | Also import `fluent_typed_codegen as __fluent_codegen` in the generated module |
 | Construct or exhaustively destructure extension `Scope` | Account for `logical_path: String` and `module_path: Option<String>` |
 
-Prefer the declaration macro. If manual inclusion is necessary, this is the
-complete module declaration using the pinned runtime re-exports:
+Prefer `translations!`. For manual inclusion, use the same imports and
+module attributes as the macro. These attributes cover generated helpers
+and message signatures that vary with the input catalogs.
 
 ```rust
+#[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 pub mod texts {
     use fluent_typed_codegen::{fluent_syntax, fluent_typed};
     use fluent_typed_codegen as __fluent_codegen;

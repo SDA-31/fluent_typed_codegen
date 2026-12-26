@@ -63,8 +63,10 @@ the generator uses ICU4X locale fallback for
 Both formatting services receive the same Decimal, preserving its visible
 precision. The small `plural_key` match maps ICU's enum to the corresponding
 Fluent String selector.
-`numbers.ftl` declares two String arguments for the Decimal path and a separate
-native Number selector. The test checks `1` versus visible `1.0`, Russian `few` /
+In `numbers.ftl`, `$plural` selects a branch and `$value` displays the
+formatted number. Both are strings. Pass them in that order to
+`msg_remaining(plural, value)`. The separate `native` message takes a
+numeric selector. The test checks `1` versus visible `1.0`, Russian `few` /
 `many`, Spanish output and native Fluent exact-number matching. For repeated
 rendering, retain the formatter and rules per locale rather than recreate them
 per message. Apply any rounding once before passing a value to both services;
@@ -72,8 +74,8 @@ respect ICU's documented input/operand limits when accepting arbitrary precision
 
 ## Reusing catalogs and formatters
 
-The [compact ICU walkthrough](../../README.md#icu-example)
-shows setup and a numeric argument separately. The input is a number
+The [ICU example](../../README.md#icu-example) shows how to create the
+formatters once and reuse them for each number. The input is a number
 (`Decimal::from(22)`), not a string parsed from localized display text.
 
 The generated `texts::Translations`, `DecimalFormatter` and `PluralRules` can be

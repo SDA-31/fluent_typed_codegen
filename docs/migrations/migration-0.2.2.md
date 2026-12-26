@@ -60,8 +60,8 @@ let bytes = std::fs::read(path)?;
 let hud = Hud::new(locale, bytes)?;
 ```
 
-A Vec<u8> or String transfers its allocation. To retain a Vec, use
-`Hud::new(locale, bytes.as_slice())`; a slice is copied into Fluent's owned source.
+A `Vec<u8>` or `String` transfers its allocation. To retain a `Vec<u8>`, use
+`Hud::new(locale, bytes.as_slice())`. Fluent copies the slice into its owned source.
 The former `Hud::new(locale, &bytes)` call with `&Vec<u8>` needs this explicit
 slice conversion. The same rule applies to direct upstream constructors.
 

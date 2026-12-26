@@ -43,7 +43,7 @@ ICU4X fallback data. Normal `runtime` consumers need no new features.
    are allowed there. Review exhaustive matches over `Locale`.
 3. Review source comments for `@translate`, `@localeFilterType` and
    `@localeFilterList`. They now control when missing entries use the
-   original. See [entry rules](../loading.md#control-translation-per-entry).
+   original. See [entry rules](../configuration.md#control-translation-per-entry).
    Keep type annotations. A local override must include all its attributes.
 4. Check local references, including those in unused terms. Repair missing
    targets, cycles, generated name conflicts and changes to structured

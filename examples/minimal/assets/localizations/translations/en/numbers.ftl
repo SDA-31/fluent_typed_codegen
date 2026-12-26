@@ -1,5 +1,5 @@
+# $plural (String) - ICU plural category for the displayed number.
 # $value (String) - Number formatted for the active locale.
-# $plural (String) - ICU plural category for that same visible value.
 remaining = { $plural ->
     [one] { $value } item left
    *[other] { $value } items left

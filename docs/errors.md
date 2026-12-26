@@ -63,23 +63,24 @@ provides pinned Fluent re-exports; std-only manifest contracts need no dependenc
 
 ## Repair a regional menu
 
-Use a disposable copy of the
-[regional menu](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
-and its experimental command. Run the commands in the application directory.
+Start from a fresh copy of the original four files in
+[Prepare a regional menu](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
+and follow its instructions to build the experimental command.
+Run the commands in the application directory.
 Remove only `.tooltip` from `assets/localizations/ftl/ru-KZ/menu.ftl` and
 add two files under `assets/localizations/ftl`.
 
 **`en/profile.ftl`**
 
 ```ftl
-title = Profile
-    .tooltip = Edit
+# $name (String) - Player name
+welcome = Welcome, { $name }!
 ```
 
 **`ru/profile.ftl`**
 
 ```ftl
-title = Профиль
+welcome = Привет, { $who }!
 ```
 
 Run `cargo fluent-codegen check`. It exits with an error and identifies both
@@ -88,7 +89,7 @@ edits. Paths below are shortened.
 | File to fix | Expected by | Affected locales |
 | --- | --- | --- |
 | `ru-KZ/menu.ftl:1` lacks `play.tooltip` | `en/menu.ftl:4` | `ru-KZ` |
-| `ru/profile.ftl:1` lacks `title.tooltip` | `en/profile.ftl:1` | `ru`, `ru-KZ` |
+| `ru/profile.ftl:1:21` uses `$who` instead of `$name` | `en/profile.ftl:2` | `ru`, `ru-KZ` |
 
 The second problem appears once because both locales use the same broken
 definition. Restore the indented `.tooltip = Открыть` under `play`.
@@ -101,7 +102,8 @@ cargo fluent-codegen check --locale ru-KZ
 ```
 
 The menu now passes. Checking the whole locale still fails on the profile.
-Add an indented `.tooltip = Изменить` under `title` in `ru/profile.ftl`.
+Replace `$who` with `$name` in `ru/profile.ftl`. Keep the type annotation
+in the English file.
 Run `cargo fluent-codegen check` again. Both modules now pass. Rebuild
 before loading this new module inventory.
 

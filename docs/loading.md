@@ -19,7 +19,7 @@ accessor never opens a file or loads another module.
 | Every compiled language in memory | [All-language loading](#load-every-language) |
 | Large data set, modules loaded only when needed | [Explicit lazy loading](#load-and-release-a-module-on-demand) |
 | Check a translation without keeping a catalog | [Validation](#validate-without-keeping-a-catalog) |
-| A setup or loading error | [Troubleshooting](../README.md#troubleshooting) |
+| A setup or loading error | [Troubleshooting](troubleshooting.md) |
 
 ## Read files through a manifest
 
@@ -297,9 +297,11 @@ is no decompressor callback or built-in archive/network protocol.
 
 ## Prepare a regional menu
 
-Copy the application from [Get Started](../README.md#get-started). Keep
-its Cargo dependencies, metadata and `build.rs`. Replace the example catalogs
-with the four files below. Work from the application directory.
+Start with a copy of the application from [Get Started](../README.md#get-started).
+Keep its Cargo dependencies, metadata and `build.rs`. Replace the example
+catalogs with the four files below. The original `src/main.rs` still refers
+to the HUD. Use the catalog commands until you replace it in
+[Export and load the menu](#export-and-load-the-menu).
 
 **`assets/localizations/localization.toml`**
 
@@ -393,111 +395,29 @@ Structural checks cannot catch that agreement error.
 
 ### Choose the parent
 
-Put root settings before the first TOML table. Each `[locales.<tag>]`
-table can specify a direct `parent` and an `inheritance` mode.
+Remove `parent = "ru"` and repeat the `origins` command. With this catalog,
+automatic selection still finds `ru`. To see what depends on it, set
+`inheritance = "root"` in `[locales.ru-KZ]` and run `cargo fluent-codegen check`.
+Now `quit`, `welcome` and `harvest` are missing. Restore `parent = "ru"`
+and remove `inheritance = "root"` before continuing.
 
-| Mode | Where missing ordinary translations come from | Automatic parent for others |
-| --- | --- | --- |
-| `automatic` (default) | Explicit parent if set, otherwise the first eligible catalog in the [ICU4X fallback chain](https://docs.rs/icu_locale_fallback/2.3.0/icu_locale_fallback/struct.LocaleFallbacker.html) | Yes |
-| `root` | No parent. Specifying one is an error. | Yes |
-| `explicit` | Only an explicit parent, if any | No. A child can name it explicitly. |
-
-Removing the explicit `parent` from the menu example still allows automatic
-selection of `ru`. To require complete independent translations, use
-`inheritance = "root"` on that locale. The exception for excluded entries
-still applies. Neither `default-language` nor the active application language
-chooses the parent.
-
-Automatic selection uses ICU4X defaults and the available catalogs. For
-example, `es-MX` may inherit from `es-419` before `es`, and `hi-Latn` can
-reach `en-IN`. Results can change with ICU data. Missing directories in a
-partial snapshot can change them too. Pin `parent` to keep a specific link.
-A missing explicit parent, a self-reference or a cycle fails validation.
-
-For example, with complete Spanish and Latin American Spanish catalogs,
-use the following settings to let Mexico inherit from `es-419` while other
-locales skip it during automatic selection.
-
-```toml
-[locales.es-419]
-inheritance = "explicit"
-
-[locales.es-MX]
-parent = "es-419"
-```
+A third mode, `explicit`, lets a locale take part only through named links.
+See [Choose the parent](configuration.md#choose-the-parent) for how ICU4X
+selects parents and why a partial snapshot can change the result.
 
 ### Control translation per entry
 
-Place one directive per line in a single-`#` comment directly above the
-source-language message or term. The following independent examples show the three
-directives. The generator reads these rules only in the source language.
-
-```ftl
-# @translate=no
-product = Orbit
-
-# @localeFilterList=|ru,ja|
-label = Orbit
-
-# @localeFilterType=exclude
-# @localeFilterList=es-MX
-title = The Long Way Home
-```
-
-- With no directive or `@translate=yes`, an ordinary translation is required.
-  Missing entries follow parents to the nearest explicit definition.
-- `@translate=no` excludes every target. A missing excluded entry takes
-  the source template directly, even if a parent has a translation.
-- `include` is the default filter type. Here `label` requires an ordinary
-  translation for Russian and Japanese ranges, including `ru-KZ`.
-  `exclude` reverses the test. Here `es-MX` can omit `title` for the English
-  original. Wrap comma-separated lists in vertical bars.
-- [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647.html#section-3.3.2)
-  compares ranges with the **target tag**. The range `es-419` does not
-  match `es-MX`, even when it supplies that locale's parent.
-
-An explicit valid translation always wins. A different excluded translation
-produces a warning at its definition. A copy equal to the original is quiet.
-Descendants can inherit explicit copies. An original inserted by a parent's
-filter applies only to that parent. The source language supplies ordinary
-translations only when its own definition lies on the chosen parent chain.
-
-Consider a term for a recurring product name. For example, with
-`# @translate=no` directly above `-brand = Orbit`, translators can localize
-`welcome = Welcome to { -brand }!` and keep the name as written.
-
-Rules on referenced entries apply independently. Every local term stays in
-the module. Missing terms come from a parent or the original only when a
-retained definition needs them, including through attributes or other terms.
-All retained terms are checked for broken references and cycles. A message
-and term in the same module must use distinct identifiers.
+The English `@translate=no` directive keeps `product` in the original language.
+The Russian translation can omit it, and `ru-KZ` gets `Orbit` directly from
+English. See [Control translation per entry](configuration.md#control-translation-per-entry)
+for locale filters and how a source template can produce `21 item` in Russian.
 
 Try adding `quit = Выход` to the regional file. Run
 `cargo fluent-codegen copies --key quit` and repeat the summary. It now has
 two local, two inherited and one original message. A copy pins the wording
-against future parent changes. Review the listed dependents and terms before
-removing it. Restore the original example for the remaining steps.
-
-An excluded template still runs in the target locale. If instead the whole
-English greeting is excluded and the translation supplies a Russian
-`-brand = Орбита`, English `Welcome to { -brand }!` produces
-`Welcome to Орбита!`. For the following English template the Russian plural rules
-select `one` for 21, giving `21 item`. The examples omit Fluent isolation
-marks.
-
-```ftl
-# $n (Number) - Item count
-# @translate=no
-count = { $n ->
-    [one] { $n } item
-   *[other] { $n } items
-}
-```
-
-References and selectors alone do not trigger a translation warning.
-In this case fluent-typed can warn about the copied `$n` annotation
-in the prepared Russian file. It uses the original annotation for typing.
-Keep it in the source and leave the staged files untouched.
+against future parent changes. This catalog has no descendants of `ru-KZ`,
+so the list of dependents is empty. Remove the added `quit` line before
+exporting.
 
 ### Export and load the menu
 
@@ -566,10 +486,20 @@ file. In the shell used above, the command is
 "$CARGO_TARGET_DIR/debug/verify" delivery/ftl/ru-KZ/menu.ftl
 ```
 
-An edit to `quit` alone passes. For a second test, rename `$name` to
-`$player` in the English annotation and both the English and Russian
-messages. Export to a fresh directory. A rebuilt application accepts the
-new files, but the saved verifier rejects the regional `welcome` contract.
+An edit to the wording of `quit` alone passes. For a second test, rename
+`$name` to `$player` in the English annotation and both the English and
+Russian messages. Export the changed files to a fresh directory and pass
+the new path to the saved verifier.
+
+```sh
+cargo fluent-codegen export --destination candidate/ftl
+"$CARGO_TARGET_DIR/debug/verify" candidate/ftl/ru-KZ/menu.ftl
+```
+
+The saved verifier rejects the changed `welcome` contract. To try the new
+contract, change the file path in `src/main.rs` to `candidate/ftl/ru-KZ/menu.ftl`
+and run `cargo run --bin localization-demo`. This rebuilds the application
+against the new sources and compares the matching bytes.
 With more modules, supply all paths for a locale or use
 `texts::Menu::validate(&bytes)` to check a single file. Select the locales
 and consistent revision in your delivery process. Keep the normal checked

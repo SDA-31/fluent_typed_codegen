@@ -1,0 +1,25 @@
+# Troubleshooting
+
+Start with the first error from Cargo. If a later message says the generated
+module is missing, the earlier error usually explains why. For programmatic
+handling, see [Typed errors](errors.md#typed-errors).
+
+| Symptom | What to check |
+| --- | --- |
+| `Hud::new`, `from_manifest` or `embed_manifest!` is missing | Use version 0.4.0 from [Get Started](../README.md#get-started) in **both** Cargo sections. |
+| `embed_manifest!` rejects a constant declaration | Use 0.4.0 in both normal and build dependencies. Selectors are relative schema paths, not application aliases. |
+| `translations!` cannot find `OUT_DIR` or `translations.rs` | Add the [build.rs](../README.md#2-run-generation-from-buildrs) beside the application's Cargo.toml and enable `build` on its build dependency. Resolve any earlier generation error first. |
+| `LocalizationManifest::from_file` or `parse` is missing | Enable `manifest` on the **normal** dependency, as in the [file recipe](loading.md#read-files-through-a-manifest). A build dependency's features do not enable runtime APIs. |
+| `translations!` asks for `runtime`, or manual output cannot resolve Fluent imports | Enable `runtime` on the **normal** dependency, as in [Get Started](../README.md#get-started). For manual inclusion, also [import the support crate and both Fluent libraries](build.md#features-and-dependency-boundaries). |
+| Runtime file loading reports a missing file | Run the recipe from the application directory. In a packaged application, pass the installed TOML path and retain its relative translation layout. The build-time `catalog` setting does not set the runtime working directory. |
+| Loading reports missing, duplicate or unexpected modules | Pass each logical path once, without a locale prefix. `from_modules` needs a complete language. Use `Hud::new` for just one leaf. |
+| `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
+| `Locale::default()` does not match `default-language` | `Locale::default()` is the source language. Choose the startup locale explicitly. `DEFAULT_LANGUAGE` is emitted metadata. |
+| A regional entry is wrong or missing | [Inspect its origin](loading.md#inspect-the-result) and [repair the source file](errors.md#repair-a-regional-menu). |
+| A structured accessor fails after checked loading | Review [marker placement and the upstream limitation](errors.md#known-upstream-limitations). |
+| An accessor fails after unchecked loading | Use the checked constructor to diagnose the mismatch. Skipping contract checks does not make incompatible messages valid. |
+
+Changes to language folders, module paths or typed message contracts require a
+rebuild. Compatible edits to external FTL can be loaded again without rebuilding.
+Runtime loading has no automatic watcher, fallback or cross-file term import.
+Your application decides when to replace or release each loaded module.

@@ -22,11 +22,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 		let language: Locale = locale.as_ref().parse()?;
 		let formatter = DecimalFormatter::try_new((&language).into(), Default::default())?;
 		let rules = PluralRules::try_new_cardinal((&language).into())?;
-		let value = Decimal::from(22);
-		let text = formatter.format_to_string(&value);
-		let selector = plural_key(rules.category_for(&value));
+		let amount = Decimal::from(22);
+		let plural = plural_key(rules.category_for(&amount));
+		let value = formatter.format_to_string(&amount);
 		println!("{}", translations.ui().msg_greeting("Ada"));
-		println!("{}", translations.numbers().msg_remaining(selector, text));
+		println!("{}", translations.numbers().msg_remaining(plural, value));
 	}
 
 	Ok(())
