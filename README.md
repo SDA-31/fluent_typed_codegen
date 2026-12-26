@@ -23,33 +23,34 @@ regional differences and checks the resulting modules. Rust checks the
 arguments at each call site.
 
 [API documentation](https://docs.rs/fluent_typed_codegen/) ·
-[Loading recipes for this API](docs/loading.md) ·
 [Runnable Rust example](examples/minimal/README.md) · [Changelog](CHANGELOG.md)
+
+**Guides** · [Migration Guide](docs/migrations/README.md) ·
+[Loading translations in a Rust application](docs/loading.md) ·
+[Prepare a regional menu](docs/loading.md#prepare-a-regional-menu)
 
 ## Contents
 
-- [Create your first application](#setup)
-- [Migration Guide](docs/migrations/README.md)
-- [Configure paths and languages](#configuration)
-- [Check, export and load a regional menu](docs/loading.md#prepare-a-regional-menu)
-- [Call generated messages](#typed-translation-scopes)
-- [Load files, bytes or individual modules](docs/loading.md)
-- [Use an archive or translation pack](#external-storage-and-translation-packs)
-- [Format numbers and plurals](#numbers-plurals-and-rtl)
-- [Fix common setup and loading errors](#troubleshooting)
-- [Choose dependency features](#features-and-dependency-boundaries)
-- [Find generated files and IDE output](#outputs-and-indexing)
-- [Write a framework integration](#framework-extensions)
-- [Use custom build tooling](#custom-build-tooling)
-- [Run repository checks](#continuous-integration)
+- [Get Started](#get-started)
+- [Configuration](#configuration)
+- [Typed translation scopes](#typed-translation-scopes)
+- [External storage and translation packs](#external-storage-and-translation-packs)
+- [Numbers, plurals and RTL](#numbers-plurals-and-rtl)
+- [Troubleshooting](#troubleshooting)
+- [Features and dependency boundaries](#features-and-dependency-boundaries)
+- [Outputs and indexing](#outputs-and-indexing)
+- [Framework extensions](#framework-extensions)
+- [Custom build tooling](#custom-build-tooling)
+- [Continuous integration](#continuous-integration)
 - [License](#license)
 
-## Setup
+<a name="setup"></a>
 
-Start here for a small application. This path embeds your translations explicitly
-and loads one complete language, so running the executable needs no asset setup.
-Once it works, the [loading recipes](docs/loading.md) show how to switch to files,
-your own buffers or modules loaded on demand.
+## Get Started
+
+Build a small application that embeds its translations and loads one language
+at a time. The executable runs without separate translation files.
+For other ways to load translations, see the [loading recipes](docs/loading.md).
 
 ### 1. Create an application
 
@@ -484,11 +485,11 @@ implement a rendering engine.
 
 | Symptom | What to check |
 | --- | --- |
-| `Hud::new`, `from_manifest` or `embed_manifest!` is missing | Use version 0.4.0 from [Setup](#setup) in **both** Cargo sections. |
+| `Hud::new`, `from_manifest` or `embed_manifest!` is missing | Use version 0.4.0 from [Get Started](#get-started) in **both** Cargo sections. |
 | `embed_manifest!` rejects a constant declaration | Use 0.4.0 in both normal and build dependencies. Selectors are relative schema paths, not application aliases. |
 | `translations!` cannot find `OUT_DIR` or `translations.rs` | Add the [build.rs](#2-run-generation-from-buildrs) beside the application's Cargo.toml and enable `build` on its build dependency. Resolve any earlier generation error first. |
 | `LocalizationManifest::from_file` or `parse` is missing | Enable `manifest` on the **normal** dependency, as in the [file recipe](docs/loading.md#read-files-through-a-manifest). A build dependency's features do not enable runtime APIs. |
-| `translations!` asks for `runtime`, or manual output cannot resolve Fluent imports | Enable `runtime` on the **normal** dependency, as in [Setup](#setup). For manual inclusion, import `fluent_typed_codegen::{fluent_syntax, fluent_typed}`. |
+| `translations!` asks for `runtime`, or manual output cannot resolve Fluent imports | Enable `runtime` on the **normal** dependency, as in [Get Started](#get-started). For manual inclusion, import `fluent_typed_codegen::{fluent_syntax, fluent_typed}`. |
 | Runtime file loading reports a missing file | Run the recipe from the application directory. In a packaged application, pass the installed TOML path; retain its relative translation layout. The build-time `catalog` setting does not set the runtime working directory. |
 | Loading reports missing, duplicate or unexpected modules | Pass each logical path once, without a locale prefix. `from_modules` needs a complete language; use `Hud::new` for just one leaf. |
 | `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
@@ -604,7 +605,7 @@ build frontends. Choose a tool-owned directory beneath target/.
 
 ```sh
 # From the generator checkout
-# Replace the input path with a package configured as shown in Setup.
+# Replace the input path with a package configured as shown in Get Started.
 cargo run --manifest-path Cargo.toml --example generate -- /path/to/consumer target/localization-example-generated
 cargo test --manifest-path Cargo.toml
 cargo doc --manifest-path Cargo.toml --no-deps
@@ -615,7 +616,7 @@ Cargo.lock, so add `--locked` for reproducible dependency resolution and `--offl
 once dependencies are cached. The target directory is ignored; a consuming
 workspace owns its own lockfile.
 The [bundled example](examples/minimal/README.md) uses repository-local
-paths. For a separate application, follow [Setup](#setup).
+paths. For a separate application, follow [Get Started](#get-started).
 
 Multi-file modules use a `mod.rs` facade with named implementation files and a
 local `tests/` directory. Generation scenarios live in `src/generation/tests/`;

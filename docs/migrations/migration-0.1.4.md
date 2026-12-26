@@ -160,7 +160,7 @@ transfer acquired buffers automatically, while slices and embedded bytes are
 copied into Fluent's owned source. Validation and parsing still allocate.
 Applications continue to own fallback, caching and module eviction.
 
-[All changes](../../CHANGELOG.md) · [Loading recipes](../loading.md) · [Setup](../../README.md#setup)
+[All changes](../../CHANGELOG.md) · [Loading recipes](../loading.md) · [Get Started](../../README.md#get-started)
 
 ## Catalog-only build configuration
 

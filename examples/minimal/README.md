@@ -12,8 +12,8 @@ Start with [main.rs](src/main.rs) for typed calls and ICU formatting, then
 separately in [tests/unit/catalog.rs](tests/unit/catalog.rs).
 
 The dependency is deliberately renamed to `l10n` in both Cargo sections.
-These paths are internal to this repository, not external installation paths;
-for your application, use the [complete application setup](../../README.md#setup).
+The paths in this example are relative to this repository.
+For your own application, follow [Get Started](../../README.md#get-started).
 For file loading or loading one module on demand, use the separate
 [loading recipes](../../docs/loading.md); each provides a complete `main.rs`.
 

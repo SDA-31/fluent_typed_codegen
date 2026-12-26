@@ -1,8 +1,7 @@
 //! Generate typed Rust translation APIs from modular Fluent catalogs.
 //!
-//! See the
-//! [setup guide](https://github.com/SDA-31/fluent_typed_codegen/tree/main#setup)
-//! for installation, and the
+//! Follow [Get Started](https://github.com/SDA-31/fluent_typed_codegen/tree/main#get-started)
+//! for a new application or use the
 //! [Migration Guide](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/migrations/README.md)
 //! to choose the upgrade path from your current version.
 //!
@@ -27,7 +26,7 @@
 //!   Declaring translations requires `runtime`; `build` includes it on the host.
 //!
 //! Cargo resolver 2/3 keeps the build and normal feature contexts separate.
-//! See the [dependency setup](https://github.com/SDA-31/fluent_typed_codegen/tree/main#setup)
+//! See [Get Started](https://github.com/SDA-31/fluent_typed_codegen/tree/main#get-started)
 //! for the build and runtime dependency declarations.
 //!
 //! # Configure the consuming package

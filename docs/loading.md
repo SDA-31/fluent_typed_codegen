@@ -1,6 +1,6 @@
 # Loading translations in a Rust application
 
-Start with the [README setup](../README.md#setup). Each recipe replaces
+Follow [Get Started](../README.md#get-started) first. Each recipe replaces
 `src/main.rs`. Keep the same `build.rs` and Cargo metadata. Only the regional
 menu replaces the English and Spanish catalogs. Run `cargo run` from the
 application directory after choosing a recipe.
@@ -297,7 +297,7 @@ is no decompressor callback or built-in archive/network protocol.
 
 ## Prepare a regional menu
 
-Start a separate copy of the [README application](../README.md#setup). Keep
+Copy the application from [Get Started](../README.md#get-started). Keep
 its Cargo dependencies, metadata and `build.rs`. Replace the example catalogs
 with the four files below. Work from the application directory.
 
