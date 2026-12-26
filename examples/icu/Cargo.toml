@@ -7,6 +7,9 @@ repository = "https://github.com/SDA-31/fluent_typed_codegen"
 license = "MIT"
 publish = false
 
+[package.metadata.localization]
+catalog = "assets/localizations/localization.toml"
+
 [dependencies]
 fluent_typed_codegen = { path = "../..", default-features = false, features = ["runtime"] }
 icu_decimal = { version = "2.4", features = ["alloc"] }
@@ -15,6 +18,3 @@ icu_plurals = "2.4"
 
 [build-dependencies]
 fluent_typed_codegen = { path = "../..", default-features = false, features = ["build"] }
-
-[package.metadata.localization]
-catalog = "assets/localizations/localization.toml"

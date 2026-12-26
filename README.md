@@ -51,17 +51,19 @@ cargo new localization-demo --edition 2024
 cd localization-demo
 ```
 
-Add these entries to `Cargo.toml`, reusing any existing sections.
+In `Cargo.toml`, place `[package.metadata.localization]` right after
+`[package]`. Add the dependencies to the existing sections or create them
+if needed.
 
 ```toml
-[build-dependencies]
-fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
+[package.metadata.localization]
+catalog = "assets/localizations/localization.toml"
 
 [dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }
 
-[package.metadata.localization]
-catalog = "assets/localizations/localization.toml"
+[build-dependencies]
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
 ```
 
 ### 2. Run generation from build.rs

@@ -24,11 +24,11 @@ name = "codegen-incremental-probe"
 version = "0.0.0"
 edition = "2024"
 exclude = ["data/**"]
+[package.metadata.localization]
+catalog = "data/strings/localization.toml"
 [workspace]
 [build-dependencies]
 fluent_typed_codegen = {{ path = {generator:?} }}
-[package.metadata.localization]
-catalog = "data/strings/localization.toml"
 "#
 		),
 	);
