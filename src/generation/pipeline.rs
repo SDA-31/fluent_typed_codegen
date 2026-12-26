@@ -1,7 +1,12 @@
 //! Generate accessors and metadata in Cargo OUT_DIR or an explicit output directory.
 use crate::{
-	BuildError, Extension, build_io, diagnostics, discovery::discover, message_types, metadata,
-	render, settings::Settings, source, tree::Node, upstream,
+	BuildError, Extension, build_io, diagnostics,
+	discovery::{CatalogSources, discover},
+	message_types, metadata, render,
+	settings::Settings,
+	source,
+	tree::Node,
+	upstream,
 };
 use std::{
 	env,
@@ -121,6 +126,24 @@ pub fn generate_with(
 	generate_inner(package, output, settings, Some(extension))
 }
 
+/// Track real translator inputs, including directory membership and deleted files.
+pub(super) fn track_inputs(
+	sources: &CatalogSources,
+	output: &mut impl std::io::Write,
+) -> std::io::Result<()> {
+	writeln!(output, "cargo::rerun-if-changed={}", sources.root.display())?;
+
+	for module in &sources.modules {
+		writeln!(
+			output,
+			"cargo::rerun-if-changed={}",
+			module.absolute.display()
+		)?;
+	}
+
+	Ok(())
+}
+
 fn generate_inner(
 	package: &Path,
 	output: &Path,
@@ -155,16 +178,9 @@ fn generate_inner(
 	let tree = Node::build(&paths)?;
 	render::validate_extension(&tree, extension)?;
 	let config_path = settings.catalog_path(&package);
-	let root = &sources.root;
 	println!("cargo::rerun-if-changed={}", config_path.display());
-	println!("cargo::rerun-if-changed={}", root.display());
-
-	// Keep the directory dependency for new modules/locales, and individual inputs
-	// for deletions that directory timestamps alone may not reveal on Windows.
-	// Upstream tracks staged copies in OUT_DIR, not these translator-owned files.
-	for module in &sources.modules {
-		println!("cargo::rerun-if-changed={}", module.absolute.display());
-	}
+	track_inputs(&sources, &mut std::io::stdout().lock())
+		.map_err(|source| BuildError::io(crate::IoOperation::Write, &config_path, source))?;
 
 	build_io::create_dir_all(output)?;
 	let output = build_io::canonicalize(output)?;
@@ -180,23 +196,7 @@ fn generate_inner(
 	let message_types = message_types::discover(&paths, &output)?;
 	message_types::validate(&tree, &message_types)?;
 	// A single maintained checker serves discovery and generated checked APIs.
-	let validation = format!(
-		"{}\n{}",
-		include_str!("../errors/schema.rs").replacen("//!", "//", 1),
-		include_str!("../schema/validation.rs")
-			.replacen("//!", "//", 1)
-			.replacen("use crate::SchemaError;", "", 1),
-	)
-	.replacen(
-		"use fluent_syntax::parser::ParserError;",
-		"use super::fluent_syntax::parser::ParserError;",
-		1,
-	)
-	.replacen(
-		"use fluent_syntax::{ast, parser};",
-		"use super::fluent_syntax::{ast, parser};",
-		1,
-	);
+	let validation = crate::schema::runtime_source();
 	build_io::write(output.join("validation.rs"), validation)?;
 	build_io::write(
 		output.join("translations.rs"),

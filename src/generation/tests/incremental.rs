@@ -5,7 +5,7 @@ use std::{fs, path::PathBuf, process::Command};
 #[test]
 fn cargo_tracks_original_modules_and_recovers_after_removal() {
 	let fixture = Fixture::new();
-	fixture.catalogs();
+	let settings = fixture.catalogs();
 
 	for language in ["de", "fr", "pt-BR"] {
 		fixture.write(
@@ -40,9 +40,11 @@ catalog = "data/strings/localization.toml"
 		"src/lib.rs",
 		"include!(concat!(env!(\"OUT_DIR\"), \"/locale_modules.rs\"));\n",
 	);
-	check(&fixture, true);
-	let output = build_output(&fixture);
-	let directives = fs::read_to_string(output.join("output")).unwrap();
+	let output = check(&fixture, true).expect("consumer build script ran");
+	let inventory = crate::discovery::discover(&fixture.0, &settings).unwrap();
+	let mut directives = Vec::new();
+	super::super::pipeline::track_inputs(&inventory, &mut directives).unwrap();
+	let directives = String::from_utf8(directives).unwrap();
 
 	// Directory scanning alone can miss deletion when directory timestamps lag.
 	// Every original input must be tracked, not just upstream's staged copies.
@@ -75,7 +77,7 @@ catalog = "data/strings/localization.toml"
 	}
 
 	check(&fixture, true);
-	let metadata = output.join("out/locale_modules.rs");
+	let metadata = output.join("locale_modules.rs");
 	assert!(!fs::read_to_string(&metadata).unwrap().contains("extra.ftl"));
 	fixture.write(
 		"data/strings/languages/es/ui/main.ftl",
@@ -103,12 +105,17 @@ catalog = "data/strings/localization.toml"
 	}
 }
 
-fn check(fixture: &Fixture, success: bool) {
+fn check(fixture: &Fixture, success: bool) -> Option<PathBuf> {
 	// Do not share the outer Cargo target directory: its build holds a lock.
 	// Dependencies have already been fetched by the enclosing library build.
 	let output = Command::new(env!("CARGO"))
 		.current_dir(&fixture.0)
-		.args(["check", "--offline", "--quiet", "--target-dir"])
+		.args([
+			"check",
+			"--offline",
+			"--message-format=json-render-diagnostics",
+			"--target-dir",
+		])
 		.arg(fixture.0.join("target"))
 		.output()
 		.unwrap();
@@ -118,18 +125,17 @@ fn check(fixture: &Fixture, success: bool) {
 	if !success {
 		assert!(stderr.contains("extra.ftl"), "{stderr}");
 	}
-}
+	output.stdout.split(|byte| *byte == b'\n').find_map(|line| {
+		let event: serde_json::Value = serde_json::from_slice(line).ok()?;
 
-fn build_output(fixture: &Fixture) -> PathBuf {
-	fs::read_dir(fixture.0.join("target/debug/build"))
-		.unwrap()
-		.map(|entry| entry.unwrap().path())
-		.find(|path| {
-			path.file_name()
-				.unwrap()
-				.to_string_lossy()
-				.starts_with("codegen-incremental-probe-")
-				&& path.join("output").is_file()
-		})
-		.unwrap()
+		if event["reason"] != "build-script-executed"
+			|| !event["package_id"]
+				.as_str()?
+				.contains("codegen-incremental-probe")
+		{
+			return None;
+		}
+
+		Some(PathBuf::from(event["out_dir"].as_str()?))
+	})
 }

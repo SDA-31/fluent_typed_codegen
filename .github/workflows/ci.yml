@@ -105,13 +105,13 @@ jobs:
           cargo test --locked --manifest-path examples/minimal/Cargo.toml
           cargo run --locked --manifest-path examples/minimal/Cargo.toml
       - name: Remove project artifacts before caching dependencies
-        if: ${{ github.ref == 'refs/heads/main' && steps.dependencies.outputs.cache-hit != 'true' }}
+        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}
         run: |
           cargo clean --locked --offline --workspace --manifest-path Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --workspace --manifest-path examples/minimal/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --doc --target-dir "$CARGO_TARGET_DIR"
-      - name: Save compiled dependencies for descendant PRs
-        if: ${{ github.ref == 'refs/heads/main' && steps.dependencies.outputs.cache-hit != 'true' }}
+      - name: Cache dependencies for subsequent checks
+        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: target
@@ -170,15 +170,15 @@ jobs:
           cargo package --locked --list
           cargo package --locked
       - name: Remove project artifacts before caching dependencies
-        if: ${{ github.ref == 'refs/heads/main' && steps.dependencies.outputs.cache-hit != 'true' }}
+        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}
         run: |
           cargo clean --locked --offline --workspace --manifest-path Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --workspace --manifest-path examples/minimal/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
           cargo clean --locked --offline --doc --target-dir "$CARGO_TARGET_DIR"
           # Cargo's package staging directory is not a standalone target directory.
           rm -rf -- "${CARGO_TARGET_DIR:?}/package"
-      - name: Save compiled dependencies for descendant PRs
-        if: ${{ github.ref == 'refs/heads/main' && steps.dependencies.outputs.cache-hit != 'true' }}
+      - name: Cache dependencies for subsequent checks
+        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: target
