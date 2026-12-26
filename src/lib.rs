@@ -186,7 +186,7 @@
 //!
 //! # Numbers, plural selection and presentation
 //!
-//! For localized numbers, we recommend [ICU4X](https://docs.rs/icu/) or
+//! For localized numbers, it's recommended to use [ICU4X](https://docs.rs/icu/) or
 //! [ICU](https://unicode-org.github.io/icu/userguide/format_parse/).
 //! Format the number in your application and pass it to Fluent as a string.
 //! When visible precision matters, use the same rounded decimal for formatting

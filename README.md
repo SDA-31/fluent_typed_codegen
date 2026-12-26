@@ -186,7 +186,7 @@ before delivery. Calling a message method never starts a file read.
 
 ## Numbers, plurals and RTL
 
-For localized numbers, we recommend [ICU4X](https://docs.rs/icu/) or
+For localized numbers, it's recommended to use [ICU4X](https://docs.rs/icu/) or
 [ICU](https://unicode-org.github.io/icu/userguide/format_parse/).
 Format the number in your application and pass it to Fluent as a string.
 If the wording depends on the displayed precision, use the same rounded
