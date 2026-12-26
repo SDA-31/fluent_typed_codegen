@@ -12,8 +12,7 @@ texts::embed_manifest! {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-	let startup = texts::DEFAULT_LANGUAGE.parse()?;
-	let translations: texts::Translations = load(startup)?;
+	let translations: texts::Translations = load(texts::Locale::default())?;
 	let presentation: &texts::Presentation = translations.presentation();
 	let hud: &texts::presentation::Hud = presentation.hud();
 	println!("{}", hud.msg_title());

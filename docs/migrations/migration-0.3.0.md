@@ -1,8 +1,8 @@
 # Migrate from fluent_typed_codegen 0.3.0 to 0.4.0
 
 Keep your `build.rs` call, `translations!` declaration, generated accessors
-and checked constructors. The main changes affect what happens to missing
-translations and which files you deliver to the application.
+and checked constructors. Review the startup language, catalog layout,
+missing translations and the files you deliver to the application.
 
 ## Update both dependencies
 
@@ -24,6 +24,19 @@ fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 Use Cargo resolver 2 or 3 as before. Update the application lockfile and
 check that both dependencies resolve to the same checkout. The host uses
 ICU4X fallback data. Normal `runtime` consumers need no new features.
+
+## Check the startup language
+
+**Breaking change.** Generated `Locale::default()` now returns the startup
+language configured at build time. With `source-language = "en"` and
+`default-language = "es"`, the same call now returns `Locale::Es` where
+0.3.0 returned `Locale::En`. This also affects fields initialized through
+`#[derive(Default)]`.
+
+If your application should start in the configured language, use
+`texts::Locale::default()` directly. If it needs the language that defines
+the typed API, use `texts::Locale::En` for this example or parse
+`texts::SOURCE_LANGUAGE` as `texts::Locale` for any catalog.
 
 ## Review your catalogs
 

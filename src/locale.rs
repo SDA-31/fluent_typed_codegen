@@ -28,30 +28,29 @@ pub(super) fn variants<'a>(
 
 pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError> {
 	let variants = variants(sources.parents.keys())?;
-	let (_, default) = names(&sources.configuration.source_language)?;
+	let startup = &sources.configuration.default_language;
 	let identifiers: Vec<_> = variants
 		.keys()
 		.map(|variant| format_ident!("{variant}"))
 		.collect();
 	let languages: Vec<_> = variants.values().collect();
-	let declarations =
-		variants
-			.keys()
-			.zip(&identifiers)
-			.zip(&languages)
-			.map(|((variant, ident), language)| {
-				let description = format!("`{language}`.");
-				let default_attribute = (variant == &default).then(|| quote!(#[default]));
+	let declarations = identifiers
+		.iter()
+		.zip(&languages)
+		.map(|(ident, &language)| {
+			let description = format!("`{language}`.");
+			let default_attribute = (language == startup).then(|| quote!(#[default]));
 
-				quote! {
-					#[doc = #description]
-					#default_attribute
-					#ident,
-				}
-			});
+			quote! {
+				#[doc = #description]
+				#default_attribute
+				#ident,
+			}
+		});
 
 	Ok(quote! {
-		/// All discovered languages. Default identifies the source language, not the startup policy.
+		/// Compiled locales. `Locale::default()` selects the build-time `default-language`,
+		/// or `source-language` when the startup language is omitted.
 		#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 		pub enum Locale {
 			#(#declarations)*

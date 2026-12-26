@@ -24,6 +24,11 @@ fn regional_delivery_and_updates_use_the_same_compiled_menu() {
 	// A second, independent contract exercises original templates and local terms.
 	let terms = Fixture::new();
 	let term_settings = terms.regional();
+	terms.write(
+		CATALOG,
+		"translations-directory = 'languages'\nsource-language = 'en'\ndefault-language = 'ru-KZ'\n\
+		[locales.ru-KZ]\nparent = 'ru'\n",
+	);
 	terms.write(EN, ORIGINAL);
 	terms.write(RU, LOCAL);
 	let unrelated = "OUTSIDE_MODULE_385104";

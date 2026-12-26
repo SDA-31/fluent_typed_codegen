@@ -189,6 +189,6 @@ accessor prefixes, stronger validation and buffer ownership.
 
 ## Check regional catalogs and external updates
 
-[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+[Review the startup language and catalog changes](migration-0.3.0.md#check-the-startup-language)
 even for a full existing translation tree. Check automatic parents and source
 comments before rebuilding and exporting complete files.

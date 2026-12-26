@@ -8,7 +8,7 @@ Choose the version you are upgrading from:
 
 | Your current version | Start here |
 | --- | --- |
-| 0.3.0 | [Regional catalogs, validation and external delivery](migration-0.3.0.md) |
+| 0.3.0 | [Startup language, regional catalogs, validation and external delivery](migration-0.3.0.md) |
 | 0.2.2 | [Structured accessors, buffer ownership and validation](migration-0.2.2.md) |
 | 0.2.0 or 0.2.1 | [Catalog paths, selective embedding and typed errors](migration-0.2.1.md) |
 | 0.1.4 | [Explicit sources, checked loading and module catalogs](migration-0.1.4.md) |
@@ -17,7 +17,8 @@ Version 0.2.1 only changed the embedded lookup implementation, so applications
 using 0.2.0 follow the same guide. All versions before 0.2.2 also need the
 [fluent-typed 0.10 changes](migration-0.2.2.md); the earlier-version guides link
 to the relevant steps. All paths include the
-[regional catalog checks](migration-0.3.0.md#review-your-catalogs).
+[startup language check](migration-0.3.0.md#check-the-startup-language)
+and [regional catalog checks](migration-0.3.0.md#review-your-catalogs).
 
 After upgrading, regenerate the catalogs and run the application's translation
 tests. Check structured messages, file or embedded loading, and rejection of

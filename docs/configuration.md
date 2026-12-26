@@ -63,7 +63,7 @@ at build time. Use canonical locale tags such as `en` and `es-MX`.
 | --- | --- | --- | --- |
 | `translations-directory` | Top level | Required | Path to the locale folders relative to `localization.toml`. Use `"."` for folders beside the file. |
 | `source-language` | Top level | Required | Locale whose files define message keys, references and argument annotations. Its directory must exist. |
-| `default-language` | Top level | Value of `source-language` | Startup locale emitted as `DEFAULT_LANGUAGE`. It must have a directory or a locale table. |
+| `default-language` | Top level | Value of `source-language` | Startup locale returned by `Locale::default()`. It must have a directory or a locale table. |
 | `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](#choose-the-parent). Also accepts `"root"` and `"explicit"`. |
 | `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
 
@@ -78,14 +78,14 @@ The legacy alias `languages-directory` still works. Specify exactly one of
 the two keys. The generator treats each visible subdirectory as a locale,
 skips hidden directories such as `.history` and rejects symbolic links.
 
-In this example, `texts::DEFAULT_LANGUAGE` is `"es-MX"`. Omit `default-language`
-and it becomes `"en"`. An empty value is an error. In both cases,
-`texts::Locale::default()` is `texts::Locale::En`.
+With the settings above, `texts::Locale::default()` returns `texts::Locale::EsMx`
+and `texts::DEFAULT_LANGUAGE` is `"es-MX"`. Omitting `default-language` selects
+`texts::Locale::En` and sets `texts::DEFAULT_LANGUAGE` to `"en"`. An empty
+value is an error. In both cases, `texts::SOURCE_LANGUAGE` is `"en"`.
 
-The application chooses which locale to load. [Get Started](../README.md#4-use-the-generated-api)
-parses `texts::DEFAULT_LANGUAGE` and passes it to `Translations::from_manifest`.
-You can also pass a specific locale, such as `texts::Locale::Es`, regardless
-of the configured startup language.
+[Get Started](../README.md#4-use-the-generated-api) passes `Locale::default()`
+to `Translations::from_manifest`. This default is fixed at build time.
+Pass a specific locale such as `texts::Locale::Es` to load another language.
 
 The source locale supplies the complete module tree. Missing ordinary
 messages without a usable parent are errors.

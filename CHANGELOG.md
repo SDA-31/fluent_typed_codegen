@@ -25,6 +25,10 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 ### Changed
 
+- **Breaking** — generated `Locale::default()` now selects the [startup
+  language](docs/migrations/migration-0.3.0.md#check-the-startup-language)
+  configured at build time. `SOURCE_LANGUAGE` still identifies the language
+  that defines the typed API.
 - **Breaking** — automatic parent selection now resolves some omissions that
   used to fail. Use `inheritance = "root"` for an independent locale. Locale
   tables and translation directives are now interpreted and validated.

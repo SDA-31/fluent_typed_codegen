@@ -40,6 +40,12 @@ Clones share immutable catalogs through `Arc`.
 
 ## Loading and replacing translations
 
+Use `texts::Locale::default()` for the [startup language](configuration.md#catalog-settings)
+chosen at build time. Its language tag is `texts::DEFAULT_LANGUAGE`. To use a
+different startup language from a runtime manifest, parse
+`manifest.config().default_language` as `texts::Locale` and pass it to the loader.
+Parsing fails if the language was not compiled into the application.
+
 To load just the HUD, pass its locale and the bytes of `presentation/hud.ftl`.
 
 ```rust

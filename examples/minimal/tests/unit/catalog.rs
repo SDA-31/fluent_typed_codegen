@@ -112,10 +112,10 @@ fn supports_renamed_macro_dependency_nested_visibility_and_attributes() {
 
 #[test]
 fn embedded_startup_language_matches_the_generated_metadata() {
-	let startup: texts::Locale = texts::DEFAULT_LANGUAGE.parse().unwrap();
+	let startup = texts::Locale::default();
 
 	assert_eq!(texts::SOURCE_LANGUAGE, "en");
-	assert_eq!(texts::Locale::default(), texts::Locale::En);
+	assert_eq!(startup.as_ref(), texts::DEFAULT_LANGUAGE);
 	assert_eq!(
 		crate::EMBEDDED.config().default_language,
 		texts::DEFAULT_LANGUAGE

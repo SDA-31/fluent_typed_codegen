@@ -132,14 +132,14 @@ and modules from the directory tree.
 ### 4. Use the generated API
 
 In `src/main.rs`, use `translations!` to include the generated code.
+Pass `Locale::default()` to load the configured startup language.
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), texts::LoadError> {
     let manifest = texts::embed_manifest!();
-    let locale = texts::DEFAULT_LANGUAGE.parse()?;
-    let translations = texts::Translations::from_manifest(locale, &manifest)?;
+    let translations = texts::Translations::from_manifest(texts::Locale::default(), &manifest)?;
     println!("{}", translations.presentation().hud().msg_greeting("Ada"));
     Ok(())
 }

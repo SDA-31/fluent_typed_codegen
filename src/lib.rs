@@ -68,9 +68,9 @@
 //! source-language = "en"
 //! ```
 //!
-//! `DEFAULT_LANGUAGE` uses `source-language` unless you set `default-language`.
-//! Your application chooses the locale to load. `Locale::default()` always
-//! identifies the source language.
+//! `Locale::default()` selects the language configured at build time by
+//! `default-language`. If you omit that key, it selects `source-language`.
+//! The source language defines the typed API in either case.
 //!
 //! In `assets/localizations/en/presentation/hud.ftl`, supply
 //! argument annotations in the source language.
@@ -95,10 +95,9 @@
 //! ```ignore
 //! fluent_typed_codegen::translations!(pub mod texts);
 //!
-//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! fn main() -> Result<(), texts::LoadError> {
 //!     let manifest = texts::embed_manifest!();
-//!     let locale = texts::DEFAULT_LANGUAGE.parse()?;
-//!     let translations = texts::Translations::from_manifest(locale, &manifest)?;
+//!     let translations = texts::Translations::from_manifest(texts::Locale::default(), &manifest)?;
 //!     println!("{}", translations.presentation().hud().msg_greeting("Ada"));
 //!     Ok(())
 //! }

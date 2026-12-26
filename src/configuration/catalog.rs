@@ -22,8 +22,8 @@ pub struct CatalogConfig {
 	pub languages_directory: PathBuf,
 	/// Canonical locale code whose messages and annotations define the typed API.
 	pub source_language: String,
-	/// Startup locale emitted as `DEFAULT_LANGUAGE`. Omitting `default-language`
-	/// in TOML uses `source-language`. Generated `Locale::default()` always selects the source.
+	/// Startup locale. At build time this sets both `Locale::default()` and
+	/// `DEFAULT_LANGUAGE`. Omitting `default-language` uses `source-language`.
 	pub default_language: String,
 }
 

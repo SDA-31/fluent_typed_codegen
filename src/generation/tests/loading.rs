@@ -7,6 +7,10 @@ use std::{fs, path::PathBuf, process::Command};
 fn schema_only_compiles_without_ftl_and_checked_loading_enforces_upstream_contracts() {
 	let fixture = Fixture::new();
 	fixture.catalogs();
+	fixture.write(
+		"data/strings/localization.toml",
+		"translations-directory = 'languages'\nsource-language = 'de'\n",
+	);
 	let output = fixture.0.join("generated");
 	let contract = r#"language-name = EMBED_PAYLOAD_SENTINEL_482917 "quoted" \ language
 # $enabled (Bool) - State.
@@ -116,6 +120,13 @@ pub mod texts {{
 		&format!(
 			"{source}\n{}",
 			r#"
+#[test]
+fn omitted_startup_language_selects_the_source() {
+    assert_eq!(texts::Locale::default(), texts::Locale::De);
+    assert_eq!(texts::Locale::default().as_ref(), texts::SOURCE_LANGUAGE);
+    assert_eq!(texts::DEFAULT_LANGUAGE, texts::SOURCE_LANGUAGE);
+}
+
 #[test]
 fn standalone_validation_preserves_bool_and_element_contracts() {
     let manifest = texts::embed_manifest!();
