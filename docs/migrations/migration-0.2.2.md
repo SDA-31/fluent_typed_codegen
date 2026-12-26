@@ -1,4 +1,4 @@
-# Migrate from fluent_typed_codegen 0.2.2 to 0.3.0
+# Migrate from fluent_typed_codegen 0.2.2 to 0.4.0
 
 This upgrade uses fluent-typed 0.10.1. The minimum Rust version remains 1.95;
 keep Cargo resolver 2 or 3 and explicit generation in build.rs.
@@ -7,15 +7,18 @@ keep Cargo resolver 2 or 3 and explicit generation in build.rs.
 
 ```toml
 [dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["runtime"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }
 
 [build-dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["build"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
+
+[patch.crates-io]
+fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 Keep the existing build.rs call and translations! declaration. Retain the optional
-manifest feature when using file-manifest factories. Bevy consumers use the
-bevy_fluent_typed 0.5.0 facade instead of declaring these dependencies directly.
+manifest feature when using file-manifest factories. Adjust the patch path to your 0.4.0
+checkout. In a workspace put the patch in the workspace root.
 Remove direct `fluent-typed` and `fluent-syntax` dependencies used only by generated
 translations. The `runtime` feature supplies both through version-pinned re-exports,
 including language negotiation. For direct upstream calls, use
@@ -43,7 +46,8 @@ Upstream checks every reachable message, attribute, term, term attribute and
 function, including cycles and variables in referenced patterns. NUMBER is the
 registered Fluent function. A message invalid in any locale may lose its accessor
 with a build warning; fix that locale's FTL instead of removing the Rust call.
-Checked external loads reject the same contract violations before publication.
+For indirect arguments and structured messages, review the
+[known upstream limitations](../errors.md#known-upstream-limitations).
 Unchecked constructors still skip generated-contract checks.
 
 ## Pass fresh buffers by ownership
@@ -87,3 +91,9 @@ conflicting messages or arguments named by the diagnostic. Locale directories
 must be canonical language identifiers with two- or three-letter language
 subtags; move shared data outside the translation tree. Hidden directories such
 as `.history` are ignored. Symbolic links remain unsupported.
+
+## Check regional catalogs and external updates
+
+[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+even for a full existing translation tree. Check automatic parents and source
+comments before rebuilding and exporting complete files.

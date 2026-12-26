@@ -1,7 +1,12 @@
 //! Generate accessors and metadata in Cargo OUT_DIR or an explicit output directory.
 use crate::{
-	BuildError, Extension, build_io, diagnostics, discovery::discover, message_types, metadata,
-	render, settings::Settings, source, tree::Node, upstream,
+	BuildError, Extension, build_io, diagnostics,
+	discovery::{CatalogSources, discover},
+	message_types, metadata, render,
+	settings::Settings,
+	source,
+	tree::Node,
+	upstream,
 };
 use std::{
 	env,
@@ -89,13 +94,12 @@ fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError>
 /// `locale_modules.rs`, the checked loader's `validation.rs`, and upstream APIs/FTL
 /// under `modules/<module path>/`. Persistent `inputs/<inventory hash>/` staging
 /// files let upstream Cargo rerun dependencies remain valid between builds.
-/// Each FTL file has its own key namespace. Generated modules require consumer-owned
-/// `fluent-typed`, `fluent-syntax` and this crate's std-only runtime support. Framework
-/// extensions may supply these through their own runtime re-exports. Language
-/// directories and nested modules are discovered deterministically. Unrelated
-/// output files, including previously generated extensions, are left untouched.
-/// Existing owned outputs are overwritten; Cargo rerun directives are emitted to
-/// stdout even when called outside a Cargo build script.
+/// Each module has its own key namespace. Enable the `runtime` feature for the
+/// matching Fluent re-exports or use your framework's generated facade.
+/// Complete FTL files live under `prepared/<locale>/<module path>`. Unchanged
+/// outputs retain their timestamps. A successful generation removes obsolete
+/// files it still owns and leaves unrelated files and extensions untouched.
+/// Cargo rerun directives go to stdout even outside a Cargo build script.
 ///
 /// # Errors
 /// Rejects invalid configuration, absent/noncanonical languages, symlinked catalog
@@ -119,6 +123,20 @@ pub fn generate_with(
 	extension: &dyn Extension,
 ) -> Result<(), BuildError> {
 	generate_inner(package, output, settings, Some(extension))
+}
+
+/// Track real translator inputs, including directory membership and deleted files.
+pub(super) fn track_inputs(
+	sources: &CatalogSources,
+	output: &mut impl std::io::Write,
+) -> std::io::Result<()> {
+	writeln!(output, "cargo::rerun-if-changed={}", sources.root.display())?;
+
+	for input in &sources.inputs {
+		writeln!(output, "cargo::rerun-if-changed={}", input.display())?;
+	}
+
+	Ok(())
 }
 
 fn generate_inner(
@@ -145,29 +163,19 @@ fn generate_inner(
 	}
 
 	let package = build_io::canonicalize(package)?;
-	let sources = discover(&package, settings)?;
-	let paths: Vec<_> = sources
-		.modules
-		.iter()
-		.filter(|module| module.language == sources.configuration.source_language)
-		.map(|module| module.path.clone())
-		.collect();
+	let mut sources = discover(&package, settings)?;
+	let paths = sources.paths();
 	let tree = Node::build(&paths)?;
 	render::validate_extension(&tree, extension)?;
 	let config_path = settings.catalog_path(&package);
-	let root = &sources.root;
 	println!("cargo::rerun-if-changed={}", config_path.display());
-	println!("cargo::rerun-if-changed={}", root.display());
-
-	// Keep the directory dependency for new modules/locales, and individual inputs
-	// for deletions that directory timestamps alone may not reveal on Windows.
-	// Upstream tracks staged copies in OUT_DIR, not these translator-owned files.
-	for module in &sources.modules {
-		println!("cargo::rerun-if-changed={}", module.absolute.display());
-	}
+	track_inputs(&sources, &mut std::io::stdout().lock())
+		.map_err(|source| BuildError::io(crate::IoOperation::Write, &config_path, source))?;
 
 	build_io::create_dir_all(output)?;
 	let output = build_io::canonicalize(output)?;
+
+	sources.stage(&output)?;
 
 	build_io::write(
 		output.join("locale_modules.rs"),
@@ -177,26 +185,11 @@ fn generate_inner(
 		)?,
 	)?;
 	upstream::generate(&sources, &paths, &output)?;
+	message_types::verify_structured(&sources, &output)?;
 	let message_types = message_types::discover(&paths, &output)?;
 	message_types::validate(&tree, &message_types)?;
 	// A single maintained checker serves discovery and generated checked APIs.
-	let validation = format!(
-		"{}\n{}",
-		include_str!("../errors/schema.rs").replacen("//!", "//", 1),
-		include_str!("../schema/validation.rs")
-			.replacen("//!", "//", 1)
-			.replacen("use crate::SchemaError;", "", 1),
-	)
-	.replacen(
-		"use fluent_syntax::parser::ParserError;",
-		"use super::fluent_syntax::parser::ParserError;",
-		1,
-	)
-	.replacen(
-		"use fluent_syntax::{ast, parser};",
-		"use super::fluent_syntax::{ast, parser};",
-		1,
-	);
+	let validation = crate::schema::runtime_source();
 	build_io::write(output.join("validation.rs"), validation)?;
 	build_io::write(
 		output.join("translations.rs"),
@@ -216,5 +209,5 @@ fn generate_inner(
 		)?;
 	}
 
-	Ok(())
+	super::history::finish(&output, &sources)
 }

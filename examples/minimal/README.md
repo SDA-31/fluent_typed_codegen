@@ -36,14 +36,12 @@ There is no handwritten OUT_DIR path in the consumer. The normal dependency
 enables `runtime`, which supplies pinned Fluent libraries through re-exports;
 the build instance enables generation. No separate Fluent dependencies are needed.
 Typed message accessors and Fluent resolution come from
-[fluent-typed](https://github.com/human-solutions/fluent-typed); this crate adds
+[fluent-typed](https://github.com/akesson/fluent-typed); this crate adds
 module discovery, namespaces and checked leaf/whole-language loading.
 
-Clone the repository and run the example from its root:
+Run the example from the root of the generator checkout.
 
 ```sh
-git clone --branch main https://github.com/SDA-31/fluent_typed_codegen.git
-cd fluent_typed_codegen
 cargo run --manifest-path examples/minimal/Cargo.toml
 cargo test --manifest-path examples/minimal/Cargo.toml
 cargo clippy --manifest-path examples/minimal/Cargo.toml --all-targets -- -D warnings
@@ -53,16 +51,18 @@ cargo tree --manifest-path examples/minimal/Cargo.toml --edges normal
 The example's path dependencies keep generation and runtime macros on the same
 source revision. Follow the
 [embedded recipe](../../docs/loading.md#embed-one-module) to try leaf/group selection.
-Run these commands in the clone, not in your application's directory. To inspect
-API reference pages for that checkout, run `cargo doc --open` from the clone.
+Run `cargo doc --open` to inspect API reference pages for that checkout.
 
 The executable prints the English HUD title, a greeting and a pluralized item
 count in every language. The application uses
 [ICU4X DecimalFormatter](https://docs.rs/icu_decimal/latest/icu_decimal/struct.DecimalFormatter.html)
 and [PluralRules](https://docs.rs/icu_plurals/latest/icu_plurals/struct.PluralRules.html)
-directly. ICU is an example dependency, not a generator dependency. Both services
-receive the same Decimal, preserving its visible precision; the small `plural_key`
-match only translates ICU's enum into a Fluent String selector, not plural rules.
+directly. The example owns these formatting dependencies. On the build host
+the generator uses ICU4X locale fallback for
+[regional catalogs](../../docs/loading.md#prepare-a-regional-menu).
+Both formatting services receive the same Decimal, preserving its visible
+precision. The small `plural_key` match maps ICU's enum to the corresponding
+Fluent String selector.
 `numbers.ftl` declares two String arguments for the Decimal path and a separate
 native Number selector. The test checks `1` versus visible `1.0`, Russian `few` /
 `many`, Spanish output and native Fluent exact-number matching. For repeated

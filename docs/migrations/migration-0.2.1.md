@@ -1,4 +1,4 @@
-# Migrate from fluent_typed_codegen 0.2.1 to 0.3.0
+# Migrate from fluent_typed_codegen 0.2.1 to 0.4.0
 
 Update build configuration and selective embedding before rebuilding your
 application. Also apply the [fluent-typed 0.10 changes](migration-0.2.2.md), including
@@ -9,18 +9,21 @@ arguments remain supported; replace &Vec inputs with an explicit .as_slice().
 
 ```toml
 [dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["runtime"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }
 
 [build-dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["build"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
+
+[patch.crates-io]
+fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 Remove direct Fluent dependencies used only by generated translations; `runtime`
 provides pinned `fluent_typed` and `fluent_syntax` re-exports. Retain the optional
 `manifest` feature alongside `runtime` for file-manifest parsing.
 Generation remains an explicit `fluent_typed_codegen::build()` call in `build.rs`.
-The `translations!` declaration is unchanged. Remove development overrides when
-switching to registry dependencies.
+The `translations!` declaration is unchanged. Adjust the patch path to your
+0.4.0 checkout. Workspace patches belong in the workspace root.
 
 ## Use one catalog path
 
@@ -50,7 +53,8 @@ and retains the package-relative filesystem input. Engine asset roots, ZIP keys
 and runtime installation paths are application responsibilities. Do not blindly
 rename an old engine-address constant into a filesystem path.
 
-Unknown configuration fields are ignored in both Cargo metadata and the TOML.
+Unknown top-level settings are ignored. The `[locales.<tag>]` tables
+accept only `inheritance` and `parent`.
 Recognized fields still require valid values. A leftover `asset-root` has no
 effect: adjust `catalog` even if you keep extra metadata. TOML syntax must remain
 valid, and both names of the translation-directory field cannot be supplied.
@@ -110,3 +114,9 @@ or convert to a string deliberately at the application boundary.
 `ManifestError::RequiresLoader { origin }` identifies virtual manifest origins.
 The error enums are non-exhaustive: include a wildcard arm in application matches.
 Underlying parser, I/O and upstream causes are retained through `Error::source()`.
+
+## Check regional catalogs and external updates
+
+[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+even for a full existing translation tree. Check automatic parents and source
+comments before rebuilding and exporting complete files.

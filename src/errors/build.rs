@@ -165,6 +165,25 @@ impl fmt::Display for ModuleMismatch {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {
+	/// A catalog failed one or more independent checks.
+	Validation {
+		/// Grouped diagnostics and any original input failures.
+		report: Box<crate::CatalogReport>,
+	},
+	/// Generation omitted a structured accessor required by the source contract.
+	MissingStructuredMessage {
+		/// Relative FTL module.
+		module: String,
+		/// Fluent identifier missing from the generated contract.
+		message: String,
+	},
+	/// Validation problems in the chosen catalog or preparation scope.
+	Catalog {
+		/// Configuration or source file.
+		path: PathBuf,
+		/// Diagnostics including affected locales and definitions.
+		message: String,
+	},
 	/// A required Cargo environment variable is absent.
 	Environment {
 		/// Missing environment variable.
@@ -382,6 +401,11 @@ impl From<ConfigError> for BuildError {
 impl fmt::Display for BuildError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
+			Self::MissingStructuredMessage { module, message } => {
+				write!(f, "{module}: missing structured message {message}")
+			}
+			Self::Validation { report } => f.write_str(&report.render("check", None)),
+			Self::Catalog { path, message } => write!(f, "{}: {message}", path.display()),
 			Self::Environment { variable } => write!(f, "{variable} is unset"),
 			Self::Io {
 				operation,
@@ -523,6 +547,7 @@ impl fmt::Display for BuildError {
 impl Error for BuildError {
 	fn source(&self) -> Option<&(dyn Error + 'static)> {
 		match self {
+			Self::Validation { report } => report.causes().first().map(|error| error as _),
 			Self::Io { source, .. } => Some(source),
 			Self::Config { source, .. } => Some(source),
 			Self::InvalidLocale { source, .. } => Some(source),

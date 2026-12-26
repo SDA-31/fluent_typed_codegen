@@ -9,7 +9,8 @@ use toml_edit::{DocumentMut, Table};
 
 /// Contents of `localization.toml`, separate from Cargo's catalog path.
 ///
-/// At build time, languages are discovered as directories, not enumerated here.
+/// At build time, locale directories and optional `[locales.<tag>]` tables
+/// define the available languages. Inheritance settings are build inputs only.
 /// Changes to compiled languages, modules or typed message contracts require
 /// regeneration. Runtime manifests may point to a different translation directory
 /// with the same contracts. Compatible text edits can be loaded from files without
@@ -28,7 +29,7 @@ pub struct CatalogConfig {
 
 #[cfg(any(feature = "build", feature = "manifest"))]
 impl CatalogConfig {
-	/// Parse TOML, ignoring unknown fields and validating recognized fields.
+	/// Parse shared TOML fields, ignoring build-only locale tables and unknown fields.
 	///
 	/// `translations-directory` is optional and defaults to `.` (locale folders
 	/// beside the TOML). The legacy `languages-directory` key is also accepted;
@@ -50,11 +51,7 @@ impl CatalogConfig {
 	/// # Ok::<(), fluent_typed_codegen::ConfigError>(())
 	/// ```
 	pub fn parse(source: &str) -> Result<Self, ConfigError> {
-		let document = source
-			.parse::<DocumentMut>()
-			.map_err(|source| ConfigError::Toml {
-				source: Box::new(source),
-			})?;
+		let document = parse_document(source)?;
 		let table = document.as_table();
 		let settings = Self {
 			languages_directory: translations_directory(table)?.into(),
@@ -69,6 +66,13 @@ impl CatalogConfig {
 
 		Ok(settings)
 	}
+}
+
+#[cfg(any(feature = "build", feature = "manifest"))]
+pub(super) fn parse_document(source: &str) -> Result<DocumentMut, ConfigError> {
+	source.parse().map_err(|source| ConfigError::Toml {
+		source: Box::new(source),
+	})
 }
 
 #[cfg(any(feature = "build", feature = "manifest"))]

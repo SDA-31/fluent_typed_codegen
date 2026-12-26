@@ -1,0 +1,86 @@
+//! The translator only has the executable, the TOML and their sources.
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn snapshot(directory: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+	let mut files = BTreeMap::new();
+
+	for entry in fs::read_dir(directory).unwrap() {
+		let path = entry.unwrap().path();
+
+		if path.is_dir() {
+			files.extend(snapshot(&path));
+		} else {
+			files.insert(path.clone(), fs::read(path).unwrap());
+		}
+	}
+
+	files
+}
+
+fn run(root: &Path, args: &[&str]) -> Output {
+	let before = snapshot(root);
+	let output = Command::new(env!("CARGO_BIN_EXE_cargo-fluent-codegen"))
+		.current_dir(root)
+		.env("OUT_DIR", root.join("out"))
+		.env("PATH", "")
+		.env_remove("CARGO")
+		.args(["check", "--catalog", "localization.toml"])
+		.args(args)
+		.output()
+		.unwrap();
+	assert_eq!(snapshot(root), before);
+	let stdout = String::from_utf8_lossy(&output.stdout);
+	assert!(stdout.contains(env!("CARGO_PKG_VERSION")), "{stdout}");
+	assert!(!stdout.contains("cargo::"), "{stdout}");
+	output
+}
+
+#[test]
+fn direct_checks_need_no_cargo_and_never_replace_sources_or_a_previous_delivery() {
+	let directory = tempfile::tempdir().unwrap();
+	let root = directory.path();
+
+	for subdir in ["ftl/en", "ftl/ru", "delivery/ru-KZ", "out"] {
+		fs::create_dir_all(root.join(subdir)).unwrap();
+	}
+
+	fs::write(root.join("Cargo.toml"), "[invalid").unwrap();
+	fs::write(
+		root.join("build.rs"),
+		"compile_error!(\"build.rs must not run\");",
+	)
+	.unwrap();
+	fs::write(root.join("out/.fluent-typed-codegen.json"), "saved history").unwrap();
+	fs::write(root.join("delivery/ru-KZ/menu.ftl"), "play = Previous\n").unwrap();
+	fs::write(root.join("localization.toml"),
+		"source-language = 'en'\ndefault-language = 'ru-KZ'\ntranslations-directory = 'ftl'\n[locales.ru-KZ]\nparent = 'ru'\n"
+	).unwrap();
+	fs::write(root.join("ftl/en/menu.ftl"), "play = Play\n").unwrap();
+	fs::write(root.join("ftl/ru/menu.ftl"), "play = Играть\n").unwrap();
+
+	let args = ["--locale", "ru-KZ", "--module", "menu.ftl"];
+	let output = run(root, &args);
+	assert!(output.status.success(), "{output:?}");
+	let stdout = String::from_utf8_lossy(&output.stdout);
+	assert!(stdout.contains("menu.ftl"), "{stdout}");
+	assert!(
+		stdout.contains("ru-KZ -> ru") || stdout.contains("ru-KZ → ru"),
+		"{stdout}"
+	);
+	assert!(!String::from_utf8_lossy(&output.stderr).contains("warning"));
+
+	for invalid in [
+		&["--module", "menu.ftl"][..],
+		&["--locale", "es-MX"],
+		&["--workspace"],
+		&["--locale", "ru-KZ", "--module", "missing.ftl"],
+	] {
+		assert!(!run(root, invalid).status.success(), "{invalid:?}");
+	}
+
+	fs::write(root.join("ftl/ru/menu.ftl"), "play = {\n").unwrap();
+	assert!(!run(root, &args).status.success());
+}

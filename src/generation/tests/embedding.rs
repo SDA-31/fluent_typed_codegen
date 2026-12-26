@@ -21,7 +21,13 @@ fn typed_embedding_keeps_unselected_payloads_out_of_unoptimized_binaries() {
 			let relative = format!("data/strings/languages/{language}/{module}");
 			let text = format!("title = {sentinel}\n");
 			fixture.write(&relative, &text);
-			originals.push((fixture.0.join(relative), module, text));
+			originals.push((
+				fixture
+					.0
+					.join(format!("generated/prepared/{language}/{module}")),
+				module,
+				text,
+			));
 		}
 	}
 

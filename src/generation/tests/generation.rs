@@ -15,6 +15,7 @@ mod errors;
 mod incremental;
 mod leaf_api;
 mod loading;
+mod resolution;
 mod syntax;
 mod upstream;
 
@@ -37,6 +38,19 @@ impl Fixture {
 		let path = self.0.join(relative);
 		fs::create_dir_all(path.parent().unwrap()).unwrap();
 		fs::write(path, source).unwrap();
+	}
+
+	fn regional(&self) -> Settings {
+		self.write("data/strings/localization.toml",
+			"source-language='en'\ndefault-language='ru'\ntranslations-directory='languages'\n[locales.ru-KZ]\nparent='ru'\n");
+		self.write("data/strings/languages/en/menu.ftl", "# Public product name\n# @translate=no\nproduct = Orbit\nplay = Play\n    .tooltip = Start\nquit = Quit\n# $name (String) - Player name\nwelcome = Welcome, { $name }!\n-berry = mulberry\nharvest = Harvest: { -berry }\n");
+		self.write("data/strings/languages/ru/menu.ftl", "play = Играть\n    .tooltip = Запустить\nquit = Выход\nwelcome = Привет, { $name }!\n-berry = шелковица\nharvest = Урожай: { -berry }\n");
+		self.write(
+			"data/strings/languages/ru-KZ/menu.ftl",
+			"play = Начать\n    .tooltip = Открыть\n-berry = тутовник\n",
+		);
+
+		settings()
 	}
 
 	fn catalogs(&self) -> Settings {

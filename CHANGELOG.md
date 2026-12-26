@@ -5,6 +5,38 @@ Notable changes are recorded here using
 Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html);
 before 1.0, a minor release can introduce incompatible API changes.
 
+## 0.4.0
+
+See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
+
+### Added
+
+- Regional translations can override individual messages and terms. A locale
+  declared in TOML can inherit a whole module without a local file.
+- Source-language `@translate`, `@localeFilterType` and `@localeFilterList`
+  directives let translators keep selected entries in the original language.
+- Grouped build diagnostics expose individual input errors through
+  `BuildError::Validation` and `CatalogReport::causes()`.
+- The host `check` and `export` APIs and experimental `cargo fluent-codegen`
+  command support scoped checks, origin reports, duplicate review, summaries
+  and standalone FTL delivery. The executable requires the `cli` feature.
+- Diagnostics identify affected locales and warn when the direct parent
+  changes between successful builds in the same output directory.
+
+### Changed
+
+- **Breaking** — automatic parent selection now resolves some omissions that
+  used to fail. Use `inheritance = "root"` for an independent locale. Locale
+  tables and translation directives are now interpreted and validated.
+- **Breaking** — stricter validation rejects broken references and cycles in
+  unused local terms, colliding message and term names, and translations
+  that remove a structured accessor promised by the original.
+- Embedded manifests use complete prepared FTL. Package exported modules for
+  external loading when using partial sources. Runtime constructors continue
+  to accept complete modules without loading parents.
+- Build output keeps identical files untouched and tracks obsolete prepared,
+  staged and per-module files for cleanup.
+
 ## [0.3.0] - 2026-11-08
 
 See the [migration from 0.2.2](docs/migrations/migration-0.2.2.md).
