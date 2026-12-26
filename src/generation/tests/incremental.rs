@@ -139,3 +139,6 @@ fn check(fixture: &Fixture, success: bool) -> Option<PathBuf> {
 		Some(PathBuf::from(event["out_dir"].as_str()?))
 	})
 }
+
+#[path = "regeneration.rs"]
+mod regeneration;

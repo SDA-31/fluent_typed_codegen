@@ -323,3 +323,6 @@ fn cargo(fixture: &Fixture, args: &[&str]) {
 		String::from_utf8_lossy(&output.stderr)
 	);
 }
+
+#[path = "regional.rs"]
+mod regional;
