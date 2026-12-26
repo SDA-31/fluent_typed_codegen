@@ -94,6 +94,7 @@ version = "0.3.0"
 dependencies = [
  "fluent-syntax",
  "fluent-typed",
+ "icu_locale_fallback",
  "prettyplease",
  "proc-macro2",
  "quote",
