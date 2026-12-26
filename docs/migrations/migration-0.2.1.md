@@ -31,7 +31,7 @@ asset-root = "assets"
 catalog = "localizations/localization.toml"
 ```
 
-Place the updated table right after `[package]` in `Cargo.toml`.
+After:
 
 ```toml
 [package.metadata.localization]

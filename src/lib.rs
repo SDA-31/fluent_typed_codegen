@@ -31,9 +31,7 @@
 //!
 //! # Configure the consuming package
 //!
-//! Use Rust 1.95 or newer. In `Cargo.toml`, place `[package.metadata.localization]`
-//! right after `[package]`. Add the dependencies to the existing sections or
-//! create them if needed.
+//! Use Rust 1.95 or newer. Add these entries to `Cargo.toml`.
 //!
 //! ```toml
 //! [package.metadata.localization]

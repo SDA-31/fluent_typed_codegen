@@ -43,11 +43,11 @@ The generator supports at most one variant subtag per locale.
 | `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](locale-inheritance.md#choose-a-parent). Also accepts `"root"` and `"explicit"`. |
 | `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
 
-In `Cargo.toml`, group `[package.metadata.localization]` with `[package]`.
-Set `catalog` to the path of `localization.toml` relative to the package
-directory. This path can use `..` to reach shared sources. Inside
-`localization.toml`, `translations-directory` must be relative and cannot
-contain `..` components, backslashes, `:` or `#`.
+In `Cargo.toml`, the `catalog` field under `[package.metadata.localization]`
+points to `localization.toml` relative to the package directory. This path
+can use `..` to reach shared sources. Inside `localization.toml`,
+`translations-directory` must be relative and cannot contain `..` components,
+backslashes, `:` or `#`.
 
 For `en/` and `es/` beside the TOML, set `translations-directory = "."`.
 For `ftl/en/` and `ftl/es/`, set `translations-directory = "ftl"`.
