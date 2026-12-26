@@ -1,9 +1,13 @@
 # Numbers, plurals and RTL
 
-In English, the [example's tests](../examples/minimal/tests/unit/catalog.rs)
-produce `1 item left` for `1` and `1.0 items left` for `1.0`. The values are
-numerically equal, but the visible fraction changes the plural category.
-Keep that precision until you have both the display text and the category.
+You can pass a number directly to a generated method. With a `(Number)`
+argument, Fluent can display the value, select a plural form, or do both.
+For example, the English [`native` message](../examples/minimal/assets/localizations/en/numbers.ftl)
+returns `Empty` for `msg_native(0)` and `One item` for `msg_native(1)`.
+
+For control over decimal separators, digit grouping or visible precision,
+it's recommended to format the number in your application and pass the
+result as a `(String)`. ICU4X is one option.
 
 [Run the ICU4X example](../examples/minimal/README.md#run-the-example) ·
 [Follow the Rust code](../examples/minimal/README.md#format-an-item-count)
@@ -12,17 +16,22 @@ Keep that precision until you have both the display text and the category.
 
 | What the translation needs | What to pass to Fluent |
 | --- | --- |
-| A number inside a sentence | A localized string such as `1,5` |
-| Wording that follows the displayed precision | A category such as `one` or `other` and the localized string |
-| An exact numeric match such as `[0]` | A native numeric selector and, if displayed, a separate localized string |
+| Display a number or let Fluent choose a plural form | A `(Number)` argument such as `22` |
+| Match an exact number such as `[0]` | A numeric selector. You can use the same number for display or pass a separate formatted string. |
+| Display a number formatted by the application | A `(String)` argument such as `"1,5"` |
+| Choose wording based on the displayed precision | A category such as `one` or `other` and the formatted string |
 
 Fluent matches a string selector against literal keys such as `[one]` or
 `[few]`. A string containing `"1"` cannot select the numeric key `[1]`.
 Each translation can supply its own branches. If a category is missing,
-Fluent uses the starred default. Compare the `remaining` and `native`
-messages in [numbers.ftl](../examples/minimal/assets/localizations/en/numbers.ftl).
+Fluent uses the starred default.
 
 ## Keep the number and grammar in sync
+
+In English, the [example's tests](../examples/minimal/tests/unit/catalog.rs)
+produce `1 item left` for `1` and `1.0 items left` for `1.0`. The values are
+numerically equal, but the visible fraction changes the plural category.
+Keep that precision until you have both the display text and the category.
 
 1. Choose the locale of the loaded catalog. Apply your rounding and visible
    precision rules once to an ICU4X `Decimal`.
