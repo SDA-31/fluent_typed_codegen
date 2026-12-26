@@ -11,14 +11,10 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
-Keep the existing build.rs call and translations! declaration. Retain the optional
-manifest feature when using file-manifest factories. Adjust the patch path to your 0.4.0
-checkout. In a workspace put the patch in the workspace root.
+Keep the existing `build.rs` call and `translations!` declaration. Retain the
+optional `manifest` feature when using file-manifest factories.
 Remove direct `fluent-typed` and `fluent-syntax` dependencies used only by generated
 translations. The `runtime` feature supplies both through version-pinned re-exports,
 including language negotiation. For direct upstream calls, use

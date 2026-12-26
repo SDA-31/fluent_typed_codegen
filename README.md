@@ -41,27 +41,16 @@ at a time. The executable runs without separate translation files.
 
 ### 1. Create an application
 
-Use Rust 1.95 or newer. For this walkthrough, start in the directory that
-contains your `fluent_typed_codegen` 0.4.0 source checkout. Create the
-application alongside it.
+Use Rust 1.95 or newer. For a new application, run the following commands.
 
 ```sh
 cargo new localization-demo --edition 2024
 cd localization-demo
 ```
 
-Replace its `Cargo.toml` with this complete file. The build dependency
-generates the API. The normal dependency includes it and supplies the
-manifest type. The local patch selects the same checkout for both.
-In a workspace, put the patch in the workspace root and adjust the path.
+Add these entries to `Cargo.toml`, reusing any existing sections.
 
 ```toml
-[package]
-name = "localization-demo"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.95"
-
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
 
@@ -70,9 +59,6 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [package.metadata.localization]
 catalog = "assets/localizations/localization.toml"
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 ### 2. Run generation from build.rs
@@ -90,7 +76,7 @@ Returning the exit code lets Cargo stop if generation fails.
 
 ### 3. Add the catalogs
 
-Create these files inside `localization-demo`.
+Create these files relative to your application's `Cargo.toml`.
 
 ```text
 assets/localizations/

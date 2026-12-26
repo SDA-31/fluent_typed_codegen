@@ -2,7 +2,8 @@
 
 These guides upgrade an existing application to **fluent_typed_codegen 0.4.0**
 and fluent-typed 0.10.1. You do not need to install intermediate generator
-releases.
+releases. To test the upgrade from source, follow
+[Use a local checkout](../build.md#use-a-local-checkout).
 
 Choose the version you are upgrading from:
 

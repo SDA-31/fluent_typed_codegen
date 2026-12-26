@@ -6,8 +6,7 @@ missing translations and the files you deliver to the application.
 
 ## Update both dependencies
 
-Use the 0.4.0 source checkout for both dependencies. Adjust the patch path
-to its location. In a workspace, place the patch in the workspace root.
+Update both entries in your application's `Cargo.toml`.
 Keep `manifest` alongside `runtime` if the application reads TOML at runtime.
 
 ```toml
@@ -16,13 +15,10 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 Use Cargo resolver 2 or 3 as before. Update the application lockfile and
-check that both dependencies resolve to the same checkout. The host uses
+check that both dependencies resolve to the same version. The host uses
 ICU4X fallback data. Normal `runtime` consumers need no new features.
 
 ## Check the startup language
@@ -83,7 +79,7 @@ See [catalog settings](../configuration.md#catalog-settings).
 ## Regenerate and deliver complete files
 
 Build the [experimental CLI](../loading.md#inspect-the-result) from the
-same checkout. From the application directory, inspect the parent graph
+matching generator version. From the application directory, inspect the parent graph
 and message origins before exporting to a fresh directory.
 
 ```sh

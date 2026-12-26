@@ -13,17 +13,13 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 Remove direct Fluent dependencies used only by generated translations; `runtime`
 provides pinned `fluent_typed` and `fluent_syntax` re-exports. Retain the optional
 `manifest` feature alongside `runtime` for file-manifest parsing.
 Generation remains an explicit `fluent_typed_codegen::build()` call in `build.rs`.
-The `translations!` declaration is unchanged. Adjust the patch path to your
-0.4.0 checkout. Workspace patches belong in the workspace root.
+The `translations!` declaration is unchanged.
 
 ## Use one catalog path
 

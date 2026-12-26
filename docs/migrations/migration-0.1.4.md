@@ -21,14 +21,10 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
-Adjust the patch path to your 0.4.0 checkout. Workspace patches belong in the
-workspace root. Keep any dependency alias identical in both sections.
-Rust 1.95 remains the minimum; retain Cargo resolver 2 or 3.
+Keep any dependency alias identical in both sections.
+Use Rust 1.95 or newer with Cargo resolver 2 or 3.
 
 Keep generation explicit in `build.rs`:
 

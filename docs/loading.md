@@ -498,8 +498,9 @@ cargo fluent-codegen export --destination candidate/ftl
 
 The saved verifier rejects the changed `welcome` contract. To try the new
 contract, change the file path in `src/main.rs` to `candidate/ftl/ru-KZ/menu.ftl`
-and run `cargo run --bin localization-demo`. This rebuilds the application
-against the new sources and compares the matching bytes.
+and run `cargo run --bin localization-demo`. Substitute your application's
+binary name if it differs. This rebuilds the application against the new
+sources and compares the matching bytes.
 With more modules, supply all paths for a locale or use
 `texts::Menu::validate(&bytes)` to check a single file. Select the locales
 and consistent revision in your delivery process. Keep the normal checked

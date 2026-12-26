@@ -4,6 +4,7 @@ Start with the [application setup](../README.md#get-started). Use this reference
 to choose Cargo features, inspect generated files or integrate a framework.
 
 - [Features and dependency boundaries](#features-and-dependency-boundaries)
+- [Use a local checkout](#use-a-local-checkout)
 - [Outputs and indexing](#outputs-and-indexing)
 - [Framework extensions](#framework-extensions)
 - [Custom build tooling](#custom-build-tooling)
@@ -39,6 +40,21 @@ include `concat!(env!("OUT_DIR"), "/translations.rs")`. See the
 [manual module declaration](migrations/migration-0.1.4.md#4-update-metadata-and-custom-integrations).
 Framework bridges may
 re-export the support crate and Fluent libraries under those aliases.
+
+## Use a local checkout
+
+To test a local copy of the generator, keep the dependency entries from
+[Get Started](../README.md#get-started). Add this override to the application's
+`Cargo.toml`, or to the workspace root manifest if the application is a member.
+Adjust the path relative to that manifest.
+
+```toml
+[patch.crates-io]
+fluent_typed_codegen = { path = "../fluent_typed_codegen" }
+```
+
+The checkout's version must match both dependency requirements. Run
+`cargo tree --edges normal,build` to check which source Cargo selected.
 
 ## Outputs and indexing
 

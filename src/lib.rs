@@ -31,9 +31,8 @@
 //!
 //! # Configure the consuming package
 //!
-//! Create an edition 2024 application beside the `fluent_typed_codegen` 0.4.0
-//! checkout. Use Rust 1.95 or newer. Add these sections to Cargo.toml, adjusting
-//! the local patch path as needed. Workspace patches belong in the workspace root.
+//! Use Rust 1.95 or newer. Add these entries to `Cargo.toml`, reusing any
+//! existing sections.
 //!
 //! ```toml
 //! [build-dependencies]
@@ -44,9 +43,6 @@
 //!
 //! [package.metadata.localization]
 //! catalog = "assets/localizations/localization.toml"
-//!
-//! [patch.crates-io]
-//! fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 //! ```
 //!
 //! Keep generation explicit in `build.rs` beside Cargo.toml.
