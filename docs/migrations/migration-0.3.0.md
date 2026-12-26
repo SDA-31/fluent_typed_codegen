@@ -72,7 +72,8 @@ See [catalog settings](../configuration.md#catalog-settings).
 3. Review [`@translate`](../translation-rules.md#keep-the-original),
    [`@localeFilterType`](../translation-rules.md#localefiltertype) and
    [`@localeFilterList`](../translation-rules.md#localefilterlist) in source
-   comments. They now control when missing entries use the original.
+   comments. A filter selects where `@translate` applies. Other locales use
+   the opposite rule. A list alone means `@translate=yes` with `include`.
    Keep type annotations. A local override must include all its attributes.
 4. Check local references, including those in unused terms. Repair missing
    targets, cycles, generated name conflicts and changes to structured

@@ -1,5 +1,7 @@
 # Public product name
 # @translate=no
+# @localeFilterType=include
+# @localeFilterList=es-MX
 product = Orbit
 play = Play
     .tooltip = Start

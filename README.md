@@ -161,9 +161,10 @@ to see where each line comes from.
 ## Translation rules and locale filters
 
 Use [`@translate=no`](docs/translation-rules.md#keep-the-original) to keep the
-original wording when a translation is missing. For a language-specific rule,
-choose `include` or `exclude` with [`@localeFilterType`](docs/translation-rules.md#localefiltertype)
-and name the languages in [`@localeFilterList`](docs/translation-rules.md#localefilterlist).
+original wording when a translation is missing. To apply this rule only in
+Mexican Spanish, add [`@localeFilterList=es-MX`](docs/translation-rules.md#localefilterlist).
+Use [`@localeFilterType=exclude`](docs/translation-rules.md#localefiltertype)
+to apply it everywhere else instead.
 
 ## Cargo CLI
 

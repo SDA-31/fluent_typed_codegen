@@ -1,7 +1,7 @@
 # Translation rules and locale filters
 
-When a translation is missing, `# @translate=no` keeps the original.
-A [locale filter](#choose-languages) applies that rule to selected languages.
+Use `# @translate=no` to keep the original when a translation is missing.
+Add a [locale filter](#choose-languages) to keep it only in selected languages.
 A valid local translation always wins.
 
 Write the rule in a [Fluent comment](https://projectfluent.org/fluent/guide/comments.html)
@@ -9,7 +9,7 @@ directly above the source message or term. `fluent_typed_codegen` interprets
 these comments at build time.
 
 - [Keep the original with `@translate=no`](#keep-the-original)
-- [`@localeFilterType`](#localefiltertype) chooses whether to include or exclude languages.
+- [`@localeFilterType`](#localefiltertype) selects which locales follow `@translate`.
 - [`@localeFilterList`](#localefilterlist) specifies which languages to match.
 - [Match a locale range](#match-a-locale-range)
 - [Handle warnings and errors](#handle-warnings-and-errors)
@@ -40,9 +40,10 @@ from Spanish. Here is what each language displays.
 | `es-MX` | Omitted | Orbit | None for this entry |
 | `ja` | `product = Orbit` | Orbit | None |
 
-If an excluded locale omits the entry, it takes the source template
-directly, even when a parent has a translation. With `@translate=yes` or
-no directive, the usual [inheritance rules](locale-inheritance.md#trace-a-missing-translation) apply.
+Without a filter, `@translate=no` applies to every target locale. A missing
+entry takes the source template directly, even when a parent has a translation.
+With `@translate=yes` alone or no directives, the usual
+[inheritance rules](locale-inheritance.md#trace-a-missing-translation) apply.
 
 To protect just a name inside a sentence, put the rule on a term.
 
@@ -58,31 +59,35 @@ and omit `-brand`. Each referenced entry has its own rule.
 
 ## Choose languages
 
-[W3C ITS 2.0 §8.10, Locale Filter](https://www.w3.org/TR/its20/#LocaleFilter)
-defines `localeFilterList` and `localeFilterType` to select where content
-applies. The generator uses that selection to decide whether a missing
-entry follows normal inheritance or takes the source text directly.
+The filter selects where `@translate` applies. Other locales use the
+opposite rule. If you omit `@translate`, the generator assumes `yes`.
 
-**Omit `@translate` when using a filter.** Adding `@translate=yes` or
-`@translate=no` to the same source entry causes a build error in either
-order. This restriction belongs to the generator.
-[XLIFF 2.2 §4.8.6.3.3](https://docs.oasis-open.org/xliff/xliff-core/v2.2/xliff-extended-v2.2-part2.html#localeFilterAnnotation)
-allows `translate` on a locale filter annotation.
+- **`yes`** requires a translation. A locale can inherit one from a parent.
+  If neither provides it, the build fails.
+- **`no`** uses the original when the local entry is missing, even if a
+  parent has a translation. A different local translation wins with a
+  [warning](#handle-warnings-and-errors).
+
+The rule changes the text returned by a typed method. The same method
+remains available in every locale.
 
 ### `@localeFilterType`
 
-Choose how to interpret [`@localeFilterList`](#localefilterlist).
-A list alone defaults to `include`, as in
-[ITS 2.0 §8.10.2](https://www.w3.org/TR/its20/#LocaleFilter-implementation).
+`include` selects locales that match [`@localeFilterList`](#localefilterlist).
+`exclude` selects all other locales. Distinct directives can appear in any order.
 
-| Type | Matching locales | Other locales |
-| --- | --- | --- |
-| [`include`](#translate-only-in-selected-languages) | Translate or inherit | Keep the original |
-| [`exclude`](#keep-the-original-in-selected-languages) | Keep the original | Translate or inherit |
+| `@translate` | `@localeFilterType` | Matches the list | Outside the list |
+| --- | --- | --- | --- |
+| `yes` (default) | `include` (default) | Translate or inherit | Keep the original |
+| `yes` | `exclude` | Keep the original | Translate or inherit |
+| `no` | `include` | Keep the original | Translate or inherit |
+| `no` | `exclude` | Translate or inherit | Keep the original |
 
-These rules apply when the local entry is missing. A valid local override
-still wins. A different translation in an excluded locale produces a
-[warning](#handle-warnings-and-errors).
+[W3C ITS 2.0 §8.10](https://www.w3.org/TR/its20/#LocaleFilter) defines the
+filter names and [defaults to `include`](https://www.w3.org/TR/its20/#LocaleFilter-implementation).
+[XLIFF 2.2 §4.8.6.3.3](https://docs.oasis-open.org/xliff/xliff-core/v2.2/xliff-extended-v2.2-part2.html#localeFilterAnnotation)
+allows `translate` on a locale filter annotation. The table above describes
+how `fluent_typed_codegen` combines these directives in FTL comments.
 
 ### `@localeFilterList`
 
@@ -97,6 +102,7 @@ For example, `es` also [matches `es-MX`](#match-a-locale-range).
 ### Translate only in selected languages
 
 ```ftl
+# @translate=yes
 # @localeFilterType=include
 # @localeFilterList=|es,ja|
 title = The Long Way Home
@@ -104,18 +110,33 @@ title = The Long Way Home
 
 Spanish and Japanese use ordinary translations. `es-MX` can inherit from
 `es`. Other locales can omit `title` to keep the English title.
-`include` is the default, so you can omit the `@localeFilterType` line.
+The list alone has the same effect because `yes` and `include` are the defaults.
 
 ### Keep the original in selected languages
 
+The [regional menu](../examples/regional-menu/README.md#filter-the-product-name)
+keeps the product name in English for Mexican Spanish.
+
 ```ftl
-# @localeFilterType=exclude
+# @translate=no
+# @localeFilterType=include
 # @localeFilterList=es-MX
-title = The Long Way Home
+product = Orbit
 ```
 
-If `es` translates the title and `es-MX` omits it, `es-MX` displays
-`The Long Way Home`. Other locales use ordinary translations.
+Spanish defines `product = Órbita`. Mexican Spanish omits it. The same
+`msg_product()` call returns `Órbita` in `es` and `Orbit` in `es-MX`.
+The shorter form uses just `@translate=no` and `@localeFilterList=es-MX`.
+
+To keep the original **everywhere except Spanish**, use `exclude` with
+the broader range `es`. Both `es` and `es-MX` can then use the Spanish translation.
+
+```ftl
+# @translate=no
+# @localeFilterType=exclude
+# @localeFilterList=es
+product = Orbit
+```
 
 ## Match a locale range
 
@@ -134,10 +155,11 @@ The generator matches each range against the **target tag** using
   line in the attached `#` block of the source message or term. Group
   comments (`##`), resource comments (`###`) and target translations do
   not set rules. A blank line detaches the comment and causes an error.
-- **Conflicting rules.** Choose either `@translate=yes` or `@translate=no`,
-  or use a filter. A filter type requires a list. Repeating a directive
-  warns and uses the last value. Every value must be valid.
-- **An excluded translation differs.** Keep an intentional override or
+- **Missing filter list.** Supply `@localeFilterList` whenever you set
+  `@localeFilterType`, even with an explicit `@translate`.
+- **Repeated directive.** The last value of each directive wins with a
+  warning. Every value must be valid, including earlier ones.
+- **A local translation overrides the original.** Keep an intentional override or
   remove it to restore the original. The warning points to the local definition
   and the source rule. Comparison ignores comments and attribute order but
   checks the text, references and selectors.

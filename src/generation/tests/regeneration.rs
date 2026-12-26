@@ -58,6 +58,15 @@ fn regional_edits_rewrite_only_changed_outputs_and_match_a_clean_build() {
 	assert!(!prepared().contains("@localeFilter"));
 	assert!(!api().contains("@localeFilter"));
 
+	let equivalent = filtered.replace(
+		"@localeFilterType=exclude",
+		"@translate=no\n# @localeFilterType=include",
+	);
+	fixture.write(EN, &equivalent);
+	assert_eq!(run("equivalent-rule", &[]), 0);
+	assert!(!prepared().contains("@translate"));
+	assert!(!api().contains("@translate"));
+
 	let edited = format!("{}product = Орбита\n", parent.replace("Выход", "Выйти"));
 	fixture.write(RU, &edited);
 	run("shared", &["ru", "ru-KZ"]);

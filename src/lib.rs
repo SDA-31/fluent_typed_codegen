@@ -115,8 +115,8 @@
 //!   lists the keys in `localization.toml`.
 //! - [Locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
 //!   explains which parent supplies a missing translation.
-//! - Keep the original with [`@translate=no`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#keep-the-original)
-//!   or select languages with [`@localeFilterType`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefiltertype)
+//! - Keep the original with [`@translate=no`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#keep-the-original).
+//!   Limit the rule to selected languages with [`@localeFilterType`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefiltertype)
 //!   and [`@localeFilterList`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefilterlist).
 //! - [Cargo CLI reference](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md)
 //!   explains how to check a catalog and export complete FTL files.

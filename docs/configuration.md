@@ -8,8 +8,9 @@ languages, and declare regional locales. For a new project, start with
 - [Locale inheritance](locale-inheritance.md) explains which parent supplies
   missing messages and how to override a single translation.
 - In FTL comments, use [`@translate=no`](translation-rules.md#keep-the-original)
-  or combine [`@localeFilterType`](translation-rules.md#localefiltertype)
-  with [`@localeFilterList`](translation-rules.md#localefilterlist).
+  to keep the original. Select where the rule applies with
+  [`@localeFilterType`](translation-rules.md#localefiltertype) and
+  [`@localeFilterList`](translation-rules.md#localefilterlist).
 - [Cargo CLI reference](cli.md) covers checking and exporting a catalog.
 
 ## Catalog settings

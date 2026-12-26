@@ -88,7 +88,8 @@ to change the shared wording. To change only `es-MX`, add `quit` to
 `Local` means the target defines the entry. `Inherited` names a parent.
 `Original` points to the source template selected by a
 [translation rule](translation-rules.md). When a rule applies, `rule:`
-points to its source line.
+points to the last `@localeFilterList` line for a filtered rule or to the
+`@translate` line for an unfiltered one.
 
 `--key KEY` filters the output of `tree`, `origins` and `copies` by exact FTL
 identifier across matching modules. It leaves the validation scope intact.

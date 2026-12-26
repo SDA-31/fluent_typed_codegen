@@ -122,8 +122,9 @@ For each message in the source module, the generator checks the same
 module path in the target locale.
 
 1. A local definition wins. If it is invalid, fix it or remove it entirely.
-2. If a [translation rule](translation-rules.md) excludes the target, use
-   the source definition directly. This also works for a root locale.
+2. If the [translation rule](translation-rules.md#choose-languages) resolves
+   to `no` for this target, use the source definition directly. This also
+   works for a root locale.
 3. Otherwise, follow the parent chain to the nearest file that defines
    this message. If none does, the build reports a missing translation.
 

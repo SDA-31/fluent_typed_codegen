@@ -199,7 +199,7 @@ fn term_deliveries(terms: &Fixture) {
 		EN,
 		&ORIGINAL.replacen(
 			"# @translate=no",
-			"# @localeFilterType=exclude\n# @localeFilterList=ru-KZ",
+			"# @translate=no\n# @localeFilterType=include\n# @localeFilterList=ru-KZ",
 			1,
 		),
 	);

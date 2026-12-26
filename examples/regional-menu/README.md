@@ -24,6 +24,7 @@ any changes to your application. The output above omits the invisible
 isolation marks around `Ada`.
 
 [Where each line comes from](#where-each-line-comes-from) ·
+[Locale filters](#filter-the-product-name) ·
 [Parent settings](#try-the-parent-settings) ·
 [File loading](#load-a-menu-from-disk) ·
 [Updates](#test-an-update-with-the-same-executable) ·
@@ -40,7 +41,7 @@ locale. Compare the [English original](assets/localizations/en/menu.ftl),
 
 | Output | Why it appears |
 | --- | --- |
-| Orbit | English marks `product` with [`@translate=no`](../../docs/translation-rules.md#keep-the-original). Both other files omit it. |
+| Orbit | The [product filter](#filter-the-product-name) keeps the English name in `es-MX` even though `es` defines `Órbita`. |
 | Empezar — Jugar una partida | The region defines `play` and its `.tooltip` together. The program prints them side by side. |
 | Salir | The region omits `quit`, so the build takes the Spanish definition. |
 | ¡Hola, Ada! | The inherited `welcome` uses the name passed by [`main.rs`](src/main.rs). |
@@ -50,6 +51,26 @@ locale. Compare the [English original](assets/localizations/en/menu.ftl),
 the program reads just the selected menu. Remove `-crop = papas` from the
 regional file and run the same command again. Only the last line changes
 to `Has cosechado patatas.` Restore the term before running the tests.
+
+## Filter the product name
+
+The [English menu](assets/localizations/en/menu.ftl) keeps the original
+name only for Mexican Spanish.
+
+```ftl
+# @translate=no
+# @localeFilterType=include
+# @localeFilterList=es-MX
+product = Orbit
+```
+
+The [same `msg_product()` call](tests/menu.rs) returns `Órbita` in `es`
+and `Orbit` in `es-MX`. To let the region inherit the Spanish name,
+change `include` to `exclude` and the list to `es`. Now Spanish and its regional variants use ordinary
+translations. Run the example again and the first line changes to `Órbita`.
+
+Restore the original directives before continuing.
+See [all four combinations](../../docs/translation-rules.md#localefiltertype).
 
 ## Try the parent settings
 
@@ -92,7 +113,7 @@ cargo run --locked -- delivery/es-MX/menu.ftl
 
 Compare `delivery/es-MX/menu.ftl` with the three-line regional source.
 The export contains all five messages and the term. The product comment
-remains, and the processed directive is gone. The output matches the
+remains, and all three processed directives are gone. The output matches the
 embedded run. With a path argument, [`main.rs`](src/main.rs) passes
 that file to `Menu::new`. The executable needs only the regional file.
 An unreadable or incompatible file returns an error.
@@ -149,7 +170,7 @@ Run [`cargo fluent-codegen check`](../../docs/cli.md#build-the-command). It repo
 
 | File to fix | Expected by | Affected locales |
 | --- | --- | --- |
-| `es-MX/menu.ftl:1` lacks `play.tooltip` | `en/menu.ftl:4` | `es-MX` |
+| `es-MX/menu.ftl:1` lacks `play.tooltip` | `en/menu.ftl:6` | `es-MX` |
 | `es/profile.ftl:1:20` uses `$who` instead of `$name` | `en/profile.ftl:2` | `es`, `es-MX` |
 
 The profile error appears once because both locales share a definition.

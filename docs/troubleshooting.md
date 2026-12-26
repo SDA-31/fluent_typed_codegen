@@ -17,7 +17,7 @@ handling, see [Typed errors](errors.md#typed-errors).
 | `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
 | Changing `default-language` has no effect | Rebuild after changing the build-time TOML and pass `texts::Locale::default()` to the loader. If you edited a [runtime manifest](catalogs.md#loading-and-replacing-translations), read its startup language explicitly. |
 | A locale inherits from an unexpected parent | [Check the automatic parent chain](locale-inheritance.md#why-did-a-parent-change) or set `parent` explicitly. |
-| A translation appears despite `@translate=no` | [An explicit local definition wins](translation-rules.md#keep-the-original). Check the warning and remove the override to use the original. |
+| A translation appears despite `@translate=no` | Check whether the [filter selects this locale](translation-rules.md#localefiltertype). A [local definition wins](translation-rules.md#keep-the-original) even when the rule applies. |
 | A locale filter seems to have no effect | Check the [target tag](translation-rules.md#match-a-locale-range) and [comment placement](translation-rules.md#handle-warnings-and-errors). |
 | A regional entry is wrong or missing | [Inspect its origin](cli.md#find-the-source-of-a-message) and [repair the source file](../examples/regional-menu/README.md#repair-a-broken-translation). |
 | A structured accessor panics after checked loading | Keep [`(Element)` markers outside select branches](errors.md#a-structured-message-panics-after-successful-validation). |

@@ -86,3 +86,61 @@ fn an_original_reports_the_rule_location_and_a_missing_key_stops_at_the_branch_r
 	);
 	assert!(!missing.contains("es-MX -> es-419 -> es"), "{missing}");
 }
+
+#[test]
+fn filtered_messages_use_the_original_or_the_parent_without_losing_local_overrides() {
+	let catalog = Catalog::new("[locales.es-MX]\nparent = 'es'\n");
+	let scope = ["--locale", "es-MX", "--key", "title"];
+	catalog.write("es/menu.ftl", "title = Inicio\n");
+
+	for (translate, kind, range, expected) in [
+		("no", "include", "es-MX", "Original"),
+		("yes", "exclude", "es-MX", "Original"),
+		("no", "exclude", "es", "Inherited"),
+		("yes", "include", "es", "Inherited"),
+	] {
+		let source = format!(
+			"# @translate={translate}\n# @localeFilterType={kind}\n# @localeFilterList={range}\ntitle = Home\n"
+		);
+		catalog.write("en/menu.ftl", &source);
+		let report = catalog.report("origins", &scope, 0);
+
+		assert!(
+			report.contains(&format!("es-MX/menu.ftl title {expected}")),
+			"{report}"
+		);
+		assert!(report.contains("en/menu.ftl:3"), "{report}");
+		assert!(!report.contains("warning:"), "{report}");
+	}
+
+	catalog.write(
+		"en/menu.ftl",
+		"# @translate=no\n# @localeFilterList=es-MX\ntitle = Home\n",
+	);
+	catalog.write("es-MX/menu.ftl", "title = Principal\n");
+	let report = catalog.report("origins", &scope, 0);
+
+	assert!(report.contains("es-MX/menu.ftl title Local"), "{report}");
+	assert_eq!(report.matches("warning:").count(), 1, "{report}");
+	assert!(
+		report.contains("differs from the excluded original"),
+		"{report}"
+	);
+}
+
+#[test]
+fn a_filtered_no_still_requires_translations_elsewhere() {
+	let catalog = Catalog::new("");
+	catalog.write(
+		"en/menu.ftl",
+		"# @translate=no\n# @localeFilterList=es\ntitle = Home\n",
+	);
+	catalog.write("es/menu.ftl", "# Keep the original\n");
+	catalog.write("fr/menu.ftl", "# Missing translation\n");
+
+	let spanish = catalog.report("origins", &["--locale", "es"], 0);
+	assert!(spanish.contains("es/menu.ftl title Original"), "{spanish}");
+
+	let french = catalog.report("check", &["--locale", "fr"], 1);
+	assert!(french.contains("fr/menu.ftl: missing title"), "{french}");
+}
