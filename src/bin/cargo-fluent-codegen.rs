@@ -5,6 +5,8 @@ mod workspace;
 use fluent_typed_codegen::{check, export};
 use std::collections::BTreeSet;
 use std::env;
+use std::fmt::Display;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 use workspace::Selection;
@@ -25,6 +27,34 @@ Limit a check or report:
 
 Export writes one complete catalog to a new or empty directory.
 Use --version to identify the generator performing the check.";
+
+/// A reader such as `head` can finish early. Stop sending it lines, but still run
+/// the requested check or export and return its actual exit status.
+struct ReportOutput {
+	stdout: Option<io::StdoutLock<'static>>,
+}
+
+impl ReportOutput {
+	fn line(&mut self, line: impl Display) -> Result<(), String> {
+		let Some(stdout) = &mut self.stdout else {
+			return Ok(());
+		};
+
+		match writeln!(stdout, "{line}") {
+			Ok(()) => Ok(()),
+			Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {
+				self.stdout = None;
+				Ok(())
+			}
+			Err(error) => Err(format!("cannot write to stdout: {error}")),
+		}
+	}
+}
+
+fn diagnostic(message: impl Display) {
+	// Reporting a failure must not itself panic if stderr has closed.
+	let _ = writeln!(io::stderr().lock(), "{message}");
+}
 
 #[derive(Default)]
 struct Request {
@@ -120,15 +150,15 @@ impl Request {
 		Ok(selection)
 	}
 
-	fn run(self) -> Result<ExitCode, String> {
+	fn run(self, output: &mut ReportOutput) -> Result<ExitCode, String> {
 		let selection = self.selection()?;
 
 		for name in &selection.skipped {
-			println!("Skipped {name} (no localization settings)");
+			output.line(format_args!("Skipped {name} (no localization settings)"))?;
 		}
 
 		for error in &selection.errors {
-			eprintln!("error: {error}");
+			diagnostic(format_args!("error: {error}"));
 		}
 
 		if selection.catalogs.is_empty() {
@@ -158,20 +188,18 @@ impl Request {
 		}
 
 		for (path, owners) in selection.catalogs {
-			println!("Catalog {}", path.display());
+			output.line(format_args!("Catalog {}", path.display()))?;
 
 			if !owners.is_empty() {
-				println!(
-					"Packages: {}",
-					owners.into_iter().collect::<Vec<_>>().join(", ")
-				);
+				let names = owners.into_iter().collect::<Vec<_>>().join(", ");
+				output.line(format_args!("Packages: {names}"))?;
 			}
 
-			println!(
+			output.line(format_args!(
 				"Scope: {} / {}",
 				self.locale.as_deref().unwrap_or("all locales"),
 				self.module.as_deref().unwrap_or("all modules")
-			);
+			))?;
 
 			let result = match &self.destination {
 				Some(destination) => export(&path, destination.as_ref()),
@@ -186,11 +214,11 @@ impl Request {
 					} else {
 						&self.view
 					};
-					println!("{}", report.render(view, self.key.as_deref()));
+					output.line(report.render(view, self.key.as_deref()))?;
 				}
 				Err(error) => {
 					valid = false;
-					eprintln!("error: {}: {error}", path.display());
+					diagnostic(format_args!("error: {}: {error}", path.display()));
 				}
 			}
 		}
@@ -213,7 +241,7 @@ fn main() -> ExitCode {
 	match run() {
 		Ok(status) => status,
 		Err(error) => {
-			eprintln!("error: {error}");
+			diagnostic(format_args!("error: {error}"));
 			ExitCode::FAILURE
 		}
 	}
@@ -225,17 +253,21 @@ fn run() -> Result<ExitCode, String> {
 		.map(|arg| arg.into_string().map_err(|_| "expected UTF-8 arguments"))
 		.collect::<Result<Vec<_>, _>>()?;
 
+	let mut output = ReportOutput {
+		stdout: Some(io::stdout().lock()),
+	};
+
 	if args.first().is_some_and(|arg| arg == "--internal-worker") {
-		return Request::parse(args.into_iter().skip(1))?.run();
+		return Request::parse(args.into_iter().skip(1))?.run(&mut output);
 	}
 
-	println!("fluent_typed_codegen {}", env!("CARGO_PKG_VERSION"));
+	output.line(concat!("fluent_typed_codegen ", env!("CARGO_PKG_VERSION")))?;
 
 	if args
 		.iter()
 		.any(|arg| matches!(arg.as_str(), "--help" | "-h"))
 	{
-		println!("{HELP}");
+		output.line(HELP)?;
 		return Ok(ExitCode::SUCCESS);
 	}
 
@@ -258,9 +290,9 @@ fn run() -> Result<ExitCode, String> {
 
 	for line in String::from_utf8_lossy(&result.stdout).lines() {
 		if let Some(warning) = line.strip_prefix("cargo::warning=") {
-			eprintln!("warning: {warning}");
+			diagnostic(format_args!("warning: {warning}"));
 		} else if !line.starts_with("cargo::rerun-if-changed=") {
-			println!("{line}");
+			output.line(line)?;
 		}
 	}
 
