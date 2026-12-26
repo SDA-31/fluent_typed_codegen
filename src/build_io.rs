@@ -2,7 +2,8 @@
 use crate::{BuildError, IoOperation};
 use std::{
 	fs,
-	path::{Path, PathBuf},
+	io::{self, Write},
+	path::{Component, Path, PathBuf},
 };
 
 pub(super) fn read_to_string(path: &Path) -> Result<String, BuildError> {
@@ -13,9 +14,83 @@ pub(super) fn read(path: &Path) -> Result<Vec<u8>, BuildError> {
 	fs::read(path).map_err(|source| BuildError::io(IoOperation::Read, path, source))
 }
 
+/// Validate each component before creating directories or touching an owned output.
+/// The caller supplies the canonical output root.
+pub(super) fn output_path(
+	output: &Path,
+	relative: impl AsRef<Path>,
+) -> Result<PathBuf, BuildError> {
+	let relative = relative.as_ref();
+	let mut path = output.to_owned();
+
+	if relative.as_os_str().is_empty()
+		|| relative
+			.components()
+			.any(|part| !matches!(part, Component::Normal(_)))
+	{
+		return Err(BuildError::io(
+			IoOperation::Metadata,
+			relative,
+			io::Error::new(
+				io::ErrorKind::InvalidInput,
+				"expected a path under the output directory",
+			),
+		));
+	}
+
+	for part in relative {
+		path.push(part);
+		check_output(&path)?;
+	}
+
+	Ok(path)
+}
+
+fn check_output(path: &Path) -> Result<Option<fs::Metadata>, BuildError> {
+	match fs::symlink_metadata(path) {
+		Ok(metadata) if metadata.is_symlink() => Err(BuildError::Symlink { path: path.into() }),
+		Ok(metadata) => Ok(Some(metadata)),
+		Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+		Err(error) => Err(BuildError::io(IoOperation::Metadata, path, error)),
+	}
+}
+
+pub(super) fn read_output(path: &Path) -> Result<Option<Vec<u8>>, BuildError> {
+	let Some(metadata) = check_output(path)? else {
+		return Ok(None);
+	};
+
+	if !metadata.is_file() {
+		return Err(BuildError::io(
+			IoOperation::Read,
+			path,
+			io::Error::new(
+				io::ErrorKind::InvalidInput,
+				"expected a regular output file",
+			),
+		));
+	}
+
+	read(path).map(Some)
+}
+
+/// Keep unchanged files intact. Persist a complete replacement in one rename,
+/// including the history of the most recent successful generation.
 pub(super) fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> Result<(), BuildError> {
 	let path = path.as_ref();
-	fs::write(path, contents).map_err(|source| BuildError::io(IoOperation::Write, path, source))
+	let contents = contents.as_ref();
+
+	if read_output(path)?.as_deref() == Some(contents) {
+		return Ok(());
+	}
+
+	let parent = path.parent().unwrap_or_else(|| Path::new("."));
+	let failure = |source| BuildError::io(IoOperation::Write, path, source);
+	let mut file = tempfile::NamedTempFile::new_in(parent).map_err(failure)?;
+	file.write_all(contents).map_err(failure)?;
+	file.persist(path).map_err(|error| failure(error.error))?;
+
+	Ok(())
 }
 
 pub(super) fn create_dir_all(path: &Path) -> Result<(), BuildError> {
