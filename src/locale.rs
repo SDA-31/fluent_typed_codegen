@@ -4,23 +4,30 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use std::collections::BTreeMap;
 
-pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError> {
+pub(super) fn variants<'a>(
+	languages: impl Iterator<Item = &'a String>,
+) -> Result<BTreeMap<String, String>, BuildError> {
 	let mut variants = BTreeMap::new();
 
-	for module in &sources.modules {
-		let (_, variant) = names(&module.language)?;
+	for language in languages {
+		let (_, variant) = names(language)?;
 
-		if let Some(previous) = variants.insert(variant.clone(), module.language.clone())
-			&& previous != module.language
+		if let Some(previous) = variants.insert(variant.clone(), language.clone())
+			&& previous != *language
 		{
 			return Err(BuildError::LocaleCollision {
 				first: previous,
-				second: module.language.clone(),
+				second: language.clone(),
 				variant,
 			});
 		}
 	}
 
+	Ok(variants)
+}
+
+pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError> {
+	let variants = variants(sources.parents.keys())?;
 	let (_, default) = names(&sources.configuration.source_language)?;
 	let identifiers: Vec<_> = variants
 		.keys()

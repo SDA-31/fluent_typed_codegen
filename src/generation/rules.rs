@@ -2,7 +2,7 @@
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Rule {
 	policy: Policy,
-	/// One-based line in the original comment block, before any stripping.
+	/// One-based line in the original file, before any stripping.
 	origin: Option<usize>,
 	/// Includes superseded directives, in source order.
 	processed: Vec<usize>,
@@ -59,7 +59,16 @@ impl Rule {
 }
 
 /// Read a block of consecutive FTL comment lines, including the original '#'.
-pub(crate) fn parse(comment: &str, attached: bool) -> Result<(Rule, Vec<String>), String> {
+#[cfg(test)]
+fn parse(comment: &str, attached: bool) -> Result<(Rule, Vec<String>), String> {
+	parse_at(comment, attached, 1)
+}
+
+pub(crate) fn parse_at(
+	comment: &str,
+	attached: bool,
+	first: usize,
+) -> Result<(Rule, Vec<String>), String> {
 	let mut rule = Rule::default();
 	let mut warnings = Vec::new();
 	let mut translate = None;
@@ -83,7 +92,7 @@ pub(crate) fn parse(comment: &str, attached: bool) -> Result<(Rule, Vec<String>)
 			continue;
 		}
 
-		let line = index + 1;
+		let line = first + index;
 
 		if !attached {
 			return Err(format!(
@@ -132,7 +141,7 @@ pub(crate) fn parse(comment: &str, attached: bool) -> Result<(Rule, Vec<String>)
 			));
 		}
 
-		rule.processed.push(line);
+		rule.processed.push(index + 1);
 	}
 
 	if let (Some(line), Some(other)) = (translate, filter_list.or(filter_type)) {

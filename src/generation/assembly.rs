@@ -2,13 +2,6 @@
 use super::{entries::Document, outcome::Decision};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) fn original(doc: &Document) -> String {
-	doc.order
-		.iter()
-		.map(|name| format!("{}\n", doc.definitions[name].text))
-		.collect()
-}
-
 pub(super) fn assemble(
 	docs: &BTreeMap<String, Document>,
 	selected: &BTreeMap<String, Decision>,

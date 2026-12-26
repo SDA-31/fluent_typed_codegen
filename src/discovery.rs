@@ -8,7 +8,7 @@ use crate::generation::{
 use crate::{BuildError, CatalogConfig, IoOperation, ModuleMismatch, build_io};
 use fluent_typed::prelude::LanguageIdentifier;
 use std::{
-	collections::BTreeMap,
+	collections::{BTreeMap, BTreeSet},
 	path::{Path, PathBuf},
 };
 
@@ -33,16 +33,25 @@ pub(super) struct CatalogSources {
 
 pub(super) fn discover(package: &Path, settings: &Settings) -> Result<CatalogSources, BuildError> {
 	settings.validate()?;
-	let sources = inspect(&settings.catalog_path(package), None, None)?;
+	let mut sources = inspect(&settings.catalog_path(package), None, None)?;
+
+	if sources.report.causes.len() == 1
+		&& sources.report.errors.len() == 1
+		&& sources.report.unknown.is_empty()
+	{
+		return Err(sources.report.causes.pop().unwrap());
+	}
+
 	if !sources.report.is_valid() {
-		return Err(BuildError::Catalog {
-			path: sources.catalog.clone(),
-			message: sources.report.render("check", None),
+		return Err(BuildError::Validation {
+			report: Box::new(sources.report),
 		});
 	}
+
 	for warning in &sources.report.warnings {
 		println!("cargo::warning={warning}");
 	}
+
 	Ok(sources)
 }
 
@@ -83,6 +92,99 @@ pub(super) fn inspect(
 		path: Some(config_path.clone()),
 		source,
 	})?;
+
+	let (root, languages) = inventory(&config_path, &configuration)?;
+	let catalog = build_io::canonicalize(&config_path)?;
+	let fail = |message: String| BuildError::Catalog {
+		path: catalog.clone(),
+		message,
+	};
+	if module.is_some() && selected.is_none() {
+		return Err(fail("a module requires a locale".into()));
+	}
+	let parents = crate::generation::parents::resolve(&toml, &languages, selected).map_err(fail)?;
+	let original = &configuration.source_language;
+	crate::locale::variants(parents.keys())?;
+
+	for locale in [original, &configuration.default_language] {
+		if !parents.contains_key(locale) || (locale == original && !languages.contains(locale)) {
+			return Err(BuildError::MissingLocale {
+				locale: locale.clone(),
+				root,
+			});
+		}
+	}
+
+	let reference_root = root.join(original);
+	let mut paths = discover_modules(&reference_root, &reference_root)?;
+	if paths.is_empty() {
+		return Err(BuildError::EmptyCatalog {
+			root: reference_root,
+			locale: original.clone(),
+		});
+	}
+	if let Some(request) = module {
+		if !paths.iter().any(|path| path == request) {
+			return Err(fail(format!("unknown module {request}")));
+		}
+		paths.retain(|path| path == request);
+	}
+
+	let mut needed = BTreeSet::from([original.as_str()]);
+	if let Some(target) = selected {
+		let mut current = Some(target);
+		while let Some(language) = current {
+			needed.insert(language);
+			current = parents[language].as_deref();
+		}
+	} else {
+		needed.extend(parents.keys().map(String::as_str));
+	}
+	let files = inventory_paths(
+		&root, original, &languages, &needed, &paths, selected, module,
+	)?;
+	let report = CatalogReport {
+		locales: parents.keys().cloned().collect(),
+		parents: parents
+			.iter()
+			.filter(|(lang, _)| {
+				needed.contains(lang.as_str())
+					&& selected.is_none_or(|target| lang.as_str() != original || target == original)
+			})
+			.map(|(key, value)| (key.clone(), value.clone()))
+			.collect(),
+		..CatalogReport::default()
+	};
+	let mut result = CatalogSources {
+		modules: Vec::new(),
+		configuration,
+		root,
+		catalog,
+		parents,
+		inputs: Vec::new(),
+		report,
+	};
+
+	for path in &paths {
+		result.prepare(path, &files, selected);
+	}
+
+	if let Some(target) = selected {
+		result.report.rows.retain(|row| row.locale == target);
+		result.report.unknown.retain(|(locale, _)| locale == target);
+	}
+
+	result
+		.modules
+		.sort_by(|a, b| (&a.language, &a.path).cmp(&(&b.language, &b.path)));
+	Ok(result)
+}
+
+/// Locale directories supply available inputs. A declaration may add a language with no files.
+fn inventory(
+	config_path: &Path,
+	configuration: &CatalogConfig,
+) -> Result<(PathBuf, BTreeSet<String>), BuildError> {
 	let mut root = config_path
 		.parent()
 		.expect("package-joined catalog has a parent")
@@ -97,7 +199,7 @@ pub(super) fn inspect(
 		}
 	}
 
-	let mut languages = Vec::new();
+	let mut languages = BTreeSet::new();
 
 	for entry in build_io::read_dir(&root)? {
 		let entry =
@@ -134,69 +236,30 @@ pub(super) fn inspect(
 			});
 		}
 
-		languages.push(name);
+		languages.insert(name);
 	}
 
-	let root = build_io::canonicalize(&root)?;
-	let catalog = build_io::canonicalize(&config_path)?;
-	let fail = |message: String| BuildError::Catalog {
-		path: catalog.clone(),
-		message,
-	};
-	if module.is_some() && selected.is_none() {
-		return Err(fail("a module requires a locale".into()));
-	}
-	let languages = languages.into_iter().collect();
-	let parents = crate::generation::parents::resolve(&toml, &languages, selected).map_err(fail)?;
-	let original = &configuration.source_language;
-	for locale in [original, &configuration.default_language] {
-		if !parents.contains_key(locale) || (locale == original && !languages.contains(locale)) {
-			return Err(BuildError::MissingLocale {
-				locale: locale.clone(),
-				root,
-			});
-		}
-	}
+	Ok((build_io::canonicalize(&root)?, languages))
+}
 
-	let reference_root = root.join(original);
-	let mut paths = discover_modules(&reference_root, &reference_root)?;
-	if paths.is_empty() {
-		return Err(BuildError::EmptyCatalog {
-			root: reference_root,
-			locale: original.clone(),
-		});
-	}
-	if let Some(request) = module {
-		if !paths.iter().any(|path| path == request) {
-			return Err(fail(format!("unknown module {request}")));
-		}
-		paths.retain(|path| path == request);
-	}
+type Paths = BTreeMap<String, Vec<String>>;
 
-	let mut needed = std::collections::BTreeSet::from([original.as_str()]);
-	if let Some(target) = selected {
-		let mut current = Some(target);
-		while let Some(language) = current {
-			needed.insert(language);
-			current = parents[language].as_deref();
-		}
-	} else {
-		needed.extend(parents.keys().map(String::as_str));
-	}
+fn inventory_paths(
+	root: &Path,
+	original: &str,
+	languages: &BTreeSet<String>,
+	needed: &BTreeSet<&str>,
+	paths: &[String],
+	selected: Option<&str>,
+	module: Option<&str>,
+) -> Result<Paths, BuildError> {
 	let mut files = BTreeMap::new();
-	let mut report = CatalogReport {
-		locales: parents.keys().cloned().collect(),
-		parents: parents
-			.iter()
-			.filter(|(lang, _)| {
-				needed.contains(lang.as_str())
-					&& selected.is_none_or(|target| lang.as_str() != original || target == original)
-			})
-			.map(|(key, value)| (key.clone(), value.clone()))
-			.collect(),
-		..CatalogReport::default()
-	};
-	for &language in &needed {
+	for &language in needed {
+		if language == original {
+			files.insert(language.to_owned(), paths.to_vec());
+			continue;
+		}
+
 		if !languages.contains(language) {
 			continue;
 		}
@@ -213,9 +276,9 @@ pub(super) fn inspect(
 		if !extra.is_empty() && selected.is_none_or(|target| target == language) {
 			let mismatch = BuildError::ModuleMismatch(Box::new(ModuleMismatch {
 				locale: language.to_owned(),
-				source_language: original.clone(),
+				source_language: original.into(),
 				locale_root,
-				reference_root: reference_root.clone(),
+				reference_root: root.join(original),
 				missing: paths
 					.iter()
 					.filter(|file| entries.binary_search(file).is_err())
@@ -225,28 +288,33 @@ pub(super) fn inspect(
 			}));
 			return Err(mismatch);
 		}
-		files.insert(language, entries);
+		files.insert(language.to_owned(), entries);
 	}
 
-	let mut result = CatalogSources {
-		modules: Vec::new(),
-		configuration: configuration.clone(),
-		root: root.clone(),
-		catalog: catalog.clone(),
-		parents: parents.clone(),
-		inputs: Vec::new(),
-		report: CatalogReport::default(),
-	};
-	let mut errors = Vec::new();
-	for path in &paths {
+	Ok(files)
+}
+
+impl CatalogSources {
+	/// Resolve each module independently, so a bad file cannot hide unrelated errors.
+	fn prepare(&mut self, path: &str, files: &Paths, selected: Option<&str>) {
+		let original = &self.configuration.source_language;
+		let parents = &self.parents;
+		let root = &self.root;
+		let report = &mut self.report;
 		let mut docs = BTreeMap::new();
-		let mut failed = std::collections::BTreeSet::new();
-		for (&language, entries) in &files {
-			if entries.binary_search(path).is_err() {
+		let mut failed = BTreeSet::new();
+
+		for (language, entries) in files {
+			let language = language.as_str();
+
+			if entries
+				.binary_search_by(|name| name.as_str().cmp(path))
+				.is_err()
+			{
 				continue;
 			}
 			let absolute = root.join(language).join(path);
-			result.inputs.push(absolute.clone());
+			self.inputs.push(absolute.clone());
 			let doc = read(&absolute)
 				.and_then(|text| Document::parse(&absolute, language, &text, language == original));
 			match doc {
@@ -257,38 +325,54 @@ pub(super) fn inspect(
 				Err(error) => {
 					report.error(language, error.to_string());
 					failed.insert(language);
-					errors.push(error);
+					report.causes.push(error);
 				}
 			}
 		}
 
 		let Some(reference) = docs.get(original) else {
-			for &target in &needed {
-				report.unknown.insert((target.into(), path.clone()));
+			for target in parents.keys() {
+				report.unknown.insert((target.clone(), path.to_owned()));
 			}
-			continue;
+			return;
 		};
 		if let Err(error) = references::validate(&reference.schema, &reference.path) {
+			for target in parents.keys() {
+				report.unknown.insert((target.clone(), path.to_owned()));
+			}
+
 			report.error(original, error.to_string());
-			errors.push(error);
-			continue;
+			report.causes.push(error);
+			return;
 		}
 		let lookup = Lookup {
 			original,
 			path,
-			root: &root,
+			root,
 			docs: &docs,
-			parents: &parents,
+			parents,
 		};
 		for target in parents
 			.keys()
 			.filter(|lang| selected.is_none_or(|tag| tag == *lang) || *lang == original)
 		{
-			if failed.contains(target.as_str()) {
+			let mut cursor = Some(target.as_str());
+			let mut blocked = false;
+
+			while let Some(language) = cursor {
+				if failed.contains(language) {
+					blocked = true;
+					break;
+				}
+
+				cursor = parents[language].as_deref();
+			}
+
+			if blocked {
 				for key in reference.order.iter().filter(|key| !key.starts_with('-')) {
 					report.rows.push(Decision {
 						locale: target.clone(),
-						module: path.clone(),
+						module: path.to_owned(),
 						key: key.clone(),
 						origin: Origin::Unchecked,
 						source: String::new(),
@@ -300,28 +384,15 @@ pub(super) fn inspect(
 				}
 				continue;
 			}
-			let text = lookup.select(target, &mut report);
-			result.modules.push(SourceModule {
+			let text = lookup.select(target, report);
+			self.modules.push(SourceModule {
 				language: target.clone(),
-				path: path.clone(),
+				path: path.to_owned(),
 				absolute: root.join(target).join(path),
 				text,
 			});
 		}
 	}
-	if errors.len() == 1 && report.errors.len() == 1 && selected.is_none() {
-		return Err(errors.remove(0));
-	}
-	if let Some(target) = selected {
-		report.rows.retain(|row| row.locale == target);
-		report.unknown.retain(|(locale, _)| locale == target);
-	}
-
-	result.report = report;
-	result
-		.modules
-		.sort_by(|a, b| (&a.language, &a.path).cmp(&(&b.language, &b.path)));
-	Ok(result)
 }
 
 fn discover_modules(root: &Path, directory: &Path) -> Result<Vec<String>, BuildError> {

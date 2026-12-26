@@ -221,6 +221,7 @@ fn message_name(key: &str) -> &str {
 /// # Errors
 /// Rejects invalid Fluent, unresolved or cyclic references and changed public
 /// values, attributes or references.
+#[cfg(test)]
 pub fn validate(candidate: &str, expected: &str) -> Result<(), SchemaError> {
 	let candidate = schema(candidate)?;
 	let expected = schema(expected)?;

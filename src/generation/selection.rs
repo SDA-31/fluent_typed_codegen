@@ -155,82 +155,95 @@ impl Lookup<'_> {
 		}
 
 		let text = super::assembly::assemble(self.docs, &decisions, locale, &original.order);
-		let checked = schema::schema(&text).and_then(|candidate| {
-			schema::validate_explicit(&candidate, &original.schema)?;
-			schema::validate(&text, &super::assembly::original(original))
-		});
-
-		if let Err(error) = checked {
-			let invalid = match error {
-				SchemaError::ChangedKeys(keys) => keys,
-				SchemaError::UndefinedReference { ref key, .. }
-				| SchemaError::CyclicReference { ref key } => {
-					let entry = key.split('.').next().unwrap();
-					let place = if let Some(row) = decisions.get_mut(entry) {
-						row.origin = Origin::Invalid;
-						&row.place
-					} else {
-						self.path
-					};
-
-					report.error(locale, format!("{place}: {error}"));
-					Vec::new()
-				}
-				_ => {
-					report.error(locale, format!("{}: {error}", self.path));
-					Vec::new()
-				}
-			};
-
-			for key in invalid {
-				let Some(row) = decisions.get_mut(key.split('.').next().unwrap()) else {
-					continue;
-				};
-				if row.origin == Origin::Missing {
-					continue;
-				}
-				row.origin = Origin::Invalid;
-				let doc = &self.docs[&row.source];
-				let expected = original.schema.get(&key);
-				let found = doc.schema.get(&key);
-				let describe = |refs: Option<&BTreeSet<String>>| match refs {
-					None => "absent".into(),
-					Some(refs) if refs.is_empty() => "present".into(),
-					Some(refs) => refs
-						.iter()
-						.map(|r| r.replace("variable:", "$"))
-						.collect::<Vec<_>>()
-						.join(", "),
-				};
-				let position = doc
-					.references
-					.get(&key)
-					.and_then(|refs| {
-						refs.iter()
-							.find(|r| !expected.is_some_and(|set| set.contains(&r.target)))
-					})
-					.map(|reference| {
-						format!(
-							"{}:{}:{}",
-							doc.path.display(),
-							reference.line,
-							reference.column
-						)
-					})
-					.unwrap_or_else(|| row.place.clone());
-				report.error(
-					locale,
-					format!(
-						"{position}: incompatible {key}, expected {}, found {} (defined at {}:{})",
-						describe(expected),
-						describe(found),
-						original.path.display(),
-						original.definitions[&row.key].line
-					),
-				);
-			}
-		}
+		self.validate(locale, &text, &mut decisions, report);
 		report.rows.extend(decisions.into_values());
 		text
+	}
+
+	fn validate(
+		&self,
+		locale: &str,
+		text: &str,
+		decisions: &mut BTreeMap<String, Decision>,
+		report: &mut CatalogReport,
+	) {
+		let original = &self.docs[self.original];
+		let checked = schema::schema(text).and_then(|candidate| {
+			schema::validate_explicit(&candidate, &original.schema)?;
+			schema::validate_references(&candidate).map_err(Into::into)
+		});
+
+		let Err(error) = checked else {
+			return;
+		};
+
+		let invalid = match error {
+			SchemaError::ChangedKeys(keys) => keys,
+			SchemaError::UndefinedReference { ref key, .. }
+			| SchemaError::CyclicReference { ref key } => {
+				let entry = key.split('.').next().unwrap();
+				let place = if let Some(row) = decisions.get_mut(entry) {
+					row.origin = Origin::Invalid;
+					&row.place
+				} else {
+					self.path
+				};
+
+				report.error(locale, format!("{place}: {error}"));
+				Vec::new()
+			}
+			_ => {
+				report.error(locale, format!("{}: {error}", self.path));
+				Vec::new()
+			}
+		};
+
+		for key in invalid {
+			let Some(row) = decisions.get_mut(key.split('.').next().unwrap()) else {
+				continue;
+			};
+			if row.origin == Origin::Missing {
+				continue;
+			}
+			row.origin = Origin::Invalid;
+			let doc = &self.docs[&row.source];
+			let expected = original.schema.get(&key);
+			let found = doc.schema.get(&key);
+			let describe = |refs: Option<&BTreeSet<String>>| match refs {
+				None => "absent".into(),
+				Some(refs) if refs.is_empty() => "present".into(),
+				Some(refs) => refs
+					.iter()
+					.map(|r| r.replace("variable:", "$"))
+					.collect::<Vec<_>>()
+					.join(", "),
+			};
+			let position = doc
+				.references
+				.get(&key)
+				.and_then(|refs| {
+					refs.iter()
+						.find(|r| !expected.is_some_and(|set| set.contains(&r.target)))
+				})
+				.map(|reference| {
+					format!(
+						"{}:{}:{}",
+						doc.path.display(),
+						reference.line,
+						reference.column
+					)
+				})
+				.unwrap_or_else(|| row.place.clone());
+			report.error(
+				locale,
+				format!(
+					"{position}: incompatible {key}, expected {}, found {} (defined at {}:{})",
+					describe(expected),
+					describe(found),
+					original.path.display(),
+					original.definitions[&row.key].line
+				),
+			);
+		}
 	}
 }

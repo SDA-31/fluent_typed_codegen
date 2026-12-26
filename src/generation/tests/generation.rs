@@ -15,6 +15,7 @@ mod errors;
 mod incremental;
 mod leaf_api;
 mod loading;
+mod resolution;
 mod syntax;
 mod upstream;
 

@@ -94,13 +94,12 @@ fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError>
 /// `locale_modules.rs`, the checked loader's `validation.rs`, and upstream APIs/FTL
 /// under `modules/<module path>/`. Persistent `inputs/<inventory hash>/` staging
 /// files let upstream Cargo rerun dependencies remain valid between builds.
-/// Each FTL file has its own key namespace. Generated modules require consumer-owned
-/// `fluent-typed`, `fluent-syntax` and this crate's std-only runtime support. Framework
-/// extensions may supply these through their own runtime re-exports. Language
-/// directories and nested modules are discovered deterministically. Unrelated
-/// output files, including previously generated extensions, are left untouched.
-/// Existing owned outputs are overwritten; Cargo rerun directives are emitted to
-/// stdout even when called outside a Cargo build script.
+/// Each module has its own key namespace. Enable the `runtime` feature for the
+/// matching Fluent re-exports or use your framework's generated facade.
+/// Complete FTL files live under `prepared/<locale>/<module path>`. Unchanged
+/// outputs retain their timestamps. A successful generation removes obsolete
+/// files it still owns and leaves unrelated files and extensions untouched.
+/// Cargo rerun directives go to stdout even outside a Cargo build script.
 ///
 /// # Errors
 /// Rejects invalid configuration, absent/noncanonical languages, symlinked catalog

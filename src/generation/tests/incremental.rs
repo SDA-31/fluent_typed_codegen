@@ -103,22 +103,47 @@ catalog = "data/strings/localization.toml"
 			modified
 		);
 	}
+
+	// Reuse the compiled build dependency for a real multi-error build script.
+	for language in ["fr", "de", "pt-BR"] {
+		fs::remove_file(
+			fixture
+				.0
+				.join(format!("data/strings/languages/{language}/ui/main.ftl")),
+		)
+		.unwrap();
+		fs::remove_dir(
+			fixture
+				.0
+				.join(format!("data/strings/languages/{language}/ui")),
+		)
+		.unwrap();
+		fs::remove_dir(fixture.0.join(format!("data/strings/languages/{language}"))).unwrap();
+	}
+
+	fixture.regional();
+	fixture.write(
+		"data/strings/languages/ru/menu.ftl",
+		"play = Играть\nquit = Выход\nwelcome = Привет, { $who }!\nharvest = Урожай\n",
+	);
+	let log = invoke(&fixture);
+	let stderr = String::from_utf8_lossy(&log.stderr);
+	assert!(!log.status.success(), "{stderr}");
+	assert!(stderr.contains("incompatible play.tooltip"), "{stderr}");
+	assert!(stderr.contains("expected $name, found $who"), "{stderr}");
+	assert_eq!(stderr.matches("affected: ru, ru-KZ").count(), 1, "{stderr}");
+	assert_eq!(
+		stderr
+			.lines()
+			.filter(|line| line.trim() == "affected: ru")
+			.count(),
+		1,
+		"{stderr}"
+	);
 }
 
 fn check(fixture: &Fixture, success: bool) -> Option<PathBuf> {
-	// Do not share the outer Cargo target directory: its build holds a lock.
-	// Dependencies have already been fetched by the enclosing library build.
-	let output = Command::new(env!("CARGO"))
-		.current_dir(&fixture.0)
-		.args([
-			"check",
-			"--offline",
-			"--message-format=json-render-diagnostics",
-			"--target-dir",
-		])
-		.arg(fixture.0.join("target"))
-		.output()
-		.unwrap();
+	let output = invoke(fixture);
 	let stderr = String::from_utf8_lossy(&output.stderr);
 	assert_eq!(output.status.success(), success, "{stderr}");
 
@@ -138,6 +163,22 @@ fn check(fixture: &Fixture, success: bool) -> Option<PathBuf> {
 
 		Some(PathBuf::from(event["out_dir"].as_str()?))
 	})
+}
+
+fn invoke(fixture: &Fixture) -> std::process::Output {
+	// Do not share the outer Cargo target directory: its build holds a lock.
+	// Dependencies have already been fetched by the enclosing library build.
+	Command::new(env!("CARGO"))
+		.current_dir(&fixture.0)
+		.args([
+			"check",
+			"--offline",
+			"--message-format=json-render-diagnostics",
+			"--target-dir",
+		])
+		.arg(fixture.0.join("target"))
+		.output()
+		.unwrap()
 }
 
 #[path = "regeneration.rs"]

@@ -105,13 +105,13 @@ impl Document {
 				.trim_end()
 				.to_owned();
 			let (rule, warnings) = if original {
-				rules::parse(&comment, true).map_err(|message| problem(path, first, message))?
+				rules::parse_at(&comment, true, first).map_err(|message| problem(path, message))?
 			} else {
 				(Rule::default(), Vec::new())
 			};
 			for warning in warnings {
 				doc.warnings
-					.push(format!("{}:{first}: {id}: {warning}", path.display()));
+					.push(format!("{}: {id}: {warning}", path.display()));
 			}
 			let mut body = rule.strip(&comment);
 			comment.clear();
@@ -126,7 +126,7 @@ impl Document {
 				id,
 				Definition {
 					line: index + 1,
-					rule_line: rule.line().map(|line| first + line - 1),
+					rule_line: rule.line(),
 					text: body.trim_end_matches(['\r', '\n']).to_owned(),
 					rule,
 				},
@@ -142,7 +142,8 @@ impl Document {
 			return Ok(());
 		}
 		if original {
-			rules::parse(comment, false).map_err(|message| problem(&self.path, first, message))?;
+			rules::parse_at(comment, false, first)
+				.map_err(|message| problem(&self.path, message))?;
 		}
 		self.notices
 			.push(comment.trim_end_matches(['\r', '\n']).to_owned());
@@ -166,9 +167,9 @@ fn declaration(line: &str) -> bool {
 		.is_some_and(|c| c.is_ascii_alphabetic() || *c == b'-')
 }
 
-fn problem(path: &Path, first: usize, message: String) -> BuildError {
+fn problem(path: &Path, message: String) -> BuildError {
 	BuildError::Catalog {
 		path: path.into(),
-		message: format!("{first}: {message}"),
+		message,
 	}
 }

@@ -32,6 +32,7 @@ pub(crate) struct Decision {
 /// Results of inspecting a catalog, including partial diagnostics when validation fails.
 #[derive(Debug, Default)]
 pub struct CatalogReport {
+	pub(crate) causes: Vec<crate::BuildError>,
 	pub(crate) locales: Vec<String>,
 	pub(crate) parents: BTreeMap<String, Option<String>>,
 	pub(crate) rows: Vec<Decision>,
@@ -41,6 +42,11 @@ pub struct CatalogReport {
 }
 
 impl CatalogReport {
+	/// Original input errors retained alongside the grouped diagnostics.
+	pub fn causes(&self) -> &[crate::BuildError] {
+		&self.causes
+	}
+
 	/// Whether all requested modules passed validation. Warnings do not block delivery.
 	pub fn is_valid(&self) -> bool {
 		self.errors.is_empty()
@@ -72,6 +78,22 @@ impl CatalogReport {
 				locales.iter().cloned().collect::<Vec<_>>().join(", ")
 			);
 		}
+		if view != "summary" {
+			let mut skipped = BTreeMap::<_, Vec<_>>::new();
+
+			for (locale, module) in &self.unknown {
+				skipped.entry(module).or_default().push(locale.as_str());
+			}
+
+			for (module, locales) in skipped {
+				let _ = writeln!(
+					output,
+					"  skipped comparison for {module} in {}: invalid source module",
+					locales.join(", ")
+				);
+			}
+		}
+
 		for warning in &self.warnings {
 			let _ = writeln!(output, "warning: {warning}");
 		}

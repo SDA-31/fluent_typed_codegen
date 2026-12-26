@@ -39,9 +39,13 @@ impl Node {
 				) || matches!(
 					name.as_str(),
 					"fluent_typed"
-						| "fluent_syntax" | "std"
-						| "locale" | "new" | "new_unchecked"
-						| "validate" | "from_manifest"
+						| "fluent_syntax"
+						| "std"
+						| "locale"
+						| "new"
+						| "new_unchecked"
+						| "validate"
+						| "from_manifest"
 				) {
 					return Err(BuildError::ReservedName {
 						path: path.clone(),
@@ -57,8 +61,10 @@ impl Node {
 							name.as_str(),
 							"from_modules"
 								| "from_modules_unchecked"
-								| "validate_modules" | "load_all"
-								| "load_all_unchecked" | "embed_manifest"
+								| "validate_modules"
+								| "load_all"
+								| "load_all_unchecked"
+								| "embed_manifest"
 						)) {
 					return Err(BuildError::ReservedName {
 						path: path.clone(),
@@ -179,33 +185,55 @@ pub(super) fn names(source: &str) -> Result<(String, String), BuildError> {
 	}
 
 	// Raw identifiers preserve meaningful names such as `type.ftl` and `match.ftl`.
-	let keyword =
-		matches!(
-			snake.as_str(),
-			"as" | "async"
-				| "await" | "break"
-				| "const" | "continue"
-				| "dyn" | "else"
-				| "enum" | "extern"
-				| "false" | "fn"
-				| "for" | "if"
-				| "impl" | "in"
-				| "let" | "loop"
-				| "match" | "mod"
-				| "move" | "mut"
-				| "pub" | "ref"
-				| "return" | "static"
-				| "struct" | "trait"
-				| "true" | "type"
-				| "unsafe" | "use"
-				| "where" | "while"
-				| "abstract" | "become"
-				| "box" | "do"
-				| "final" | "gen"
-				| "macro" | "override"
-				| "priv" | "try"
-				| "typeof" | "unsized"
-				| "virtual" | "yield"
-		);
+	let keyword = matches!(
+		snake.as_str(),
+		"as" | "async"
+			| "await"
+			| "break"
+			| "const"
+			| "continue"
+			| "dyn"
+			| "else"
+			| "enum"
+			| "extern"
+			| "false"
+			| "fn"
+			| "for"
+			| "if"
+			| "impl"
+			| "in"
+			| "let"
+			| "loop"
+			| "match"
+			| "mod"
+			| "move"
+			| "mut"
+			| "pub"
+			| "ref"
+			| "return"
+			| "static"
+			| "struct"
+			| "trait"
+			| "true"
+			| "type"
+			| "unsafe"
+			| "use"
+			| "where"
+			| "while"
+			| "abstract"
+			| "become"
+			| "box"
+			| "do"
+			| "final"
+			| "gen"
+			| "macro"
+			| "override"
+			| "priv"
+			| "try"
+			| "typeof"
+			| "unsized"
+			| "virtual"
+			| "yield"
+	);
 	Ok((if keyword { format!("r#{snake}") } else { snake }, ty))
 }
