@@ -22,14 +22,17 @@ pub struct CatalogConfig {
 	pub languages_directory: PathBuf,
 	/// Canonical locale code whose messages and annotations define the typed API.
 	pub source_language: String,
-	/// Canonical startup locale emitted as `DEFAULT_LANGUAGE` metadata for callers.
-	/// Does not change generated `Locale::default()`, which selects the source language.
+	/// Startup locale emitted as `DEFAULT_LANGUAGE`. Omitting `default-language`
+	/// in TOML uses `source-language`. Generated `Locale::default()` always selects the source.
 	pub default_language: String,
 }
 
 #[cfg(any(feature = "build", feature = "manifest"))]
 impl CatalogConfig {
 	/// Parse shared TOML fields, ignoring build-only locale tables and unknown fields.
+	///
+	/// `source-language` is required. If you omit `default-language`, the startup
+	/// locale matches the source. Both fields must be non-empty strings when present.
 	///
 	/// `translations-directory` is optional and defaults to `.` (locale folders
 	/// beside the TOML). The legacy `languages-directory` key is also accepted;
@@ -42,29 +45,29 @@ impl CatalogConfig {
 	///
 	/// ```
 	/// use fluent_typed_codegen::CatalogConfig;
-	/// let config = CatalogConfig::parse(r#"
-	/// source-language = "en"
-	/// default-language = "ru"
-	/// "#)?;
-	/// assert_eq!(config.default_language, "ru");
+	/// let config = CatalogConfig::parse("source-language = 'en'")?;
+	/// assert_eq!(config.default_language, "en");
 	/// assert_eq!(config.languages_directory, std::path::Path::new("."));
 	/// # Ok::<(), fluent_typed_codegen::ConfigError>(())
 	/// ```
 	pub fn parse(source: &str) -> Result<Self, ConfigError> {
 		let document = parse_document(source)?;
 		let table = document.as_table();
-		let settings = Self {
-			languages_directory: translations_directory(table)?.into(),
-			source_language: string_field(table, ConfigField::SourceLanguage)?,
-			default_language: string_field(table, ConfigField::DefaultLanguage)?,
+		let languages_directory = PathBuf::from(translations_directory(table)?);
+		let source_language = string_field(table, ConfigField::SourceLanguage)?;
+		let default_language = if table.contains_key(ConfigField::DefaultLanguage.as_ref()) {
+			string_field(table, ConfigField::DefaultLanguage)?
+		} else {
+			source_language.clone()
 		};
 
-		paths::validate_relative(
-			&settings.languages_directory,
-			ConfigField::TranslationsDirectory,
-		)?;
+		paths::validate_relative(&languages_directory, ConfigField::TranslationsDirectory)?;
 
-		Ok(settings)
+		Ok(Self {
+			languages_directory,
+			source_language,
+			default_language,
+		})
 	}
 }
 

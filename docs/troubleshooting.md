@@ -14,7 +14,7 @@ handling, see [Typed errors](errors.md#typed-errors).
 | Runtime file loading reports a missing file | Run the recipe from the application directory. In a packaged application, pass the installed TOML path and retain its relative translation layout. The build-time `catalog` setting does not set the runtime working directory. |
 | Loading reports missing, duplicate or unexpected modules | Pass each logical path once, without a locale prefix. `from_modules` needs a complete language. Use `Hud::new` for just one leaf. |
 | `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
-| `Locale::default()` does not match `default-language` | `Locale::default()` is the source language. Choose the startup locale explicitly. `DEFAULT_LANGUAGE` is emitted metadata. |
+| Changing `default-language` has no effect | `Locale::default()` always selects the source language. To use the [configured startup language](configuration.md#catalog-settings), parse `texts::DEFAULT_LANGUAGE` and pass the locale to the loader. |
 | A regional entry is wrong or missing | [Inspect its origin](loading.md#inspect-the-result) and [repair the source file](errors.md#repair-a-regional-menu). |
 | A structured accessor panics after checked loading | Keep [`(Element)` markers outside select branches](errors.md#a-structured-message-panics-after-successful-validation). |
 | An accessor fails after unchecked loading | Use the checked constructor to diagnose the mismatch. Skipping contract checks does not make incompatible messages valid. |

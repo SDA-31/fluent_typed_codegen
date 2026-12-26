@@ -65,8 +65,11 @@
 //! ```toml
 //! translations-directory = "translations"
 //! source-language = "en"
-//! default-language = "en"
 //! ```
+//!
+//! `DEFAULT_LANGUAGE` uses `source-language` unless you set `default-language`.
+//! Your application chooses the locale to load. `Locale::default()` always
+//! identifies the source language.
 //!
 //! In `assets/localizations/translations/en/presentation/hud.ftl`, supply
 //! argument annotations in the source language.
@@ -91,15 +94,17 @@
 //! ```ignore
 //! fluent_typed_codegen::translations!(pub mod texts);
 //!
-//! fn main() -> Result<(), texts::LoadError> {
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     let manifest = texts::embed_manifest!();
-//!     let translations = texts::Translations::from_manifest(texts::Locale::En, &manifest)?;
+//!     let locale = texts::DEFAULT_LANGUAGE.parse()?;
+//!     let translations = texts::Translations::from_manifest(locale, &manifest)?;
 //!     println!("{}", translations.presentation().hud().msg_greeting("Ada"));
 //!     Ok(())
 //! }
 //! ```
 //!
-//! Run `cargo run` to print the greeting. `cargo check` also regenerates for IDE
+//! Run `cargo run` to print the greeting. Add `default-language = "es"` to
+//! `localization.toml` and run again for Spanish. `cargo check` also regenerates for IDE
 //! indexing. The [runnable Rust example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
 //! shows additional typed calls. The same key can have different argument types
 //! in different modules.
@@ -109,8 +114,8 @@
 //! The generator discovers locales from directories and `[locales.<tag>]` tables.
 //! Append `[locales.es-MX]` with `parent = "es"` to the TOML above to add Mexican
 //! Spanish. Supply local overrides as needed. A message replaces its parent
-//! value and all attributes together. `default-language` is startup metadata.
-//! `Locale::default()` identifies the source language.
+//! value and all attributes together. The startup language does not affect
+//! parent selection.
 //!
 //! [Configure a catalog](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md)
 //! explains automatic parents, `@translate`, `@localeFilterType` and `@localeFilterList`.

@@ -7,7 +7,7 @@ fn omitted_directory_generates_from_locale_folders_beside_the_definition() {
 	let fixture = Fixture::new();
 	let settings = settings();
 	let output = fixture.0.join("target/generated");
-	let source = "source-language = 'de'\ndefault-language = 'fr'\n";
+	let source = "source-language = 'de'\n";
 
 	for language in ["de", "fr"] {
 		fixture.write(
@@ -27,6 +27,7 @@ fn omitted_directory_generates_from_locale_folders_beside_the_definition() {
 		);
 		generate(&fixture.0, &output, &settings).unwrap();
 		let metadata = fs::read_to_string(output.join("locale_modules.rs")).unwrap();
+		assert!(metadata.contains("pub const DEFAULT_LANGUAGE: &str = \"de\";"));
 		assert!(metadata.contains("pub const LANGUAGES_DIRECTORY: &str = \".\";"));
 		assert!(metadata.contains("ui/menu.ftl"));
 		let api = fs::read_to_string(output.join("translations.rs")).unwrap();

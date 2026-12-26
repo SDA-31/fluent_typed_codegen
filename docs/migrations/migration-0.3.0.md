@@ -27,6 +27,11 @@ ICU4X fallback data. Normal `runtime` consumers need no new features.
 
 ## Review your catalogs
 
+Existing `default-language` values still work. If the startup and source
+languages match, you can omit `default-language` once every tool and runtime
+that reads this TOML uses 0.4.0 or later. Older parsers require the key.
+See [catalog settings](../configuration.md#catalog-settings).
+
 1. Keep the source language complete. Full translations can stay in place.
    Other locales now use automatic inheritance by default. A missing
    regional message or file can resolve successfully through a parent.

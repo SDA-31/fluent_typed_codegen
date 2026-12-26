@@ -29,8 +29,9 @@ To change just the title, create
 title = Tablero
 ```
 
-Select `texts::Locale::EsMx` in `src/main.rs`. The call to `msg_greeting("Ada")`
-still prints `¡Hola, Ada!`. Call `msg_title()` on the same HUD to get `Tablero`.
+Set `default-language = "es-MX"` above the first table in `localization.toml`.
+Run the application again. The call to `msg_greeting("Ada")` prints
+`¡Hola, Ada!`. Call `msg_title()` on the same HUD to get `Tablero`.
 At runtime you can load `es-MX` alone. If a message has attributes, supply all of them
 when you override it. See [Prepare a regional menu](loading.md#prepare-a-regional-menu)
 for an example with a tooltip and a local term.
@@ -38,13 +39,14 @@ for an example with a tooltip and a local term.
 ## Catalog settings
 
 Here is a complete `localization.toml` for the [Get Started](../README.md#get-started)
-files. It adds Mexican Spanish with Spanish as its parent. Spanish must
-supply its own translations for ordinary messages.
+files. English defines the typed API. The application can start in Mexican
+Spanish, which inherits from Spanish. Spanish supplies its own translations
+for ordinary messages.
 
 ```toml
 translations-directory = "translations"
 source-language = "en"
-default-language = "en"
+default-language = "es-MX"
 
 [locales.es]
 inheritance = "root"
@@ -60,7 +62,7 @@ at build time. Use canonical locale tags such as `en` and `es-MX`.
 | Setting | Location | Required or default | Meaning |
 | --- | --- | --- | --- |
 | `source-language` | Top level | Required | Locale whose files define message keys, references and argument annotations. Its directory must exist. |
-| `default-language` | Top level | Required | Startup locale emitted as `DEFAULT_LANGUAGE`. It must have a directory or a locale table. |
+| `default-language` | Top level | Value of `source-language` | Startup locale emitted as `DEFAULT_LANGUAGE`. It must have a directory or a locale table. |
 | `translations-directory` | Top level | `"."` | Path to the locale folders relative to `localization.toml`. |
 | `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](#choose-the-parent). Also accepts `"root"` and `"explicit"`. |
 | `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
@@ -75,8 +77,14 @@ beside the catalog TOML. The legacy `languages-directory` alias is accepted.
 Specifying both names is an error. The generator skips hidden directories
 such as `.history` at every level. Symbolic links are unsupported.
 
-The application selects its initial locale. `default-language` records that policy.
-`Locale::default()` identifies the **source** language.
+In this example, `texts::DEFAULT_LANGUAGE` is `"es-MX"`. Omit `default-language`
+and it becomes `"en"`. An empty value is an error. In both cases,
+`texts::Locale::default()` is `texts::Locale::En`.
+
+The application chooses which locale to load. [Get Started](../README.md#4-use-the-generated-api)
+parses `texts::DEFAULT_LANGUAGE` and passes it to `Translations::from_manifest`.
+You can also pass a specific locale, such as `texts::Locale::Es`, regardless
+of the configured startup language.
 
 The source locale supplies the complete module tree. Missing ordinary
 messages without a usable parent are errors.

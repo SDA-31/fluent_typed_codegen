@@ -105,9 +105,9 @@ assets/localizations/
 ```toml
 translations-directory = "translations"
 source-language = "en"
-default-language = "en"
 ```
 
+Omit `default-language` to use `source-language` at startup.
 See the [`localization.toml` reference](docs/configuration.md#catalog-settings)
 for a complete example, all settings and their defaults.
 
@@ -136,9 +136,10 @@ In `src/main.rs`, use `translations!` to include the generated code.
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);
 
-fn main() -> Result<(), texts::LoadError> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let manifest = texts::embed_manifest!();
-    let translations = texts::Translations::from_manifest(texts::Locale::En, &manifest)?;
+    let locale = texts::DEFAULT_LANGUAGE.parse()?;
+    let translations = texts::Translations::from_manifest(locale, &manifest)?;
     println!("{}", translations.presentation().hud().msg_greeting("Ada"));
     Ok(())
 }
@@ -151,8 +152,9 @@ cargo run
 ```
 
 The program prints `Hello, Ada!` with invisible isolation marks around the
-name. Change `Locale::En` to `Locale::Es` to get `¡Hola, Ada!`. Run `cargo check`
-to generate the API for your editor without running the application.
+name. Add `default-language = "es"` to `localization.toml` and run again to
+get `¡Hola, Ada!`. Run `cargo check` to generate the API for your editor
+without running the application.
 
 ## Configuration
 

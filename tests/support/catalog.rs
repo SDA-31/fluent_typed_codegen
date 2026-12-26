@@ -8,9 +8,8 @@ pub struct Catalog(TempDir);
 impl Catalog {
 	pub fn new(declarations: &str) -> Self {
 		let root = tempfile::tempdir().unwrap();
-		let config = format!(
-			"source-language = 'en'\ndefault-language = 'en'\ntranslations-directory = 'ftl'\n{declarations}"
-		);
+		let config =
+			format!("source-language = 'en'\ntranslations-directory = 'ftl'\n{declarations}");
 		fs::write(root.path().join("localization.toml"), config).unwrap();
 		Self(root)
 	}

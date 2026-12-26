@@ -108,8 +108,19 @@ fn supports_renamed_macro_dependency_nested_visibility_and_attributes() {
 
 	assert_eq!(hud.msg_title(), "Estado");
 	assert_eq!(fixture::texts::MODULES, texts::MODULES);
+}
+
+#[test]
+fn embedded_startup_language_matches_the_generated_metadata() {
+	let startup: texts::Locale = texts::DEFAULT_LANGUAGE.parse().unwrap();
+
 	assert_eq!(texts::SOURCE_LANGUAGE, "en");
-	assert_eq!(texts::DEFAULT_LANGUAGE, "en");
+	assert_eq!(texts::Locale::default(), texts::Locale::En);
+	assert_eq!(
+		crate::EMBEDDED.config().default_language,
+		texts::DEFAULT_LANGUAGE
+	);
+	assert_eq!(load(startup).unwrap().locale(), startup);
 }
 
 #[test]

@@ -103,6 +103,8 @@ pub type Interface = SettingsTexts;
     let selected: l10n::LocalizationManifest = OPTIONS;
     assert_eq!(AGAIN.embedded_modules(), selected.embedded_modules());
     assert_eq!(selected.config().default_language, "pt-BR");
+    assert_eq!(texts::DEFAULT_LANGUAGE, "pt-BR");
+    assert_eq!(texts::Locale::default(), texts::Locale::De);
     let catalog: Interface = SettingsTexts::from_manifest(texts::Locale::De, &selected).unwrap();
     assert!(catalog.msg_title().contains("FTL_OPTIONS_SENTINEL_813627"));
     let from_const = Interface::from_manifest(texts::Locale::De, &OPTIONS).unwrap();

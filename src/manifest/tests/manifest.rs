@@ -3,6 +3,42 @@ use std::{borrow::Cow, path::Path};
 
 #[cfg(any(feature = "build", feature = "manifest"))]
 #[test]
+fn only_an_omitted_default_language_uses_the_source_language() {
+	use crate::{ConfigError, ConfigField, FieldError};
+
+	let source = "source-language = 'pt-BR'";
+	let implicit = CatalogConfig::parse(source).unwrap();
+	let explicit = CatalogConfig::parse(&format!("{source}\ndefault-language = 'pt-BR'")).unwrap();
+
+	assert_eq!(implicit.default_language, "pt-BR");
+	assert_eq!(implicit, explicit);
+	assert!(matches!(
+		CatalogConfig::parse("default-language = 'es'"),
+		Err(ConfigError::InvalidField {
+			field: ConfigField::SourceLanguage,
+			reason: FieldError::Missing,
+		})
+	));
+
+	for (value, expected) in [
+		("''", FieldError::Empty),
+		("' '", FieldError::Empty),
+		("42", FieldError::WrongType),
+	] {
+		let toml = format!("{source}\ndefault-language = {value}");
+
+		assert!(matches!(
+			CatalogConfig::parse(&toml),
+			Err(ConfigError::InvalidField {
+				field: ConfigField::DefaultLanguage,
+				reason,
+			}) if reason == expected
+		));
+	}
+}
+
+#[cfg(any(feature = "build", feature = "manifest"))]
+#[test]
 fn catalog_configuration_ignores_extra_fields_and_validates_known_fields() {
 	let source = "source-language = 'en'\ndefault-language = 'fr'\ntranslations-directory = 'texts'\nextra = { enabled = true }\nlocales = ['en', 'fr']\nrevision = 7\n";
 	let config = CatalogConfig::parse(source).unwrap();
@@ -264,10 +300,12 @@ fn file_factory_reads_only_toml_then_requests_one_module() {
 	let path = directory.join("catalog.toml");
 	fs::write(
 		&path,
-		"source-language = 'en'\ndefault-language = 'en'\ntranslations-directory = 'texts'\n",
+		"source-language = 'en'\ntranslations-directory = 'texts'\n",
 	)
 	.unwrap();
 	let manifest = LocalizationManifest::from_file(&path).unwrap();
+
+	assert_eq!(manifest.config().default_language, "en");
 	assert!(matches!(
 		manifest.read("en", "ui.ftl"),
 		Err(ManifestError::Io { .. })

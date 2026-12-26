@@ -53,8 +53,12 @@ source revision. Follow the
 [embedded recipe](../../docs/loading.md#embed-one-module) to try leaf/group selection.
 Run `cargo doc --open` to inspect API reference pages for that checkout.
 
-The executable prints the English HUD title, a greeting and a pluralized item
-count in every language. The application uses
+The first line is the HUD title in the configured startup language.
+[localization.toml](assets/localizations/localization.toml) sets only
+`source-language = "en"` for language selection, so `texts::DEFAULT_LANGUAGE`
+is `"en"`. Add `default-language = "es"` and run again to change the first
+line from `Status` to `Estado`. The program then prints a greeting and
+a pluralized item count in each language. The application uses
 [ICU4X DecimalFormatter](https://docs.rs/icu_decimal/latest/icu_decimal/struct.DecimalFormatter.html)
 and [PluralRules](https://docs.rs/icu_plurals/latest/icu_plurals/struct.PluralRules.html)
 directly. The example owns these formatting dependencies. On the build host
