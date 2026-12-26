@@ -31,26 +31,21 @@ fn sibling_locale_folders_require_an_explicit_directory() {
 	));
 	assert!(!output.exists());
 
-	for directory in [
-		"translations-directory = '.'\n",
-		"languages-directory = '.'\n",
-	] {
-		fixture.write(
-			"data/strings/localization.toml",
-			&format!("{source}{directory}"),
-		);
-		generate(&fixture.0, &output, &settings).unwrap();
-		let metadata = fs::read_to_string(output.join("locale_modules.rs")).unwrap();
-		assert!(metadata.contains("pub const DEFAULT_LANGUAGE: &str = \"de\";"));
-		assert!(metadata.contains("pub const LANGUAGES_DIRECTORY: &str = \".\";"));
-		assert!(metadata.contains("ui/menu.ftl"));
-		let api = fs::read_to_string(output.join("translations.rs")).unwrap();
-		assert!(api.contains("pub struct Menu"));
-	}
+	fixture.write(
+		"data/strings/localization.toml",
+		&format!("{source}translations-directory = '.'\n"),
+	);
+	generate(&fixture.0, &output, &settings).unwrap();
+	let metadata = fs::read_to_string(output.join("locale_modules.rs")).unwrap();
+	assert!(metadata.contains("pub const DEFAULT_LANGUAGE: &str = \"de\";"));
+	assert!(metadata.contains("pub const LANGUAGES_DIRECTORY: &str = \".\";"));
+	assert!(metadata.contains("ui/menu.ftl"));
+	let api = fs::read_to_string(output.join("translations.rs")).unwrap();
+	assert!(api.contains("pub struct Menu"));
 }
 
 #[test]
-fn legacy_and_current_nested_directory_keys_generate_the_same_api() {
+fn removed_directory_key_leaves_generated_files_untouched() {
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let output = fixture.0.join("target/generated");
@@ -62,7 +57,15 @@ fn legacy_and_current_nested_directory_keys_generate_the_same_api() {
 		"data/strings/localization.toml",
 		&configuration().replace("translations-directory", "languages-directory"),
 	);
-	generate(&fixture.0, &output, &settings).unwrap();
+	let error = generate(&fixture.0, &output, &settings).unwrap_err();
+
+	assert!(matches!(
+		error,
+		BuildError::Config {
+			source: ConfigError::RemovedLanguagesDirectory,
+			..
+		}
+	));
 	assert_eq!(
 		fs::read_to_string(output.join("translations.rs")).unwrap(),
 		current

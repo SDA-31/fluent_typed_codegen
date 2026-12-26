@@ -42,8 +42,14 @@ fn report(error: &BuildError) {
 
 `Settings::from_manifest` and `CatalogConfig::parse` return `ConfigError`.
 Its `InvalidField` variant identifies the field and distinguishes `Missing`,
-`WrongType` and `Empty`; `InvalidPath` preserves the original `PathBuf` and a
-`PathError` reason. Unknown top-level settings are ignored. During preparation,
+`WrongType` and `Empty`. `InvalidPath` preserves the original `PathBuf` and a
+`PathError` reason.
+
+For `RemovedLanguagesDirectory`, rename `languages-directory` to
+`translations-directory`. For `ConflictingDirectories`, both keys are present.
+Remove `languages-directory` and keep the intended path under `translations-directory`.
+
+Unknown top-level settings are ignored. During preparation,
 `locales.<tag>` accepts only `inheritance` and `parent`. Invalid TOML retains the
 original parser error and span. No filesystem access occurs in these parsers.
 

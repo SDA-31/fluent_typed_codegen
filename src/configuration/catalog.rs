@@ -34,13 +34,11 @@ impl CatalogConfig {
 	/// `source-language` is required. If you omit `default-language`, the startup
 	/// locale matches the source. Both fields must be non-empty strings when present.
 	///
-	/// Set `translations-directory` to the folder containing the locale directories.
-	/// The legacy `languages-directory` key is also accepted. Providing both keys
-	/// or omitting both is an error.
+	/// `translations-directory` is required. Use `"."` for locale folders beside the TOML file.
 	///
 	/// # Errors
 	/// Returns a diagnostic for invalid TOML, missing or invalid recognized fields,
-	/// conflicting directory aliases, or unsafe directory paths. Existence,
+	/// the removed `languages-directory` key, or unsafe paths. Existence,
 	/// canonical locale spelling and module parity are checked by code generation.
 	///
 	/// ```
@@ -84,11 +82,11 @@ pub(super) fn parse_document(source: &str) -> Result<DocumentMut, ConfigError> {
 #[cfg(any(feature = "build", feature = "manifest"))]
 fn translations_directory(table: &Table) -> Result<String, ConfigError> {
 	match (
-		table.contains_key("translations-directory"),
-		table.contains_key("languages-directory"),
+		table.contains_key(ConfigField::TranslationsDirectory.as_ref()),
+		table.contains_key(ConfigField::LanguagesDirectory.as_ref()),
 	) {
 		(true, true) => Err(ConfigError::ConflictingDirectories),
-		(false, true) => string_field(table, ConfigField::LanguagesDirectory),
+		(false, true) => Err(ConfigError::RemovedLanguagesDirectory),
 		(_, false) => string_field(table, ConfigField::TranslationsDirectory),
 	}
 }

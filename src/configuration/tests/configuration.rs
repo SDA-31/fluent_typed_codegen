@@ -9,7 +9,7 @@ fn directories(tags: &[&str]) -> BTreeSet<String> {
 #[test]
 fn parents_merge_declarations_with_directories_without_changing_the_manifest() {
 	let original =
-		"source-language = 'en'\ndefault-language = 'es-MX'\nlanguages-directory = 'ftl'\n";
+		"source-language = 'en'\ndefault-language = 'es-MX'\ntranslations-directory = 'ftl'\n";
 	let config = CatalogConfig::parse(original).unwrap();
 	let toml = format!("{original}extra = 'ignored'\n[locales.es]\n[locales.es-MX]");
 	assert_eq!(CatalogConfig::parse(&toml).unwrap(), config);
@@ -183,33 +183,42 @@ fn catalog_configuration_is_real_strict_toml() {
 }
 
 #[test]
-fn catalog_directory_is_required_and_accepts_a_legacy_alias() {
+fn catalog_directory_is_required() {
 	let source = "source-language = 'en'\ndefault-language = 'es'\n";
 	let error = CatalogConfig::parse(source).unwrap_err().to_string();
 
 	assert!(error.contains("translations-directory = \".\""), "{error}");
 
-	for key in ["translations-directory", "languages-directory"] {
-		let explicit = CatalogConfig::parse(&format!("{source}{key} = '.'\n")).unwrap();
-		assert_eq!(explicit.languages_directory, std::path::Path::new("."));
-
-		let nested = CatalogConfig::parse(&format!("{source}{key} = 'translations'\n")).unwrap();
-		assert_eq!(
-			nested.languages_directory,
-			std::path::Path::new("translations")
-		);
-
-		for invalid in ["7", "[]", "''", "' '", "'../outside'", "'/absolute'"] {
-			assert!(CatalogConfig::parse(&format!("{source}{key} = {invalid}\n")).is_err());
-		}
+	for path in [".", "translations"] {
+		let config =
+			CatalogConfig::parse(&format!("{source}translations-directory = '{path}'\n")).unwrap();
+		assert_eq!(config.languages_directory, std::path::Path::new(path));
 	}
+}
 
-	for alias_value in [".", "elsewhere"] {
-		let error = CatalogConfig::parse(&format!(
-			"{source}translations-directory = '.'\nlanguages-directory = '{alias_value}'\n"
-		))
-		.unwrap_err()
-		.to_string();
-		assert!(error.contains("use only translations-directory"), "{error}");
+#[test]
+fn removed_directory_key_reports_which_setting_to_change() {
+	use crate::ConfigError;
+
+	let source = "source-language = 'en'\nlanguages-directory = '.'\n";
+	let error = CatalogConfig::parse(source).unwrap_err();
+
+	assert!(matches!(error, ConfigError::RemovedLanguagesDirectory));
+	assert!(
+		error
+			.to_string()
+			.contains("rename `languages-directory` to `translations-directory`")
+	);
+
+	for path in [".", "elsewhere"] {
+		let error = CatalogConfig::parse(&format!("{source}translations-directory = '{path}'\n"))
+			.unwrap_err();
+
+		assert!(matches!(error, ConfigError::ConflictingDirectories));
+		assert!(
+			error
+				.to_string()
+				.contains("remove `languages-directory` and keep `translations-directory`")
+		);
 	}
 }

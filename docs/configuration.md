@@ -51,8 +51,8 @@ backslashes, `:` or `#`.
 
 For `en/` and `es/` beside the TOML, set `translations-directory = "."`.
 For `ftl/en/` and `ftl/es/`, set `translations-directory = "ftl"`.
-The legacy alias `languages-directory` still works. Specify exactly one of
-the two keys. The generator treats each visible subdirectory as a locale,
+
+The generator treats each visible subdirectory as a locale,
 skips hidden directories such as `.history` and rejects symbolic links.
 
 With the settings above, `texts::Locale::default()` returns `texts::Locale::EsMx`

@@ -46,7 +46,9 @@ translations-directory = "."
 
 This keeps locale folders beside the TOML file. Keep existing paths such as
 `translations-directory = "translations"` if your project uses a subdirectory.
-The legacy `languages-directory` alias still works. Specify only one key.
+
+If you used `languages-directory`, rename it to `translations-directory` and
+keep the same path. If both keys are present, remove `languages-directory`.
 
 Existing `default-language` values still work. If the startup and source
 languages match, you can omit `default-language` once every tool and runtime

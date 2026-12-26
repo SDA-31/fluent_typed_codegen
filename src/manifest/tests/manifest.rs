@@ -81,15 +81,6 @@ fn catalog_configuration_ignores_extra_fields_and_validates_known_fields() {
 		);
 	}
 
-	let conflict = format!("{source}languages-directory = 'texts'\n");
-	assert!(
-		CatalogConfig::parse(&conflict)
-			.unwrap_err()
-			.to_string()
-			.contains("legacy alias")
-	);
-	let legacy = source.replace("translations-directory", "languages-directory");
-	assert_eq!(CatalogConfig::parse(&legacy).unwrap(), config);
 	assert!(CatalogConfig::parse(&format!("{source}broken = [")).is_err());
 }
 
@@ -288,6 +279,27 @@ fn file_manifests_require_an_explicit_translation_directory() {
 			}
 		));
 	}
+}
+
+#[cfg(feature = "manifest")]
+#[test]
+fn file_manifests_reject_the_removed_directory_key() {
+	let source = "source-language = 'en'\nlanguages-directory = 'texts'\n";
+
+	assert!(matches!(
+		LocalizationManifest::parse(source, "localization.toml"),
+		Err(ManifestError::Config {
+			source: crate::ConfigError::RemovedLanguagesDirectory,
+		})
+	));
+
+	let both = format!("{source}translations-directory = 'texts'\n");
+	assert!(matches!(
+		LocalizationManifest::parse(&both, "localization.toml"),
+		Err(ManifestError::Config {
+			source: crate::ConfigError::ConflictingDirectories,
+		})
+	));
 }
 
 #[cfg(feature = "manifest")]

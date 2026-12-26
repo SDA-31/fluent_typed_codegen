@@ -52,9 +52,9 @@ rename an old engine-address constant into a filesystem path.
 
 Unknown top-level settings are ignored. The `[locales.<tag>]` tables
 accept only `inheritance` and `parent`.
-Recognized fields still require valid values. A leftover `asset-root` has no
-effect: adjust `catalog` even if you keep extra metadata. TOML syntax must remain
-valid, and both names of the translation-directory field cannot be supplied.
+A leftover `asset-root` has no effect. Update `catalog` even if you keep extra
+metadata. Rename `languages-directory` to `translations-directory` if you used
+the old key.
 
 ## Declare selective embedded manifests
 
