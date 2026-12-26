@@ -7,7 +7,7 @@ returns `Empty` for `msg_native(0)` and `One item` for `msg_native(1)`.
 
 For control over decimal separators, digit grouping or visible precision,
 it's recommended to format the number in your application and pass the
-result as a `(String)`. ICU4X is one option.
+result as a `(String)`. [ICU4X](https://docs.rs/icu/) is one option.
 
 [Run the ICU4X example](../examples/minimal/README.md#run-the-example) ·
 [Follow the Rust code](../examples/minimal/README.md#format-an-item-count)
