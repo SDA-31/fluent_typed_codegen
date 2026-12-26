@@ -1,4 +1,4 @@
 # Migration guide moved
 
-Continue with [migration from 0.1.4 to 0.3.0](migrations/migration-0.1.4.md),
+Continue with [migration from 0.1.4 to 0.4.0](migrations/migration-0.1.4.md),
 or choose another starting version in [Migration Guide](migrations/README.md).

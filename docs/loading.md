@@ -1,8 +1,9 @@
 # Loading translations in a Rust application
 
-Start with the [README setup](../README.md#setup). Each recipe includes a complete
-replacement for its `src/main.rs`; keep the same `build.rs`, manifest and English/Spanish FTL files.
-Run `cargo run` from the application directory after choosing a recipe.
+Start with the [README setup](../README.md#setup). Each recipe replaces
+`src/main.rs`. Keep the same `build.rs` and Cargo metadata. Only the regional
+menu replaces the English and Spanish catalogs. Run `cargo run` from the
+application directory after choosing a recipe.
 
 The build script generates types and checks the source files. Runtime code then
 chooses which translations to load and when to drop them. Calling a message
@@ -10,6 +11,7 @@ accessor never opens a file or loads another module.
 
 | What you want | Entry point |
 | --- | --- |
+| Partial translations and independently delivered updates | [Prepare a regional menu](#prepare-a-regional-menu) |
 | Small application with no runtime files | [Explicit embedding](#embed-one-module) or the README's whole-language example |
 | A runtime directory described by TOML | [File manifest](#read-files-through-a-manifest) |
 | Bytes from your own file/archive/network code | [One module from bytes](#load-one-module-from-bytes) |
@@ -24,14 +26,18 @@ accessor never opens a file or loads another module.
 First replace only the `fluent_typed_codegen` entry under `[dependencies]` with:
 
 ```toml
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["runtime", "manifest"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime", "manifest"] }
 ```
 
 Keep the `[build-dependencies]` entry unchanged. The `manifest` feature enables
 TOML parsing in the application; enabling `build` in the build script does not
 enable runtime TOML parsing.
 
-Then use this `src/main.rs`:
+The README catalogs already contain complete modules. With partial inputs,
+point the file manifest at the [exported tree](#export-and-load-the-menu).
+Runtime constructors read a single ready file per module and locale.
+
+Use this `src/main.rs` for the README catalogs.
 
 ```rust
 use fluent_typed_codegen::LocalizationManifest;
@@ -150,7 +156,7 @@ Embedding needs no `manifest` feature and performs no runtime filesystem reads.
 The macro uses the manifest already processed by `build.rs`; it takes no runtime
 path or `LocalizationManifest` value.
 
-Use generator 0.3.0 in both normal and build dependencies for this recipe.
+Use generator 0.4.0 in both normal and build dependencies for this recipe.
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);
@@ -166,7 +172,7 @@ fn main() -> Result<(), texts::LoadError> {
 }
 ```
 
-The selector includes that leaf's raw bytes in **all compiled languages**. Only
+The selector includes that leaf's prepared bytes in **all compiled languages**. Only
 Spanish is parsed here. Use `texts::embed_manifest!()` to include every leaf and
 language. Inside the declaration block, `Presentation` selects its descendant
 leaves and `Translations` selects the whole tree. Each constant has type
@@ -288,3 +294,286 @@ the source contract. `read(locale, path)` returns readable bytes;
 `read_modules(locale, paths)` reads exactly the paths requested. They do not parse
 FTL. Use your own transport for encrypted, compressed or remote content; there
 is no decompressor callback or built-in archive/network protocol.
+
+## Prepare a regional menu
+
+Start a separate copy of the [README application](../README.md#setup). Keep
+its Cargo dependencies, metadata and `build.rs`. Replace the example catalogs
+with the four files below. Work from the application directory.
+
+**`assets/localizations/localization.toml`**
+
+```toml
+source-language = "en"
+default-language = "ru"
+translations-directory = "ftl"
+
+[locales.ru-KZ]
+parent = "ru"
+```
+
+**`assets/localizations/ftl/en/menu.ftl`**
+
+```ftl
+# Public product name
+# @translate=no
+product = Orbit
+play = Play
+    .tooltip = Start
+quit = Quit
+# $name (String) - Player name
+welcome = Welcome, { $name }!
+-berry = mulberry
+harvest = Harvest: { -berry }
+```
+
+**`assets/localizations/ftl/ru/menu.ftl`**
+
+```ftl
+play = Играть
+    .tooltip = Запустить
+quit = Выход
+welcome = Привет, { $name }!
+-berry = шелковица
+harvest = Урожай: { -berry }
+```
+
+**`assets/localizations/ftl/ru-KZ/menu.ftl`**
+
+```ftl
+play = Начать
+    .tooltip = Открыть
+-berry = тутовник
+```
+
+A locale declared only in TOML also gets a `Locale` variant. For example,
+with the last file absent, `ru-KZ` would take both parts of `play` from
+`ru`. An explicitly defined message always replaces the entire message.
+Removing only `.tooltip` is an [error you can reproduce](errors.md#repair-a-regional-menu).
+
+### Inspect the result
+
+Build the **experimental** command from the generator checkout in a shell
+with Cargo installed. These commands select a target directory and put
+the binary on this shell's `PATH`. The command syntax can change.
+
+```sh
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+cargo build --locked --features cli --bin cargo-fluent-codegen
+export PATH="$CARGO_TARGET_DIR/debug:$PATH"
+cargo fluent-codegen --version
+```
+
+Return to the application directory. The first command checks the entire
+catalog. The next two explain the selected locale.
+
+```sh
+cargo fluent-codegen check
+cargo fluent-codegen origins --locale ru-KZ --key quit
+cargo fluent-codegen summary --locale ru-KZ
+```
+
+The `quit` result points to `ru/menu.ftl` and shows the chain
+`ru-KZ -> ru`. The summary counts five messages. The attribute and the term
+do not increase the total.
+
+| Message | Origin | Result in `ru-KZ` |
+| --- | --- | --- |
+| `product` | Original from `en` | Orbit |
+| `play` and `.tooltip` | Local | Начать, Открыть |
+| `quit` | Inherited from `ru` | Выход |
+| `welcome` | Inherited from `ru` | Привет, Ada! |
+| `harvest` | Inherited from `ru` | Урожай: тутовник |
+
+Fluent resolves the inherited reference to `-berry` using the local term.
+An override can change grammatical gender or case. For example, replacing
+`-fruit = груша` with `-fruit = яблоко` in an inherited `Спелая { -fruit }`
+requires changing the whole message to `Спелое { -fruit }` as well.
+Structural checks cannot catch that agreement error.
+
+### Choose the parent
+
+Put root settings before the first TOML table. Each `[locales.<tag>]`
+table can specify a direct `parent` and an `inheritance` mode.
+
+| Mode | Where missing ordinary translations come from | Automatic parent for others |
+| --- | --- | --- |
+| `automatic` (default) | Explicit parent if set, otherwise the first eligible catalog in the [ICU4X fallback chain](https://docs.rs/icu_locale_fallback/2.3.0/icu_locale_fallback/struct.LocaleFallbacker.html) | Yes |
+| `root` | No parent. Specifying one is an error. | Yes |
+| `explicit` | Only an explicit parent, if any | No. A child can name it explicitly. |
+
+Removing the explicit `parent` from the menu example still allows automatic
+selection of `ru`. To require complete independent translations, use
+`inheritance = "root"` on that locale. The exception for excluded entries
+still applies. Neither `default-language` nor the active application language
+chooses the parent.
+
+Automatic selection uses ICU4X defaults and the available catalogs. For
+example, `es-MX` may inherit from `es-419` before `es`, and `hi-Latn` can
+reach `en-IN`. Results can change with ICU data. Missing directories in a
+partial snapshot can change them too. Pin `parent` to keep a specific link.
+A missing explicit parent, a self-reference or a cycle fails validation.
+
+For example, with complete Spanish and Latin American Spanish catalogs,
+use the following settings to let Mexico inherit from `es-419` while other
+locales skip it during automatic selection.
+
+```toml
+[locales.es-419]
+inheritance = "explicit"
+
+[locales.es-MX]
+parent = "es-419"
+```
+
+### Control translation per entry
+
+Place one directive per line in a single-`#` comment directly above the
+source-language message or term. The following independent examples show the three
+directives. The generator reads these rules only in the source language.
+
+```ftl
+# @translate=no
+product = Orbit
+
+# @localeFilterList=|ru,ja|
+label = Orbit
+
+# @localeFilterType=exclude
+# @localeFilterList=es-MX
+title = The Long Way Home
+```
+
+- With no directive or `@translate=yes`, an ordinary translation is required.
+  Missing entries follow parents to the nearest explicit definition.
+- `@translate=no` excludes every target. A missing excluded entry takes
+  the source template directly, even if a parent has a translation.
+- `include` is the default filter type. Here `label` requires an ordinary
+  translation for Russian and Japanese ranges, including `ru-KZ`.
+  `exclude` reverses the test. Here `es-MX` can omit `title` for the English
+  original. Wrap comma-separated lists in vertical bars.
+- [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647.html#section-3.3.2)
+  compares ranges with the **target tag**. The range `es-419` does not
+  match `es-MX`, even when it supplies that locale's parent.
+
+An explicit valid translation always wins. A different excluded translation
+produces a warning at its definition. A copy equal to the original is quiet.
+Descendants can inherit explicit copies. An original inserted by a parent's
+filter applies only to that parent. The source language supplies ordinary
+translations only when its own definition lies on the chosen parent chain.
+
+Consider a term for a recurring product name. For example, with
+`# @translate=no` directly above `-brand = Orbit`, translators can localize
+`welcome = Welcome to { -brand }!` and keep the name as written.
+
+Rules on referenced entries apply independently. Every local term stays in
+the module. Missing terms come from a parent or the original only when a
+retained definition needs them, including through attributes or other terms.
+All retained terms are checked for broken references and cycles. A message
+and term in the same module must use distinct identifiers.
+
+Try adding `quit = Выход` to the regional file. Run
+`cargo fluent-codegen copies --key quit` and repeat the summary. It now has
+two local, two inherited and one original message. A copy pins the wording
+against future parent changes. Review the listed dependents and terms before
+removing it. Restore the original example for the remaining steps.
+
+An excluded template still runs in the target locale. If instead the whole
+English greeting is excluded and the translation supplies a Russian
+`-brand = Орбита`, English `Welcome to { -brand }!` produces
+`Welcome to Орбита!`. For the following English template the Russian plural rules
+select `one` for 21, giving `21 item`. The examples omit Fluent isolation
+marks.
+
+```ftl
+# $n (Number) - Item count
+# @translate=no
+count = { $n ->
+    [one] { $n } item
+   *[other] { $n } items
+}
+```
+
+References and selectors alone do not trigger a translation warning.
+In this case fluent-typed can warn about the copied `$n` annotation
+in the prepared Russian file. It uses the original annotation for typing.
+Keep it in the source and leave the staged files untouched.
+
+### Export and load the menu
+
+From the application directory, supply a **new or empty** destination outside
+the source and build directories.
+
+```sh
+cargo fluent-codegen export --destination delivery/ftl
+```
+
+The export contains `en/menu.ftl`, `ru/menu.ftl` and `ru-KZ/menu.ftl` under
+`delivery/ftl`. Only complete FTL files are exported. The regional file keeps
+the product comment and omits the processed `@translate` line. Each file
+matches the corresponding embedded bytes. To use a file manifest, put a copy
+of the TOML at `delivery/localization.toml` and pass that path to
+`LocalizationManifest::from_file` with the `manifest` feature enabled.
+
+For a direct comparison, replace `src/main.rs` with the following program.
+It uses the normal `runtime` feature alone.
+
+```rust
+fluent_typed_codegen::translations!(pub mod texts);
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("delivery/ftl/ru-KZ/menu.ftl")?;
+    let embedded = texts::embed_manifest!();
+    assert_eq!(embedded.read("ru-KZ", "menu.ftl")?.as_ref(), bytes.as_slice());
+    let menu = texts::Menu::new(texts::Locale::RuKz, bytes)?;
+    println!("{}", menu.msg_product());
+    println!("{} — {}", menu.msg_play(), menu.msg_play_tooltip());
+    println!("{}", menu.msg_quit());
+    println!("{}", menu.msg_welcome("Ada"));
+    println!("{}", menu.msg_harvest());
+    Ok(())
+}
+```
+
+Run `cargo run` and compare the five lines with the table above. The `Menu`
+constructor works with just the regional bytes. Removing its parent files
+from **delivery** has no effect. A missing regional file fails the read.
+If a parent changes, export again to a fresh directory and deliver every
+changed regional file together. Rebuild the executable to change embedded
+bytes. The comparison above deliberately checks one revision.
+
+### Check updates with an existing build
+
+Save a verifier alongside each deployed build. For this single-module
+catalog, put the following in `src/bin/verify.rs` and run
+`cargo build --bin verify` **before** changing the input catalog.
+
+```rust
+fluent_typed_codegen::translations!(mod texts);
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let path = std::env::args_os().nth(1).expect("pass a complete menu file");
+    let source = std::fs::read_to_string(path)?;
+    texts::Translations::validate_modules(&[("menu.ftl", source.as_str())])?;
+    Ok(())
+}
+```
+
+Keep the resulting executable. Run that same binary against each candidate
+file. In the shell used above, the command is
+
+```sh
+"$CARGO_TARGET_DIR/debug/verify" delivery/ftl/ru-KZ/menu.ftl
+```
+
+An edit to `quit` alone passes. For a second test, rename `$name` to
+`$player` in the English annotation and both the English and Russian
+messages. Export to a fresh directory. A rebuilt application accepts the
+new files, but the saved verifier rejects the regional `welcome` contract.
+With more modules, supply all paths for a locale or use
+`texts::Menu::validate(&bytes)` to check a single file. Select the locales
+and consistent revision in your delivery process. Keep the normal checked
+loader in the application.
+
+The [diagnostic walkthrough](errors.md#repair-a-regional-menu) shows how to
+hand one source file to a translator and verify the returned edit.

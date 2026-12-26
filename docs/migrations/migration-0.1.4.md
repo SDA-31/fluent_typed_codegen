@@ -1,6 +1,6 @@
-# Migrate from fluent_typed_codegen 0.1.4 to 0.3.0
+# Migrate from fluent_typed_codegen 0.1.4 to 0.4.0
 
-This guide upgrades an application using the 0.1.4 API to 0.3.0.
+This guide upgrades an application using the 0.1.4 API to 0.4.0.
 
 The migration keeps your full translation tree and FTL module paths. Update
 initialization, error handling and embedded metadata, and rename structured
@@ -17,14 +17,17 @@ Update metadata as shown in
 
 ```toml
 [dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["runtime"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }
 
 [build-dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["build"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
+
+[patch.crates-io]
+fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
-Remove development Git/path overrides for this package when switching to the
-registry. If you rename the dependency, keep the same alias in both sections.
+Adjust the patch path to your 0.4.0 checkout. Workspace patches belong in the
+workspace root. Keep any dependency alias identical in both sections.
 Rust 1.95 remains the minimum; retain Cargo resolver 2 or 3.
 
 Keep generation explicit in `build.rs`:
@@ -63,7 +66,7 @@ fn main() -> Result<(), texts::LoadError> {
 }
 ```
 
-The macro includes all known languages' raw FTL; `from_manifest` parses only the
+The macro includes all known languages' prepared FTL; `from_manifest` parses only the
 selected language. Generation alone embeds no FTL. Static embedded bytes remain
 in the executable for its lifetime, even when parsed catalogs are dropped.
 There is no compressor/decompressor callback.
@@ -121,7 +124,7 @@ validation-only use and loading every known language.
 
 ## 4. Update metadata and custom integrations
 
-| 0.1.4 usage | 0.3.0 replacement |
+| 0.1.4 usage | 0.4.0 replacement |
 | --- | --- |
 | `MODULES: &[(&str, &str, &str)]` | `MODULES: &[(&str, &str)]`: locale and logical path only |
 | Read FTL from the third tuple field | Obtain readable data from your storage or an explicit manifest |
@@ -176,8 +179,14 @@ settings, keep only `Settings { catalog: ... }`. Generated `CATALOG_PATH` replac
 `..` to share source translations across packages. Runtime logical module paths
 and `translations-directory` still cannot escape their declared scope.
 
-Use generator 0.3.0 with bevy_fluent_typed 0.5.0. See the
+See the
 [build-configuration migration](migration-0.2.1.md) for the complete metadata and embedding changes.
 
 Also apply the [fluent-typed 0.10 migration](migration-0.2.2.md) for structured
 accessor prefixes, stronger validation and buffer ownership.
+
+## Check regional catalogs and external updates
+
+[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+even for a full existing translation tree. Check automatic parents and source
+comments before rebuilding and exporting complete files.

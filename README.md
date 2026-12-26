@@ -13,13 +13,14 @@ in `.ftl` files, then call them through named Rust scopes:
 translations.presentation().hud().msg_greeting("Ada")
 ```
 
-Built on [fluent-typed](https://github.com/human-solutions/fluent-typed), which
+Built on [fluent-typed](https://github.com/akesson/fluent-typed), which
 generates the typed message accessors and provides Fluent formatting. This crate
 adds module discovery and a typed translation tree around that foundation.
 
-Language folders determine the available locales; file paths determine the Rust
-scopes. The build script checks that translations agree on their message contracts,
-and Rust checks the arguments at each call site.
+Language folders and optional TOML declarations determine the available
+locales. File paths determine the Rust scopes. The build script resolves
+regional differences and checks the resulting modules. Rust checks the
+arguments at each call site.
 
 [API documentation](https://docs.rs/fluent_typed_codegen/) ·
 [Loading recipes for this API](docs/loading.md) ·
@@ -30,6 +31,7 @@ and Rust checks the arguments at each call site.
 - [Create your first application](#setup)
 - [Migration Guide](docs/migrations/README.md)
 - [Configure paths and languages](#configuration)
+- [Check, export and load a regional menu](docs/loading.md#prepare-a-regional-menu)
 - [Call generated messages](#typed-translation-scopes)
 - [Load files, bytes or individual modules](docs/loading.md)
 - [Use an archive or translation pack](#external-storage-and-translation-packs)
@@ -49,21 +51,21 @@ and loads one complete language, so running the executable needs no asset setup.
 Once it works, the [loading recipes](docs/loading.md) show how to switch to files,
 your own buffers or modules loaded on demand.
 
-The declared minimum Rust version is 1.95.
-Future releases may raise the compiler requirement; release notes will identify
-the last version supporting the previous minimum.
-
 ### 1. Create an application
 
-With Rust 1.95 or newer installed, run:
+Use Rust 1.95 or newer. For this walkthrough, start in the directory that
+contains your `fluent_typed_codegen` 0.4.0 source checkout. Create the
+application alongside it.
 
 ```sh
 cargo new localization-demo --edition 2024
 cd localization-demo
 ```
 
-Replace its `Cargo.toml` with this complete file. The build dependency generates
-the API; the normal dependency includes it and supplies the manifest type.
+Replace its `Cargo.toml` with this complete file. The build dependency
+generates the API. The normal dependency includes it and supplies the
+manifest type. The local patch selects the same checkout for both.
+In a workspace, put the patch in the workspace root and adjust the path.
 
 ```toml
 [package]
@@ -73,13 +75,16 @@ edition = "2024"
 rust-version = "1.95"
 
 [build-dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["build"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
 
 [dependencies]
-fluent_typed_codegen = { version = "0.3.0", default-features = false, features = ["runtime"] }
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }
 
 [package.metadata.localization]
 catalog = "assets/localizations/localization.toml"
+
+[patch.crates-io]
+fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 ### 2. Run generation from build.rs
@@ -169,7 +174,7 @@ For localized numbers and more generated types, see
 
 ## Configuration
 
-Paths and language policy live in two small TOML sections:
+Cargo metadata points to the TOML file that defines the language settings.
 
 | Setting | Location | Meaning |
 | --- | --- | --- |
@@ -177,6 +182,8 @@ Paths and language policy live in two small TOML sections:
 | `translations-directory` | Catalog TOML | Locale folders relative to this TOML; defaults to `"."`. |
 | `source-language` | Catalog TOML | Language defining message keys, references and argument annotations. |
 | `default-language` | Catalog TOML | Startup metadata emitted as `DEFAULT_LANGUAGE`. |
+| `inheritance` | `[locales.<tag>]` | `automatic` (default), `root` or `explicit`. |
+| `parent` | `[locales.<tag>]` | Direct parent locale for missing translations. |
 
 Omit `translations-directory` when `en/`, `es/` and the other locale folders sit
 beside the catalog TOML. The legacy `languages-directory` alias is accepted;
@@ -186,10 +193,31 @@ specifying both names is an error. The generator does not guess directory names.
 The application selects its initial locale. `default-language` records that policy;
 `Locale::default()` identifies the **source** language.
 
-Unknown fields are ignored in Cargo localization metadata and the TOML manifest.
-Invalid recognized fields, unsafe paths, symlinked source trees, missing languages/modules,
-duplicate keys and incompatible contracts fail generation. Module diagnostics
-list missing and extra paths; translator files are never repaired automatically.
+The source locale supplies the complete module tree. Each other locale can
+provide just the differences. For example, add this table to the end of the
+setup TOML to get a Mexican Spanish locale using the Spanish translations.
+
+```toml
+[locales.es-MX]
+parent = "es"
+```
+
+No `es-MX` folder is required. Add
+`assets/localizations/translations/es-MX/presentation/hud.ftl` with a new
+`title` to override it and keep the Spanish greeting. The build produces a
+complete module. At runtime the application can load `es-MX` alone. Missing
+ordinary messages without a usable parent are errors.
+
+The [regional menu walkthrough](docs/loading.md#prepare-a-regional-menu)
+covers automatic parent selection, the source directives `@translate`,
+`@localeFilterType` and `@localeFilterList`, and the experimental
+`cargo fluent-codegen` tool. Follow it to find a message's origin, repair
+a translation, export standalone files and check updates with an older build.
+
+Unknown top-level fields in Cargo localization metadata and the catalog TOML
+are ignored. Locale tables accept only the fields above. Invalid settings,
+unsafe paths, extra modules, duplicate keys and incompatible contracts fail
+generation. The generator leaves translator files untouched.
 Use `fluent_typed_codegen::from_cargo()` for custom `Result`-based build-error handling.
 It returns `BuildError`; configuration parsers return `ConfigError`. See
 [typed errors](docs/errors.md) for matching variants and preserving error causes.
@@ -242,7 +270,10 @@ automatically consumes file buffers and copies embedded bytes once. Parsing and
 validation still allocate their own structures. Generated scopes also implement
 `Debug`, so loading results support `unwrap_err()`.
 
-Checked loading validates exact keys/references and upstream typed contracts.
+Checked loading validates message keys and attributes, local references
+and upstream typed contracts. Terms may vary between translations. See
+[known upstream limitations](docs/errors.md#known-upstream-limitations)
+for indirect arguments and structured `(Element)` messages.
 `new_unchecked` is a **safe** method that skips those compatibility checks; UTF-8
 and Fluent parsing still run. Incompatible input may later cause accessor panics
 or formatting failures. No constructor retains a borrow of the supplied bytes.
@@ -303,7 +334,7 @@ available for catalog construction and resources; they do not change selectors.
 
 No expanded call means no FTL payload is included by this path, including in
 unoptimized debug builds; this does not depend on LTO or linker stripping. A macro in
-`if false` still expands. The no-argument form includes **all raw modules and all
+`if false` still expands. The no-argument form includes **all prepared modules and all
 languages**; a leaf selector includes that leaf in every language, and a group
 includes its descendant leaves. `const ALL = Translations;` inside the block
 selects the whole tree. Runtime construction decides what gets parsed, not what
@@ -343,19 +374,16 @@ the returned snapshot owns its parsed data, so callers can release input buffers
 Supply one consistent revision: schema checks cannot detect mixed but individually
 compatible prose revisions. The application owns publication and UI updates.
 
-Build-time discovery still reads the source tree through an explicit `build.rs`.
-There is no archive option in the generator. For runtime distribution, package
-the original per-language FTL files, not generated Rust or intermediate bundles
-under `OUT_DIR`. `MODULES` records `(locale, relative module path)` without translation data;
-`CATALOG_PATH` and `LANGUAGES_DIRECTORY` describe the definition and layout.
-`CATALOG_PATH` is a build-time filesystem location. Runtime storage addresses
-and loader roots belong to the application.
+Run the [export step](docs/loading.md#export-and-load-the-menu) and package
+the resulting complete FTL files. The generator reads source files at build
+time. Runtime loading assumes inheritance and filtering have already run.
+A file manifest also needs the TOML with the correct relative directory layout.
 
-Bevy consumers additionally package the original definition TOML and preserve
-its relative directory layout. The
-[Bevy source integration](https://github.com/SDA-31/bevy_fluent_typed/blob/main/docs/asset-sources.md)
-uses this same checked parser through a named asset source, then updates resources
-and bound text. Other applications can call `from_modules` directly.
+`MODULES` records `(locale, relative module path)` without translation data.
+`CATALOG_PATH` and `LANGUAGES_DIRECTORY` describe the build-time layout.
+Runtime storage addresses and loader roots belong to the application.
+Use [a verifier compiled with the deployed build](docs/loading.md#check-updates-with-an-existing-build)
+to check a new translation pack against its consumer.
 
 Compatible prose updates need no new executable. Compiled locales, module paths
 and typed contracts still require regeneration when changed. There is no implicit
@@ -391,9 +419,10 @@ remaining = { $plural ->
 ```
 
 Call `msg_remaining(selector, text)` with the category keyword and formatter's
-string, in that generated order. ICU belongs in the application's dependencies;
-no generator feature or generated numeric type is needed. Validate ICU's
-documented operand limits for unconstrained input precision.
+string, in that generated order. The application supplies its own number formatters.
+The generator uses ICU4X fallback data on the build host for parent selection.
+Number formatting requires no generator feature or generated numeric type.
+Validate ICU's documented operand limits for unconstrained input precision.
 
 ### ICU example
 
@@ -455,8 +484,8 @@ implement a rendering engine.
 
 | Symptom | What to check |
 | --- | --- |
-| `Hud::new`, `from_manifest` or `embed_manifest!` is missing | Use version 0.3.0 from [Setup](#setup) in **both** Cargo sections. Published 0.1.4 uses the previous API. |
-| `embed_manifest!` rejects a constant declaration | Use 0.3.0 in both normal and build dependencies. Selectors are relative schema paths, not application aliases. |
+| `Hud::new`, `from_manifest` or `embed_manifest!` is missing | Use version 0.4.0 from [Setup](#setup) in **both** Cargo sections. |
+| `embed_manifest!` rejects a constant declaration | Use 0.4.0 in both normal and build dependencies. Selectors are relative schema paths, not application aliases. |
 | `translations!` cannot find `OUT_DIR` or `translations.rs` | Add the [build.rs](#2-run-generation-from-buildrs) beside the application's Cargo.toml and enable `build` on its build dependency. Resolve any earlier generation error first. |
 | `LocalizationManifest::from_file` or `parse` is missing | Enable `manifest` on the **normal** dependency, as in the [file recipe](docs/loading.md#read-files-through-a-manifest). A build dependency's features do not enable runtime APIs. |
 | `translations!` asks for `runtime`, or manual output cannot resolve Fluent imports | Enable `runtime` on the **normal** dependency, as in [Setup](#setup). For manual inclusion, import `fluent_typed_codegen::{fluent_syntax, fluent_typed}`. |
@@ -464,11 +493,13 @@ implement a rendering engine.
 | Loading reports missing, duplicate or unexpected modules | Pass each logical path once, without a locale prefix. `from_modules` needs a complete language; use `Hud::new` for just one leaf. |
 | `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
 | `Locale::default()` does not match `default-language` | `Locale::default()` is the source language. Choose the startup locale explicitly; `DEFAULT_LANGUAGE` is emitted metadata. |
+| A regional entry is wrong or missing | [Inspect its origin](docs/loading.md#inspect-the-result) and [repair the source file](docs/errors.md#repair-a-regional-menu). |
+| A structured accessor fails after checked loading | Review [marker placement and the upstream limitation](docs/errors.md#known-upstream-limitations). |
 | An accessor fails after unchecked loading | Use the checked constructor to diagnose the mismatch. Skipping contract checks does not make incompatible messages valid. |
 
 Changes to language folders, module paths or typed message contracts require a
 rebuild. Compatible edits to external FTL can be loaded again without rebuilding.
-There is no automatic watcher, fallback or cross-file term import in this crate.
+Runtime loading has no automatic watcher, fallback or cross-file term import.
 Your application decides when to replace or release each loaded module.
 
 ## Features and dependency boundaries
@@ -476,6 +507,7 @@ Your application decides when to replace or release each loaded module.
 | Feature selection | API and dependencies |
 | --- | --- |
 | `build` (default) | Discovery, validation, generation and the typed extension API. Use in build-dependencies. |
+| `cli` | Enables `build` and the experimental `cargo-fluent-codegen` executable. |
 | `runtime` | `translations!` and re-exported fluent-typed 0.10.1 / fluent-syntax 0.12.0, with versions pinned by this crate. Use in normal dependencies with defaults disabled. |
 | `default-features = false`, no features | Std-only manifest contracts; zero external dependencies. |
 | `manifest` | Runtime TOML parsing and `LocalizationManifest::from_file` / `parse`; no generator or Fluent dependencies. |
@@ -509,17 +541,16 @@ All Cargo outputs stay in `OUT_DIR`, respecting the selected profile and target:
 | `locale_modules.rs` | Build-validated locale/path metadata, with no FTL payload. |
 | `validation.rs` | Private checked-loading contract shared with build-time validation. |
 | `modules/<FTL path without extension>/translations.{rs,ftl}` | Upstream API and bundle for each file. |
+| `prepared/<locale>/<module path>` | Complete FTL used for embedding and generation. |
 | `inputs/<inventory hash>/` | Persistent staging inputs for Cargo reruns. |
+| `.fluent-typed-codegen.json` | Private record of direct parents and generated files from the last successful run. |
 
-There is no combined root `translations.ftl`. Generation does not edit source
-resources or delete unrelated/stale output. Failed generation may leave partial
-output, so always propagate build errors.
-
-Cargo tracks the locale directory and every original FTL file, including sources
-excluded from packaging. Adding or removing modules in every language regenerates
-the API; changing only one language reports a mismatch. Restoring matching files
-recovers on the next build. Upstream's staged-input timestamps can require one
-additional rebuild after an edit; subsequent unchanged builds reuse the output.
+There is no combined root `translations.ftl`. Cargo tracks the catalog,
+locale directories and original FTL. Editing a parent can change several
+prepared locales. Generation skips writes when bytes match and removes
+obsolete prepared, staged and per-module files it can identify from its
+previous successful run. Use a dedicated output directory. A failed build
+can leave partial output, so always propagate build errors.
 
 ## Framework extensions
 
@@ -572,8 +603,7 @@ imports: compile a consumer of each extension's emitted API.
 build frontends. Choose a tool-owned directory beneath target/.
 
 ```sh
-git clone --branch main https://github.com/SDA-31/fluent_typed_codegen.git
-cd fluent_typed_codegen
+# From the generator checkout
 # Replace the input path with a package configured as shown in Setup.
 cargo run --manifest-path Cargo.toml --example generate -- /path/to/consumer target/localization-example-generated
 cargo test --manifest-path Cargo.toml
@@ -584,28 +614,16 @@ These commands work from a standalone generator checkout. The repository tracks
 Cargo.lock, so add `--locked` for reproducible dependency resolution and `--offline`
 once dependencies are cached. The target directory is ignored; a consuming
 workspace owns its own lockfile.
-The [bundled example](examples/minimal/README.md) uses repository-local paths for
-development; external applications use the registry dependencies in Setup.
+The [bundled example](examples/minimal/README.md) uses repository-local
+paths. For a separate application, follow [Setup](#setup).
 
 Multi-file modules use a `mod.rs` facade with named implementation files and a
 local `tests/` directory. Generation scenarios live in `src/generation/tests/`;
 manifest, configuration, schema and diagnostics tests stay with their modules.
 
-### Work on local checkouts
-
-To try source-checkout recipes in your own application, keep the dependency
-features from Setup and add this override to your application's Cargo.toml:
-
-```toml
-[patch.crates-io]
-fluent_typed_codegen = { path = "/absolute/path/to/fluent_typed_codegen" }
-```
-
-Use the checkout containing the API you are testing. The patch applies to both
-normal and build dependencies, so generated code and runtime macros stay aligned.
-In a Cargo workspace, put it in the workspace root. The bundled example already
-uses matching path dependencies and needs no patch. Released consumers need
-only the registry dependency declarations from Setup.
+To inspect or export a catalog independently of your build script, use
+[`check` and `export`](docs/errors.md#check-a-catalog-from-rust) with the
+`build` feature.
 
 ## Continuous integration
 
