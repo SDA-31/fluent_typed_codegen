@@ -51,7 +51,8 @@ pub(super) fn render(
 		/// Parsing uses temporary allocations; a later constructor parses again.
 		///
 		/// # Errors
-		/// Rejects invalid UTF-8, Fluent syntax or changed keys/references/contracts.
+		/// Rejects invalid UTF-8, syntax, duplicate declarations and changed public
+		/// contracts. References must resolve without cycles, even in unused terms.
 		pub fn validate(bytes: &[u8]) -> ::std::result::Result<(), LoadError> {
 			let check = || -> ::std::result::Result<(), ::std::string::String> {
 				let source = ::std::str::from_utf8(bytes).map_err(|error| error.to_string())?;

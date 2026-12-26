@@ -2,7 +2,7 @@
 use fluent_syntax::parser::ParserError;
 use std::{error::Error, fmt};
 
-/// Fluent syntax, duplicate key or contract mismatch.
+/// Fluent syntax, declaration, local reference or public contract error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SchemaError {
@@ -10,7 +10,21 @@ pub enum SchemaError {
 	Parse(Vec<ParserError>),
 	/// A message, term or attribute occurs more than once.
 	DuplicateKey(String),
-	/// Keys or referenced identifiers differ from the source contract.
+	/// A message and a term share the same Fluent bundle identifier.
+	NameCollision(String),
+	/// A referenced value or attribute has no definition in this module.
+	UndefinedReference {
+		/// Key containing the reference.
+		key: String,
+		/// Exact value or attribute required by the reference.
+		target: String,
+	},
+	/// A chain of references returns to a value or attribute already on its path.
+	CyclicReference {
+		/// Repeated key on the active path.
+		key: String,
+	},
+	/// Public keys or referenced identifiers differ from the source contract.
 	ChangedKeys(Vec<String>),
 }
 
@@ -19,6 +33,15 @@ impl fmt::Display for SchemaError {
 		match self {
 			Self::Parse(errors) => write!(f, "{errors:?}"),
 			Self::DuplicateKey(key) => write!(f, "duplicate Fluent key: {key}"),
+			Self::NameCollision(name) => write!(
+				f,
+				"Fluent message `{name}` and term `-{name}` share an identifier"
+			),
+			Self::UndefinedReference { key, target } => write!(
+				f,
+				"`{key}` references `{target}`, which is not defined in this FTL module"
+			),
+			Self::CyclicReference { key } => write!(f, "cyclic Fluent reference involving `{key}`"),
 			Self::ChangedKeys(keys) => write!(
 				f,
 				"Fluent keys/references changed; rebuild required: {keys:?}"
