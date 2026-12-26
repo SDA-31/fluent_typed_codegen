@@ -36,7 +36,9 @@ Choose your version in the [Migration Guide](migrations/README.md).
 
 ## Run an example
 
-- Load English, Spanish and Russian modules in the [ICU4X formatting example](../examples/minimal/README.md#run-the-example).
+- [Minimal greeting](../examples/minimal/README.md) loads one language and calls a typed method.
+- [Format numbers and choose plural forms](../examples/icu/README.md) with ICU4X.
+- [Place a key inside a prompt](../examples/elements/README.md) with an inline element.
 - [Regional menu](../examples/regional-menu/README.md) shows how five messages come from three files. Try
   [repairing a translation](../examples/regional-menu/README.md#repair-a-broken-translation),
   [returning one file](../examples/regional-menu/README.md#return-one-source-file)

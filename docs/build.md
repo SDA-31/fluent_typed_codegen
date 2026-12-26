@@ -23,9 +23,10 @@ to choose Cargo features, inspect generated files or integrate a framework.
 The macro declares a module, imports this crate's `fluent_typed` and
 `fluent_syntax` re-exports, and includes Cargo output. No direct Fluent
 dependencies are needed. Their exact versions are selected together with the
-generator and updated in generator releases. The dependency can be renamed,
-as the example's `l10n::translations!` demonstrates. It accepts module attributes,
-any Rust visibility and an optional trailing semicolon inside the invocation.
+generator and updated in generator releases. If you rename the dependency to
+`l10n` in both Cargo sections, call `l10n::build()` and `l10n::translations!`.
+The macro accepts module attributes, any Rust visibility and an optional
+trailing semicolon inside the invocation.
 
 Use Cargo resolver 2 or 3 (edition 2024 selects 3 unless a workspace overrides it)
 to separate build and normal feature contexts. The normal instance enables only
@@ -161,12 +162,15 @@ These commands work from a standalone generator checkout. The repository tracks
 Cargo.lock, so add `--locked` for reproducible dependency resolution and `--offline`
 once dependencies are cached. Git ignores `target/`. A consuming workspace owns
 its own lockfile.
-The [minimal example](../examples/minimal/README.md) and the
-[regional menu](../examples/regional-menu/README.md) use repository-local paths. For a separate application, follow [Get Started](../README.md#get-started).
+The [runnable examples](README.md#run-an-example) use repository-local paths.
+For a separate application, follow [Get Started](../README.md#get-started).
 
 Multi-file modules use a `mod.rs` facade with named implementation files and a
 local `tests/` directory. Generation scenarios live in `src/generation/tests/`.
 Manifest, configuration, schema and diagnostics tests stay with their modules.
+The [standalone consumer tests](../tests/consumer/catalog.rs) cover renamed
+dependencies, generated types and checked loading across multiple modules.
+Run them with `cargo test --locked --manifest-path tests/consumer/Cargo.toml`.
 
 To check or export a catalog outside the build script, use the
 [Cargo CLI](cli.md) or call [`check` and `export` from Rust](errors.md#check-a-catalog-from-rust)

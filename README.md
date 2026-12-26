@@ -19,7 +19,7 @@ generates the message methods and handles Fluent formatting. Rust checks the
 arguments at each call site.
 
 [Documentation](docs/README.md) · [API reference](https://docs.rs/fluent_typed_codegen/) ·
-[Minimal example](examples/minimal/README.md) · [Regional menu](examples/regional-menu/README.md) ·
+[Minimal example](examples/minimal/README.md) · [More examples](docs/README.md#run-an-example) ·
 [Migration Guide](docs/migrations/README.md) · [Changelog](CHANGELOG.md)
 
 ## Contents
@@ -192,7 +192,7 @@ Format the number in your application and pass it to Fluent as a string.
 If the wording depends on the displayed precision, use the same rounded
 decimal for formatting and plural selection.
 
-[Run the ICU4X example](examples/minimal/README.md#run-the-example) or read
+[Run the ICU4X example](examples/icu/README.md#run-the-example) or read
 [Numbers, plurals and RTL](docs/formatting.md) for selector rules and text layout.
 
 ## Troubleshooting

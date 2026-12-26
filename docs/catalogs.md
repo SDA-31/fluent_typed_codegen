@@ -32,9 +32,9 @@ a PascalCase leaf type. The example generates the following types.
 
 Leaf types expose message methods through `Deref`. Use `texts::presentation::Hud`
 directly. Extra parameter and result types appear beside the leaf with its
-name as a prefix. For example, the [runnable example's HUD](../examples/minimal/assets/localizations/en/presentation/hud.ftl)
-also defines `prompt` with an inline element. Its result type is
-`texts::presentation::HudPrompt`. The same key in another file can have a
+name as a prefix. In the [inline element example](../examples/elements/README.md),
+the [HUD](../examples/elements/assets/localizations/en/presentation/hud.ftl)
+defines `prompt`. Its result type is `texts::presentation::HudPrompt`. The same key in another file can have a
 different type.
 Clones share immutable catalogs through `Arc`.
 

@@ -101,9 +101,8 @@
 //!
 //! Run `cargo run` to print the greeting. Add `default-language = "es"` to
 //! `localization.toml` and run again for Spanish. `cargo check` also regenerates for IDE
-//! indexing. The [runnable Rust example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
-//! shows additional typed calls. The same key can have different argument types
-//! in different modules.
+//! indexing. [Run the same greeting](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
+//! or [choose another example](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/README.md#run-an-example).
 //!
 //! # Regional translations
 //!
@@ -192,7 +191,7 @@
 //! When visible precision matters, use the same rounded decimal for formatting
 //! and plural selection.
 //!
-//! [Run the ICU4X example](https://github.com/SDA-31/fluent_typed_codegen/blob/main/examples/minimal/README.md#run-the-example)
+//! [Run the ICU4X example](https://github.com/SDA-31/fluent_typed_codegen/blob/main/examples/icu/README.md#run-the-example)
 //! or read [Numbers, plurals and RTL](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/formatting.md)
 //! for selector rules and text layout.
 //!

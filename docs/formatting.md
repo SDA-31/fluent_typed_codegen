@@ -2,15 +2,15 @@
 
 You can pass a number directly to a generated method. With a `(Number)`
 argument, Fluent can display the value, select a plural form, or do both.
-For example, the English [`native` message](../examples/minimal/assets/localizations/en/numbers.ftl)
+For example, the English [`native` message](../examples/icu/assets/localizations/en/numbers.ftl)
 returns `Empty` for `msg_native(0)` and `One item` for `msg_native(1)`.
 
 For control over decimal separators, digit grouping or visible precision,
 it's recommended to format the number in your application and pass the
 result as a `(String)`. [ICU4X](https://docs.rs/icu/) is one option.
 
-[Run the ICU4X example](../examples/minimal/README.md#run-the-example) ·
-[Follow the Rust code](../examples/minimal/README.md#format-an-item-count)
+[Run the ICU4X example](../examples/icu/README.md#run-the-example) ·
+[Follow the Rust code](../examples/icu/README.md#format-an-item-count)
 
 ## Choose a selector
 
@@ -28,7 +28,7 @@ Fluent uses the starred default.
 
 ## Keep the number and grammar in sync
 
-In English, the [example's tests](../examples/minimal/tests/unit/catalog.rs)
+In English, the [example's tests](../examples/icu/tests/formatting.rs)
 produce `1 item left` for `1` and `1.0 items left` for `1.0`. The values are
 numerically equal, but the visible fraction changes the plural category.
 Keep that precision until you have both the display text and the category.

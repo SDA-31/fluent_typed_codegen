@@ -1,3 +1,3 @@
-title = Status
-# $icon (Element) - Inline icon supplied by the renderer.
-prompt = Press { $icon } to continue
+title = Dashboard
+# $name (String) - Person to greet.
+greeting = Hello, { $name }!

@@ -77,8 +77,8 @@ public MESSAGE_CONTRACTS without injecting a private forwarding function.
 
 Run the consumer's cargo check --locked and its translation tests. Exercise a
 structured accessor, file/embedded loading, compatible external prose edits and
-rejection of an invalid candidate. The [minimal example](../../examples/minimal)
-contains runnable coverage of generated structured output.
+rejection of an invalid candidate. Run the [inline element example](../../examples/elements/README.md)
+to check the generated `msg_prompt()` result.
 
 ## Check generated names and locale directories
 

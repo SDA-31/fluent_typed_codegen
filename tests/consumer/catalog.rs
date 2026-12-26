@@ -1,32 +1,12 @@
-use crate::{load, plural_key, texts};
-use icu_decimal::{DecimalFormatter, input::Decimal};
-use icu_locale_core::Locale;
-use icu_plurals::PluralRules;
+//! Exercise the generated API as a consumer with a renamed dependency.
+l10n::translations!(pub mod texts);
 
-#[test]
-fn decimal_strings_preserve_visible_precision_and_native_selectors_still_work() {
-	for (locale, input, expected) in [
-		(texts::Locale::En, "1", "1 item left"),
-		(texts::Locale::En, "1.0", "1.0 items left"),
-		(texts::Locale::Es, "22", "Quedan 22 elementos"),
-		(texts::Locale::Ru, "22", "Осталось 22 предмета"),
-		(texts::Locale::Ru, "5", "Осталось 5 предметов"),
-	] {
-		let language: Locale = locale.as_ref().parse().unwrap();
-		let formatter = DecimalFormatter::try_new((&language).into(), Default::default()).unwrap();
-		let rules = PluralRules::try_new_cardinal((&language).into()).unwrap();
-		let amount = input.parse::<Decimal>().unwrap();
-		let plural = plural_key(rules.category_for(&amount));
-		let value = formatter.format_to_string(&amount);
-		let actual = load(locale).unwrap().numbers().msg_remaining(plural, value);
+texts::embed_manifest! {
+	const EMBEDDED = Translations;
+}
 
-		assert_eq!(actual.replace(['\u{2068}', '\u{2069}'], ""), expected);
-	}
-
-	let english = load(texts::Locale::En).unwrap();
-	assert_eq!(english.numbers().msg_native(0), "Empty");
-	assert_eq!(english.numbers().msg_native(1), "One item");
-	assert_eq!(english.numbers().msg_native(2), "Several items");
+fn load(locale: texts::Locale) -> Result<texts::Translations, texts::LoadError> {
+	texts::Translations::from_manifest(locale, &EMBEDDED)
 }
 
 #[deny(unused_imports)]

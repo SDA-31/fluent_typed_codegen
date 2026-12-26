@@ -1,0 +1,21 @@
+[package]
+name = "fluent-codegen-consumer-tests"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+repository = "https://github.com/SDA-31/fluent_typed_codegen"
+license = "MIT"
+publish = false
+
+[dependencies]
+l10n = { package = "fluent_typed_codegen", path = "../..", default-features = false, features = ["runtime"] }
+
+[build-dependencies]
+l10n = { package = "fluent_typed_codegen", path = "../..", default-features = false, features = ["build"] }
+
+[package.metadata.localization]
+catalog = "assets/localizations/localization.toml"
+
+[[test]]
+name = "catalog"
+path = "catalog.rs"
