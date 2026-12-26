@@ -1,8 +1,12 @@
 # Translation rules and locale filters
 
-Use `# @translate=no` for “don’t translate” and locale filters for
-exceptions by language. Write these rules in the source FTL file.
+When a translation is missing, `# @translate=no` keeps the original.
+A [locale filter](#choose-languages) applies that rule to selected languages.
 A valid local translation always wins.
+
+Write the rule in a [Fluent comment](https://projectfluent.org/fluent/guide/comments.html)
+directly above the source message or term. `fluent_typed_codegen` interprets
+these comments at build time.
 
 - [Keep the original with `@translate=no`](#keep-the-original)
 - [`@localeFilterType`](#localefiltertype) chooses whether to include or exclude languages.
@@ -22,8 +26,10 @@ then omit that message.
 product = Orbit
 ```
 
-The generator reads the directive in the `#` comment. A Fluent attribute
-such as `.tooltip` belongs to the message and follows its rule.
+The `yes` and `no` values follow [W3C ITS 2.0 §8.2, Translate](https://www.w3.org/TR/its20/#trans-datacat).
+[Unicode MessageFormat](https://www.unicode.org/reports/tr35/tr35-messageFormat.html#Attributes)
+uses `@translate=no` in an example. The generator applies the rule to the
+whole entry, including Fluent attributes such as `.tooltip`.
 
 Suppose English defines the product name and Mexican Spanish inherits
 from Spanish. Here is what each language displays.
@@ -52,13 +58,22 @@ and omit `-brand`. Each referenced entry has its own rule.
 
 ## Choose languages
 
-Put the filter in the source FTL comment above the message or term.
-A filter and `@translate` on the same entry cause a build error.
+[W3C ITS 2.0 §8.10, Locale Filter](https://www.w3.org/TR/its20/#LocaleFilter)
+defines `localeFilterList` and `localeFilterType` to select where content
+applies. The generator uses that selection to decide whether a missing
+entry follows normal inheritance or takes the source text directly.
+
+**Omit `@translate` when using a filter.** Adding `@translate=yes` or
+`@translate=no` to the same source entry causes a build error in either
+order. This restriction belongs to the generator.
+[XLIFF 2.2 §4.8.6.3.3](https://docs.oasis-open.org/xliff/xliff-core/v2.2/xliff-extended-v2.2-part2.html#localeFilterAnnotation)
+allows `translate` on a locale filter annotation.
 
 ### `@localeFilterType`
 
 Choose how to interpret [`@localeFilterList`](#localefilterlist).
-If you supply a list alone, the type defaults to `include`.
+A list alone defaults to `include`, as in
+[ITS 2.0 §8.10.2](https://www.w3.org/TR/its20/#LocaleFilter-implementation).
 
 | Type | Matching locales | Other locales |
 | --- | --- | --- |
@@ -71,8 +86,11 @@ still wins. A different translation in an excluded locale produces a
 
 ### `@localeFilterList`
 
-Use one language range (`es-MX`) or wrap a comma-separated list in vertical
-bars (`|es,ja|`). The list is required when you set
+Use one language range (`es-MX`) or a comma-separated list (`|es,ja|`).
+The commas separate ranges. The vertical bars quote the whole value,
+following [Unicode MessageFormat literals](https://www.unicode.org/reports/tr35/tr35-messageFormat.html#Literals).
+
+The generator requires a nonempty list when you set
 [`@localeFilterType`](#localefiltertype). A range can cover several locales.
 For example, `es` also [matches `es-MX`](#match-a-locale-range).
 
