@@ -83,3 +83,6 @@ fn hidden_symlinks_still_fail_before_directory_filtering() {
 		assert!(matches!(error, BuildError::Symlink { .. }));
 	}
 }
+
+#[path = "elements.rs"]
+mod elements;

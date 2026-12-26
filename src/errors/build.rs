@@ -165,6 +165,20 @@ impl fmt::Display for ModuleMismatch {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {
+	/// Generation omitted a structured accessor required by the source contract.
+	MissingStructuredMessage {
+		/// Relative FTL module.
+		module: String,
+		/// Fluent identifier missing from the generated contract.
+		message: String,
+	},
+	/// Validation problems in the chosen catalog or preparation scope.
+	Catalog {
+		/// Configuration or source file.
+		path: PathBuf,
+		/// Diagnostics including affected locales and definitions.
+		message: String,
+	},
 	/// A required Cargo environment variable is absent.
 	Environment {
 		/// Missing environment variable.
@@ -382,6 +396,10 @@ impl From<ConfigError> for BuildError {
 impl fmt::Display for BuildError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
+			Self::MissingStructuredMessage { module, message } => {
+				write!(f, "{module}: missing structured message {message}")
+			}
+			Self::Catalog { path, message } => write!(f, "{}: {message}", path.display()),
 			Self::Environment { variable } => write!(f, "{variable} is unset"),
 			Self::Io {
 				operation,

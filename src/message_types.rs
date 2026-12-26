@@ -1,4 +1,6 @@
 //! Public message payloads stay nameable without exposing upstream leaf modules.
+mod structured;
+
 use crate::{
 	BuildError, NameOwner, build_io,
 	tree::{Node, names},
@@ -7,6 +9,7 @@ use std::{
 	collections::{BTreeMap, btree_map::Entry},
 	path::Path,
 };
+pub(super) use structured::verify_structured;
 use syn::{Ident, Item, Visibility};
 
 /// A name inside the private upstream leaf and its leaf-prefixed public alias.

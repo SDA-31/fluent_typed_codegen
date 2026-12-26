@@ -1,0 +1,158 @@
+//! Outcomes belong to a single catalog check. Invalid runs have no deliverable.
+use std::{
+	collections::{BTreeMap, BTreeSet},
+	fmt::Write,
+};
+
+/// The selected definition or the reason a message has no usable output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Origin {
+	Local,
+	Inherited,
+	Original,
+	Missing,
+	Invalid,
+	Unchecked,
+}
+
+/// One entry in a finished module, with its original definition and decision.
+#[derive(Debug)]
+pub(crate) struct Decision {
+	pub locale: String,
+	pub module: String,
+	pub key: String,
+	pub origin: Origin,
+	pub source: String,
+	pub place: String,
+	pub rule: Option<String>,
+	pub chain: Vec<String>,
+	pub copy: Option<String>,
+}
+
+/// Results of inspecting a catalog, including partial diagnostics when validation fails.
+#[derive(Debug, Default)]
+pub struct CatalogReport {
+	pub(crate) locales: Vec<String>,
+	pub(crate) parents: BTreeMap<String, Option<String>>,
+	pub(crate) rows: Vec<Decision>,
+	pub(crate) errors: BTreeMap<String, BTreeSet<String>>,
+	pub(crate) warnings: BTreeSet<String>,
+	pub(crate) unknown: BTreeSet<(String, String)>,
+}
+
+impl CatalogReport {
+	/// Whether all requested modules passed validation. Warnings do not block delivery.
+	pub fn is_valid(&self) -> bool {
+		self.errors.is_empty()
+	}
+
+	pub(crate) fn error(&mut self, target: &str, message: impl Into<String>) {
+		self.errors
+			.entry(message.into())
+			.or_default()
+			.insert(target.to_owned());
+	}
+
+	/// Describe a check, tree, origins, copies or summary. A key filters exact FTL identifiers.
+	pub fn render(&self, view: &str, key: Option<&str>) -> String {
+		let mut output = format!("locales: {}\n", self.locales.join(", "));
+
+		for (locale, parent) in &self.parents {
+			let _ = writeln!(
+				output,
+				"{locale} -> {}",
+				parent.as_deref().unwrap_or("(root)")
+			);
+		}
+
+		for (issue, locales) in &self.errors {
+			let _ = writeln!(
+				output,
+				"error: {issue}\n  affected: {}",
+				locales.iter().cloned().collect::<Vec<_>>().join(", ")
+			);
+		}
+		for warning in &self.warnings {
+			let _ = writeln!(output, "warning: {warning}");
+		}
+		if view == "summary" {
+			self.summary(&mut output);
+		} else if matches!(view, "tree" | "origins" | "copies") {
+			for row in self
+				.rows
+				.iter()
+				.filter(|row| key.is_none_or(|wanted| wanted == row.key))
+			{
+				if view == "copies" {
+					let Some(replacement) = &row.copy else {
+						continue;
+					};
+					let dependents: Vec<_> = self
+						.rows
+						.iter()
+						.filter(|other| {
+							other.origin == Origin::Inherited
+								&& other.source == row.locale
+								&& other.module == row.module
+								&& other.key == row.key
+						})
+						.map(|other| other.locale.as_str())
+						.collect();
+					let _ = writeln!(
+						output,
+						"{}/{} {} copy of {} at {} (inherited by: {})",
+						row.locale,
+						row.module,
+						row.key,
+						replacement,
+						row.place,
+						dependents.join(", ")
+					);
+					continue;
+				}
+				let _ = write!(
+					output,
+					"{}/{} {} {:?} {} [{}]",
+					row.locale,
+					row.module,
+					row.key,
+					row.origin,
+					row.place,
+					row.chain.join(" -> ")
+				);
+				if let Some(rule) = &row.rule {
+					let _ = write!(output, " rule: {rule}");
+				}
+				output.push('\n');
+			}
+		}
+		output
+	}
+
+	fn summary(&self, output: &mut String) {
+		let mut groups = BTreeMap::new();
+		for row in &self.rows {
+			if !row.key.starts_with('-') {
+				let counts = groups
+					.entry((&row.locale, &row.module))
+					.or_insert([0usize; 6]);
+				counts[row.origin as usize] += 1;
+			}
+		}
+		for ((locale, module), [local, inherited, original, missing, invalid, unchecked]) in groups
+		{
+			let total = local + inherited + original + missing + invalid + unchecked;
+			let incomplete = if unchecked == 0 { "" } else { " incomplete" };
+			let _ = writeln!(
+				output,
+				"{locale}/{module} Total={total} Local={local} Inherited={inherited} Original={original} Missing={missing} Invalid={invalid} Unchecked={unchecked}{incomplete}"
+			);
+		}
+		for (locale, module) in &self.unknown {
+			let _ = writeln!(
+				output,
+				"{locale}/{module} Total=unknown Unchecked=unknown incomplete"
+			);
+		}
+	}
+}

@@ -225,7 +225,10 @@ pub use configuration::CatalogConfig;
 #[cfg(feature = "build")]
 pub use extension::{Extension, Scope};
 #[cfg(feature = "build")]
-pub use generation::{build, build_with, from_cargo, from_cargo_with, generate, generate_with};
+pub use generation::{
+	CatalogReport, build, build_with, check, export, from_cargo, from_cargo_with, generate,
+	generate_with,
+};
 #[cfg(feature = "build")]
 pub use settings::Settings;
 

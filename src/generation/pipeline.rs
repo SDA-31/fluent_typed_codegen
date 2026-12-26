@@ -133,12 +133,8 @@ pub(super) fn track_inputs(
 ) -> std::io::Result<()> {
 	writeln!(output, "cargo::rerun-if-changed={}", sources.root.display())?;
 
-	for module in &sources.modules {
-		writeln!(
-			output,
-			"cargo::rerun-if-changed={}",
-			module.absolute.display()
-		)?;
+	for input in &sources.inputs {
+		writeln!(output, "cargo::rerun-if-changed={}", input.display())?;
 	}
 
 	Ok(())
@@ -168,13 +164,8 @@ fn generate_inner(
 	}
 
 	let package = build_io::canonicalize(package)?;
-	let sources = discover(&package, settings)?;
-	let paths: Vec<_> = sources
-		.modules
-		.iter()
-		.filter(|module| module.language == sources.configuration.source_language)
-		.map(|module| module.path.clone())
-		.collect();
+	let mut sources = discover(&package, settings)?;
+	let paths = sources.paths();
 	let tree = Node::build(&paths)?;
 	render::validate_extension(&tree, extension)?;
 	let config_path = settings.catalog_path(&package);
@@ -185,6 +176,8 @@ fn generate_inner(
 	build_io::create_dir_all(output)?;
 	let output = build_io::canonicalize(output)?;
 
+	sources.stage(&output)?;
+
 	build_io::write(
 		output.join("locale_modules.rs"),
 		source::format(
@@ -193,6 +186,7 @@ fn generate_inner(
 		)?,
 	)?;
 	upstream::generate(&sources, &paths, &output)?;
+	message_types::verify_structured(&sources, &output)?;
 	let message_types = message_types::discover(&paths, &output)?;
 	message_types::validate(&tree, &message_types)?;
 	// A single maintained checker serves discovery and generated checked APIs.
@@ -216,5 +210,5 @@ fn generate_inner(
 		)?;
 	}
 
-	Ok(())
+	super::history::finish(&output, &sources)
 }
