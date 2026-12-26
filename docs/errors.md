@@ -176,21 +176,51 @@ directory. A clean build has no baseline. Checks and exports leave it alone.
 Cargo can replay a cached warning. Inspect `origins` and pin `parent` in TOML
 if the new selection is unintended.
 
-## Known upstream limitations
+During translation review, check grammatical agreement and the meaning of
+arguments passed to local terms. Structural validation cannot verify either.
 
-With fluent-typed 0.10.1, an argument used only through an indirect message
+<a name="known-upstream-limitations"></a>
+
+## Known Issues
+
+### A structured message panics after successful validation
+
+With `fluent-typed` 0.10.1, moving an `(Element)` marker into a branch of a
+Fluent select expression can cause a panic when you call the generated
+method. Both `validate` and `new` can accept the translation. This affects
+translations supplied at build time and external files replaced later.
+
+For example, this source message defines two markers.
+
+```ftl
+# $icon (Element) - Icon
+# -policy (Element) - Link
+notice = { $icon } See { -policy }.
+-policy = rules
+```
+
+Keep both markers directly in the message, with the same names, kinds and
+order in each translation. This translation works with `msg_notice()`.
+
+```ftl
+notice = { $icon } См. { -policy }.
+-policy = правила
+```
+
+If you move `{ -policy }` inside a variant such as `[1]`, even selecting
+that variant can trigger the panic. Before shipping a translation pack,
+call the affected methods in a separate test process using the files you
+plan to distribute.
+
+### A message has no generated method
+
+With `fluent-typed` 0.10.1, an argument used only through an indirect message
 reference can leave a message without a generated accessor. Check build
 warnings and compile a consumer that calls each required method. Prefer
 passing annotated arguments directly to the message.
 
-For structured `(Element)` messages, preserve marker names, kinds and order.
-For example, keep `{ $icon }` followed by `{ -policy }` directly in the
-outer pattern. Losing a structured accessor available in the original
-fails generation. Moving a marker inside a selector can still pass both
-generation and checked loading, then panic when the accessor is called.
-Exercise structured calls on candidate bytes in a separate test process.
-Structural validation also cannot establish grammatical agreement or verify
-the meaning of arguments passed to local terms.
+Generation fails if a translation removes a structured accessor available
+in the original.
 
 ## Check a catalog from Rust
 

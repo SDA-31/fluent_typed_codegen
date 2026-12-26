@@ -16,7 +16,7 @@ handling, see [Typed errors](errors.md#typed-errors).
 | `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
 | `Locale::default()` does not match `default-language` | `Locale::default()` is the source language. Choose the startup locale explicitly. `DEFAULT_LANGUAGE` is emitted metadata. |
 | A regional entry is wrong or missing | [Inspect its origin](loading.md#inspect-the-result) and [repair the source file](errors.md#repair-a-regional-menu). |
-| A structured accessor fails after checked loading | Review [marker placement and the upstream limitation](errors.md#known-upstream-limitations). |
+| A structured accessor panics after checked loading | Keep [`(Element)` markers outside select branches](errors.md#a-structured-message-panics-after-successful-validation). |
 | An accessor fails after unchecked loading | Use the checked constructor to diagnose the mismatch. Skipping contract checks does not make incompatible messages valid. |
 
 Changes to language folders, module paths or typed message contracts require a

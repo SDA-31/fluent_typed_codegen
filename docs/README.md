@@ -25,6 +25,8 @@ start with the [Migration Guide](migrations/README.md).
 - [Numbers, plurals and RTL](../README.md#numbers-plurals-and-rtl) explains
   how to keep displayed numbers and grammar in sync.
 - [Troubleshooting](troubleshooting.md) covers setup errors and rejected files.
+- [Known Issues](errors.md#known-issues) explains how to avoid panics with
+  nested `(Element)` markers and missing methods for indirect arguments.
 - [Typed errors](errors.md#typed-errors) shows how to handle failures in Rust.
 
 ## Integrate the generator
