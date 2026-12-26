@@ -77,7 +77,7 @@ jobs:
           restore-keys: |
             generator-dependencies-v2-test-${{ runner.os }}-${{ runner.arch }}-${{ steps.compiler.outputs.revision }}-
       - name: Test generator and doctests
-        run: cargo test --locked --features manifest
+        run: cargo test --locked --features manifest,cli
       - name: Test the re-exported runtime
         run: cargo test --locked --no-default-features --features runtime,manifest
       - name: Check runtime dependency isolation
@@ -155,7 +155,7 @@ jobs:
           cargo fmt --manifest-path examples/minimal/Cargo.toml --all -- --check
       - name: Clippy
         run: |
-          cargo clippy --locked --all-targets --features manifest -- -D warnings
+          cargo clippy --locked --all-targets --features manifest,cli -- -D warnings
           cargo clippy --locked --all-targets --no-default-features --features runtime,manifest -- -D warnings
           cargo clippy --locked --all-targets --no-default-features -- -D warnings
           cargo clippy --locked --all-targets --no-default-features --features manifest -- -D warnings
