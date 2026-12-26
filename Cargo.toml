@@ -16,6 +16,7 @@ publish = ["crates-io"]
 default = ["build"]
 manifest = ["dep:toml_edit"]
 runtime = ["dep:fluent-syntax", "dep:fluent-typed"]
+cli = ["build"]
 build = [
     "runtime",
     "fluent-typed/build",
@@ -23,9 +24,46 @@ build = [
     "dep:proc-macro2",
     "dep:prettyplease",
     "dep:quote",
+    "dep:serde_json",
     "dep:syn",
+    "dep:tempfile",
     "dep:toml_edit",
 ]
+
+[[bin]]
+name = "cargo-fluent-codegen"
+path = "src/bin/cargo-fluent-codegen.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "copies"
+path = "tests/copies.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "origins"
+path = "tests/origins.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "selection"
+path = "tests/selection.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "standalone"
+path = "tests/standalone.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "summary"
+path = "tests/summary.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "workspace"
+path = "tests/workspace.rs"
+required-features = ["cli"]
 
 [[example]]
 name = "generate"
@@ -38,8 +76,11 @@ icu_locale_fallback = { version = "2.3", default-features = false, features = ["
 proc-macro2 = { version = "1.0.107", optional = true }
 prettyplease = { version = "0.3.0", optional = true }
 quote = { version = "1.0.47", optional = true }
+serde_json = { version = "1", optional = true }
 syn = { version = "3.0.5", features = ["full", "extra-traits", "visit"], optional = true }
+tempfile = { version = "3", optional = true }
 toml_edit = { version = "0.25.15", default-features = false, features = ["parse"], optional = true }
 
 [dev-dependencies]
 serde_json = "1"
+tempfile = "3"
