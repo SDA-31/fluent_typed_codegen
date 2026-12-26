@@ -7,8 +7,9 @@ languages, and declare regional locales. For a new project, start with
 - See [Catalog settings](#catalog-settings) for every key and its default.
 - [Locale inheritance](locale-inheritance.md) explains which parent supplies
   missing messages and how to override a single translation.
-- See [Translation rules and locale filters](translation-rules.md) for
-  `@translate=no`, `@localeFilterType` and `@localeFilterList` in FTL comments.
+- In FTL comments, use [`@translate=no`](translation-rules.md#keep-the-original)
+  or combine [`@localeFilterType`](translation-rules.md#localefiltertype)
+  with [`@localeFilterList`](translation-rules.md#localefilterlist).
 - [Cargo CLI reference](cli.md) covers checking and exporting a catalog.
 
 ## Catalog settings
@@ -64,7 +65,7 @@ Pass a specific locale such as `texts::Locale::Es` to load another language.
 
 The source locale supplies the complete module tree. Each other locale
 can supply its own messages, inherit them, or use the source template
-for [excluded entries](translation-rules.md).
+for [excluded entries](translation-rules.md#keep-the-original).
 
 ## Check the catalog
 

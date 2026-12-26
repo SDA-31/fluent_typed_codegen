@@ -172,10 +172,10 @@ this release does not introduce automatic fallback or caching.
   `examples/minimal/tests/`, keeping the runnable example focused on API usage.
 
 This documentation release changes no public API or parsing behavior.
-Earlier releases predate this changelog; their source is retained in Git tags.
+Earlier releases predate this changelog.
 
 [0.3.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.1.4...v0.2.0
-[0.1.4]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.1.3...v0.1.4
+[0.2.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/2920a0a7dd214cb1027e6e905974f2d5c3d79013...dd942499e953f28722e7dd9186555a56121064d7
+[0.1.4]: https://github.com/SDA-31/fluent_typed_codegen/compare/2c16cd6b05150a552661419ec9771ec3fc0e36a3...2920a0a7dd214cb1027e6e905974f2d5c3d79013

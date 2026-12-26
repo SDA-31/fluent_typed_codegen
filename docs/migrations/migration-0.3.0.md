@@ -67,14 +67,15 @@ See [catalog settings](../configuration.md#catalog-settings).
 2. Inspect existing `[locales.<tag>]` tables. These now add locales to the
    generated enum even without directories. Only `parent` and `inheritance`
    are allowed there. Review exhaustive matches over `Locale`.
-3. Review source comments for `@translate`, `@localeFilterType` and
-   `@localeFilterList`. They now control when missing entries use the
-   original. See [entry rules](../translation-rules.md).
+3. Review [`@translate`](../translation-rules.md#keep-the-original),
+   [`@localeFilterType`](../translation-rules.md#localefiltertype) and
+   [`@localeFilterList`](../translation-rules.md#localefilterlist) in source
+   comments. They now control when missing entries use the original.
    Keep type annotations. A local override must include all its attributes.
 4. Check local references, including those in unused terms. Repair missing
    targets, cycles, generated name conflicts and changes to structured
    markers. Exercise the actual accessors for
-   [known upstream limitations](../errors.md#known-upstream-limitations).
+   [known upstream limitations](../errors.md#known-issues).
 
 ## Regenerate and deliver complete files
 

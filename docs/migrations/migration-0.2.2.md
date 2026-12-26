@@ -43,7 +43,7 @@ function, including cycles and variables in referenced patterns. NUMBER is the
 registered Fluent function. A message invalid in any locale may lose its accessor
 with a build warning; fix that locale's FTL instead of removing the Rust call.
 For indirect arguments and structured messages, review the
-[known upstream limitations](../errors.md#known-upstream-limitations).
+[known upstream limitations](../errors.md#known-issues).
 Unchecked constructors still skip generated-contract checks.
 
 ## Pass fresh buffers by ownership

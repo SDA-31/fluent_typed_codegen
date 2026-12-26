@@ -3,7 +3,8 @@
 The [runtime loading guide](runtime-loading.md) covers reading complete
 translations in Rust. To prepare source files, see
 [locale inheritance](locale-inheritance.md),
-[`@translate=no` and locale filters](translation-rules.md) or the
+[`@translate=no`](translation-rules.md#keep-the-original),
+[locale filters](translation-rules.md#choose-languages) or the
 [Cargo CLI reference](cli.md).
 
 <a name="read-files-through-a-manifest"></a>

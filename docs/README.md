@@ -12,7 +12,8 @@ Choose your version in the [Migration Guide](migrations/README.md).
 | Translate just the regional differences | [Locale inheritance](locale-inheritance.md) |
 | Choose a parent or require complete translations | [`automatic`, `root` and `explicit`](locale-inheritance.md#choose-a-parent) |
 | Keep a name or phrase in the original language | [`@translate=no`](translation-rules.md#keep-the-original) |
-| Translate only in certain languages | [`@localeFilterType` and `@localeFilterList`](translation-rules.md#choose-languages) |
+| Include or exclude languages | [`@localeFilterType`](translation-rules.md#localefiltertype) |
+| List languages or match a regional variant | [`@localeFilterList`](translation-rules.md#localefilterlist) |
 | Override a tooltip or a term | [Terms and attributes](locale-inheritance.md#terms-and-attributes) |
 
 ## Check and deliver translations
@@ -27,7 +28,7 @@ Choose your version in the [Migration Guide](migrations/README.md).
 
 - [Generated catalog API](catalogs.md) maps files to Rust types and methods.
 - [Runtime loading](runtime-loading.md) covers embedding, files, bytes and loading one module on demand.
-- [Numbers, plurals and RTL](../README.md#numbers-plurals-and-rtl) explains how to keep displayed numbers and grammar in sync.
+- [Numbers, plurals and RTL](formatting.md) explains how to keep displayed numbers and grammar in sync.
 - [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and indirect arguments.
 - [Typed errors](errors.md#typed-errors) and [catalog checks in Rust](errors.md#check-a-catalog-from-rust) cover custom error handling.
 - [Build configuration and extensions](build.md) covers Cargo features, generated files and framework hooks.
@@ -35,7 +36,7 @@ Choose your version in the [Migration Guide](migrations/README.md).
 
 ## Run an example
 
-- Load English, Spanish and Russian modules in the [ICU formatting example](../examples/minimal/README.md).
+- Load English, Spanish and Russian modules in the [ICU4X formatting example](../examples/minimal/README.md#run-the-example).
 - [Regional menu](../examples/regional-menu/README.md) shows how five messages come from three files. Try
   [repairing a translation](../examples/regional-menu/README.md#repair-a-broken-translation),
   [returning one file](../examples/regional-menu/README.md#return-one-source-file)

@@ -113,19 +113,20 @@
 //! value and all attributes together. The startup language does not affect
 //! parent selection.
 //!
-//! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md)
+//! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md#catalog-settings)
 //!   lists the keys in `localization.toml`.
 //! - [Locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
 //!   explains which parent supplies a missing translation.
-//! - [Translation rules and locale filters](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md)
-//!   covers `@translate=no`, `@localeFilterType` and `@localeFilterList`.
+//! - Keep the original with [`@translate=no`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#keep-the-original)
+//!   or select languages with [`@localeFilterType`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefiltertype)
+//!   and [`@localeFilterList`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefilterlist).
 //! - [Cargo CLI reference](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md)
 //!   explains how to check a catalog and export complete FTL files.
 //! - [Regional menu](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/regional-menu)
 //!   shows a working application that uses a regional override and an inherited message.
 //!
 //! Review the
-//! [known upstream limitations](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-upstream-limitations)
+//! [known upstream limitations](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-issues)
 //! before using structured messages.
 //!
 //! # Output and checked loading
@@ -185,30 +186,15 @@
 //!
 //! # Numbers, plural selection and presentation
 //!
-//! Native Fluent numeric selectors remain available; this generator does not
-//! replace upstream argument types or select-expression behavior. For numbers,
-//! percentages, currencies and dates, it's recommended to use dedicated
-//! [ICU](https://unicode-org.github.io/icu/userguide/format_parse/) or
-//! [ICU4X](https://docs.rs/icu/) formatters. Formatting policies and component
-//! stability belong to the application.
-//! For decimal text, use [DecimalFormatter](https://docs.rs/icu_decimal/latest/icu_decimal/struct.DecimalFormatter.html).
-//! If grammar must follow visible precision, pass the same prepared Decimal to
-//! [PluralRules](https://docs.rs/icu_plurals/latest/icu_plurals/struct.PluralRules.html).
-//! In the example, `$plural` selects the branch and `$value` displays the number.
-//! Annotate both as `(String)` in source FTL and call `msg_remaining(plural, value)`.
-//! The [runnable example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
-//! uses ICU formatters directly. The host's ICU4X locale fallback data serves
-//! parent selection. Respect ICU's operand limits for arbitrary-precision input.
-//! A [compact ICU walkthrough](https://github.com/SDA-31/fluent_typed_codegen/tree/main#icu-example)
-//! shows reusable formatters and a numeric input. Catalogs and formatters can be
-//! kept in application state; the application decides when to recompute strings
-//! and how to use the result.
+//! For localized numbers, we recommend [ICU4X](https://docs.rs/icu/) or
+//! [ICU](https://unicode-org.github.io/icu/userguide/format_parse/).
+//! Format the number in your application and pass it to Fluent as a string.
+//! When visible precision matters, use the same rounded decimal for formatting
+//! and plural selection.
 //!
-//! String categories match literal Fluent keys such as `[one]`; unmatched strings
-//! select the starred default. Numeric exact matches such as `[1]` still require
-//! a numeric selector. Keep number formatting aligned with the snapshot's locale.
-//! Number formatting and Fluent interpolation isolation do not implement RTL
-//! layout, glyph shaping or fonts; those belong to the application's renderer.
+//! [Run the ICU4X example](https://github.com/SDA-31/fluent_typed_codegen/blob/main/examples/minimal/README.md#run-the-example)
+//! or read [Numbers, plurals and RTL](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/formatting.md)
+//! for selector rules and text layout.
 //!
 //! # Custom integrations
 //!

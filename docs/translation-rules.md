@@ -5,7 +5,8 @@ exceptions by language. Write these rules in the source FTL file.
 A valid local translation always wins.
 
 - [Keep the original with `@translate=no`](#keep-the-original)
-- [Choose languages with `@localeFilterType` and `@localeFilterList`](#choose-languages)
+- [`@localeFilterType`](#localefiltertype) chooses whether to include or exclude languages.
+- [`@localeFilterList`](#localefilterlist) specifies which languages to match.
 - [Match a locale range](#match-a-locale-range)
 - [Handle warnings and errors](#handle-warnings-and-errors)
 - [Format the original in another language](#format-the-original-in-another-language)
@@ -51,9 +52,29 @@ and omit `-brand`. Each referenced entry has its own rule.
 
 ## Choose languages
 
-Use a locale filter **instead of** `@translate` when only some languages
-should translate an entry. A locale that should translate it may inherit
-a translation from its parent.
+Put the filter in the source FTL comment above the message or term.
+A filter and `@translate` on the same entry cause a build error.
+
+### `@localeFilterType`
+
+Choose how to interpret [`@localeFilterList`](#localefilterlist).
+If you supply a list alone, the type defaults to `include`.
+
+| Type | Matching locales | Other locales |
+| --- | --- | --- |
+| [`include`](#translate-only-in-selected-languages) | Translate or inherit | Keep the original |
+| [`exclude`](#keep-the-original-in-selected-languages) | Keep the original | Translate or inherit |
+
+These rules apply when the local entry is missing. A valid local override
+still wins. A different translation in an excluded locale produces a
+[warning](#handle-warnings-and-errors).
+
+### `@localeFilterList`
+
+Use one language range (`es-MX`) or wrap a comma-separated list in vertical
+bars (`|es,ja|`). The list is required when you set
+[`@localeFilterType`](#localefiltertype). A range can cover several locales.
+For example, `es` also [matches `es-MX`](#match-a-locale-range).
 
 ### Translate only in selected languages
 
@@ -80,9 +101,7 @@ If `es` translates the title and `es-MX` omits it, `es-MX` displays
 
 ## Match a locale range
 
-Use a single range such as `es-MX` or enclose a comma-separated list in
-vertical bars, for example `|es,ja|`. The generator matches each range
-against the **target tag** using
+The generator matches each range against the **target tag** using
 [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647.html#section-3.3.2).
 
 | Range | Matches | Example outside the range |

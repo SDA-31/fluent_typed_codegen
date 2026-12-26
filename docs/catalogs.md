@@ -73,7 +73,7 @@ validation still allocate their own structures. Generated scopes also implement
 
 Checked loading validates message keys and attributes, local references
 and upstream typed contracts. Terms may vary between translations. See
-[known upstream limitations](errors.md#known-upstream-limitations)
+[known upstream limitations](errors.md#known-issues)
 for indirect arguments and structured `(Element)` messages.
 `new_unchecked` is a **safe** method that skips those compatibility checks. UTF-8
 and Fluent parsing still run. Incompatible input may later cause accessor panics
