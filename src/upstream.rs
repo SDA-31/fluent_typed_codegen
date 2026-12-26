@@ -42,37 +42,69 @@ pub(super) fn generate(
 			)?;
 		}
 
-		// Upstream's raw Rust contains its storage policy. Keep this transient
-		// version out of the final file even when upstream itself skips equal writes.
-		let scratch = tempfile::tempdir_in(output)
-			.map_err(|error| BuildError::io(IoOperation::CreateDirectory, output, error))?;
-		let raw = scratch.path().join("translations.rs");
-		let ftl = scratch.path().join("translations.ftl");
-		let options = BuildOptions::default()
-			// Keep negotiation explicit instead of relying on host feature unification.
-			.with_langneg()
-			.with_locales_folder(BuildError::utf8(&module_input)?)
-			// Upstream's default owns API annotations, not the app's startup language.
-			.with_default_language(&sources.configuration.source_language)
-			.with_lint_level(LintLevel::Strict)
-			.with_output_file_path(BuildError::utf8(&raw)?)
-			.with_ftl_output(FtlOutputOptions::single_file(BuildError::utf8(&ftl)?))
-			.without_format();
-
-		try_build_from_locales_folder(options).map_err(|source| BuildError::Upstream {
-			module: path.clone(),
-			source: Box::new(source),
-		})?;
-
-		let rust = remove_embedded(&raw)?;
-		build_io::write(module_output.join("translations.rs"), rust)?;
-		build_io::write(
-			module_output.join("translations.ftl"),
-			build_io::read(&ftl)?,
+		let (rust, ftl) = generate_module(
+			path,
+			&sources.configuration.source_language,
+			&module_input,
+			output,
 		)?;
+		build_io::write(module_output.join("translations.rs"), rust)?;
+		build_io::write(module_output.join("translations.ftl"), ftl)?;
 	}
 
 	Ok(())
+}
+
+/// Recheck a suspected missing method against only its source language.
+/// Keep the input directory stable because upstream registers it with Cargo.
+/// The .ftl suffix separates a leaf from nested paths across inventory changes.
+pub(crate) fn source_contract(
+	module_path: &str,
+	source_language: &str,
+	source: &str,
+	output: &Path,
+) -> Result<String, BuildError> {
+	let input = build_io::output_path(
+		output,
+		format!("contract-inputs/{source_language}/{module_path}"),
+	)?;
+	let directory = build_io::output_path(&input, source_language)?;
+	build_io::create_dir_all(&directory)?;
+	build_io::write(directory.join("module.ftl"), source)?;
+
+	let (rust, _) = generate_module(module_path, source_language, &input, output)?;
+	Ok(rust)
+}
+
+fn generate_module(
+	module_path: &str,
+	source_language: &str,
+	module_input: &Path,
+	output: &Path,
+) -> Result<(String, Vec<u8>), BuildError> {
+	// Upstream's raw Rust contains its storage policy. Keep this transient
+	// version out of the final file even when upstream itself skips equal writes.
+	let scratch = tempfile::tempdir_in(output)
+		.map_err(|error| BuildError::io(IoOperation::CreateDirectory, output, error))?;
+	let raw = scratch.path().join("translations.rs");
+	let ftl = scratch.path().join("translations.ftl");
+	let options = BuildOptions::default()
+		// Keep negotiation explicit instead of relying on host feature unification.
+		.with_langneg()
+		.with_locales_folder(BuildError::utf8(module_input)?)
+		// Upstream's default owns API annotations, not the app's startup language.
+		.with_default_language(source_language)
+		.with_lint_level(LintLevel::Strict)
+		.with_output_file_path(BuildError::utf8(&raw)?)
+		.with_ftl_output(FtlOutputOptions::single_file(BuildError::utf8(&ftl)?))
+		.without_format();
+
+	try_build_from_locales_folder(options).map_err(|source| BuildError::Upstream {
+		module: module_path.to_owned(),
+		source: Box::new(source),
+	})?;
+
+	Ok((remove_embedded(&raw)?, build_io::read(&ftl)?))
 }
 
 /// Remove upstream's storage policy while preserving typed message accessors.

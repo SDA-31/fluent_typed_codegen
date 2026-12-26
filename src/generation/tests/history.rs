@@ -296,3 +296,33 @@ fn repeated_generation_preserves_final_bytes_and_comment_edits_reach_rustdoc() {
 		);
 	}
 }
+
+#[test]
+fn source_contract_probe_keeps_its_cargo_input_and_never_replaces_module_outputs() {
+	let temp = tempfile::tempdir().unwrap();
+	let root = temp.path().canonicalize().unwrap();
+	let settings = catalog(&root);
+	let output = root.join("output");
+	generate(&root, &output, &settings).unwrap();
+	let published = output.join("modules/menu/translations.rs");
+	let previous = fs::read(&published).unwrap();
+	assert!(!output.join("contract-inputs").exists());
+
+	let source = "# $icon (Element) - Inline icon.\nnotice = Press { $icon }\n";
+	let input = output.join("contract-inputs/en/menu.ftl/en/module.ftl");
+	let probe = || crate::upstream::source_contract("menu.ftl", "en", source, &output).unwrap();
+
+	let rust = probe();
+	assert!(rust.contains("MESSAGE_CONTRACTS") && rust.contains("msg_notice"));
+	assert_eq!(fs::read_to_string(&input).unwrap(), source);
+	let fixed = SystemTime::UNIX_EPOCH + Duration::from_secs(946_684_800);
+	fs::File::options()
+		.write(true)
+		.open(&input)
+		.unwrap()
+		.set_modified(fixed)
+		.unwrap();
+	assert_eq!(rust, probe());
+	assert_eq!(fs::metadata(input).unwrap().modified().unwrap(), fixed);
+	assert_eq!(fs::read(published).unwrap(), previous);
+}
