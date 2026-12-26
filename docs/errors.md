@@ -199,18 +199,29 @@ notice = { $icon } See { -policy }.
 -policy = rules
 ```
 
-Keep both markers directly in the message, with the same names, kinds and
-order in each translation. This translation works with `msg_notice()`.
+**Working translation.** Keep both markers at the top level of the
+message, preserving their names, kinds and order.
 
 ```ftl
 notice = { $icon } См. { -policy }.
 -policy = правила
 ```
 
-If you move `{ -policy }` inside a variant such as `[1]`, even selecting
-that variant can trigger the panic. Before shipping a translation pack,
-call the affected methods in a separate test process using the files you
-plan to distribute.
+**Translation that triggers a panic.** Here `{ -policy }` moves inside
+the `[1]` variant.
+
+```ftl
+notice = { $icon } См. { 1 ->
+   [1] { -policy }
+  *[other] другое
+    }.
+-policy = правила
+```
+
+The selector always picks `[1]`. Both `validate` and `new` succeed, but
+`msg_notice()` panics because it only recognizes markers at the top level.
+Before shipping a translation pack, call the affected methods in a separate
+test process using the files you plan to distribute.
 
 ### A message has no generated method
 
