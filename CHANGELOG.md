@@ -14,8 +14,8 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 - Regional translations can override individual messages and terms. A locale
   declared in TOML can inherit a whole module without a local file.
 - Source-language comments can combine `@translate=yes` or `@translate=no`
-  with `@localeFilterType` and `@localeFilterList` to [keep the original in
-  selected locales](docs/translation-rules.md#choose-languages).
+  with `@localeFilterType` and `@localeFilterList` to
+  [keep the original in selected locales](docs/translation-rules.md#choose-languages).
 - Grouped build diagnostics expose individual input errors through
   `BuildError::Validation` and `CatalogReport::causes()`.
 - The host `check` and `export` APIs and experimental `cargo fluent-codegen`
@@ -26,8 +26,8 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 ### Changed
 
-- **Breaking** — generated `Locale::default()` now selects the [startup
-  language](docs/migrations/migration-0.3.0.md#check-the-startup-language)
+- **Breaking** — generated `Locale::default()` now selects the
+  [startup language](docs/migrations/migration-0.3.0.md#check-the-startup-language)
   configured at build time. `SOURCE_LANGUAGE` still identifies the language
   that defines the typed API.
 - **Breaking** — automatic parent selection now resolves some omissions that
