@@ -101,6 +101,18 @@ fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError>
 /// files it still owns and leaves unrelated files and extensions untouched.
 /// Cargo rerun directives go to stdout even outside a Cargo build script.
 ///
+/// # Example
+///
+/// This tool reads the package directory and output directory from its arguments.
+/// Use [`Settings::from_manifest`] to read the same catalog path as [`build`].
+/// From the generator checkout, run the
+/// [example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/generate)
+/// with `cargo run --example generate -- examples/minimal target/generated`.
+///
+/// ```no_run
+#[doc = include_str!("../../examples/generate/main.rs")]
+/// ```
+///
 /// # Errors
 /// Rejects invalid configuration, absent/noncanonical languages, symlinked catalog
 /// entries, module/schema mismatches, duplicate keys within a file, ambiguous Rust

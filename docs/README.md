@@ -43,3 +43,4 @@ Choose your version in the [Migration Guide](migrations/README.md).
   [repairing a translation](../examples/regional-menu/README.md#repair-a-broken-translation),
   [returning one file](../examples/regional-menu/README.md#return-one-source-file)
   or [testing an update against an existing build](../examples/regional-menu/README.md#test-an-update-with-the-same-executable).
+- [Generate Rust code in a directory you choose](../examples/generate/README.md) and inspect a typed method.

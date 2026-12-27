@@ -147,22 +147,33 @@ imports. Compile a consumer of each extension's emitted API.
 
 ## Custom build tooling
 
-`Settings::from_manifest` and `generate(package, output, settings)` support other
-build frontends. Choose a tool-owned directory beneath target/.
+If your build tool chooses the output directory, read the package's
+`Cargo.toml` with `Settings::from_manifest` and call
+`generate(package, output, settings)`. Use a dedicated directory under `target/`.
+
+The [generate example](../examples/generate/README.md) uses the minimal
+application's catalogs. Run it from the generator repository root.
 
 ```sh
-# From the generator checkout
-# Replace the input path with a package configured as shown in Get Started.
-cargo run --manifest-path Cargo.toml --example generate -- /path/to/consumer target/localization-example-generated
-cargo test --manifest-path Cargo.toml
-cargo doc --manifest-path Cargo.toml --no-deps
+cargo run --locked --example generate -- examples/minimal target/generated
 ```
 
-These commands work from a standalone generator checkout. The repository tracks
-Cargo.lock, so add `--locked` for reproducible dependency resolution and `--offline`
-once dependencies are cached. Git ignores `target/`. A consuming workspace owns
-its own lockfile.
-The [runnable examples](README.md#run-an-example) use repository-local paths.
+To check or export a catalog outside the build script, use the
+[Cargo CLI](cli.md) or call [`check` and `export` from Rust](errors.md#check-a-catalog-from-rust)
+with the `build` feature.
+
+## Continuous integration
+
+Run the tests and build the API reference locally from the repository root.
+
+```sh
+cargo test --locked
+cargo doc --locked --no-deps
+```
+
+The repository tracks `Cargo.lock`. Add `--offline` once dependencies are cached.
+A consuming workspace owns its own lockfile. The
+[runnable examples](README.md#run-an-example) use repository-local paths.
 For a separate application, follow [Get Started](../README.md#get-started).
 
 Multi-file modules use a `mod.rs` facade with named implementation files and a
@@ -171,12 +182,6 @@ Manifest, configuration, schema and diagnostics tests stay with their modules.
 The [standalone consumer tests](../tests/consumer/catalog.rs) cover renamed
 dependencies, generated types and checked loading across multiple modules.
 Run them with `cargo test --locked --manifest-path tests/consumer/Cargo.toml`.
-
-To check or export a catalog outside the build script, use the
-[Cargo CLI](cli.md) or call [`check` and `export` from Rust](errors.md#check-a-catalog-from-rust)
-with the `build` feature.
-
-## Continuous integration
 
 The [CI workflow](../.github/workflows/ci.yml) runs on pushes to `main`, tag
 pushes, pull requests and manual dispatch. The workflow skips changes limited

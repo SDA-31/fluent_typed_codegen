@@ -67,6 +67,7 @@ required-features = ["cli"]
 
 [[example]]
 name = "generate"
+path = "examples/generate/main.rs"
 required-features = ["build"]
 
 [dependencies]

@@ -130,8 +130,9 @@
 //! # Output and checked loading
 //!
 //! Cargo entrypoints emit Rust, per-module FTL and source metadata into `OUT_DIR`.
-//! Keep that output under target/ and out of source control. `generate` also
-//! accepts an explicit tool-owned output directory for custom build frontends.
+//! Keep that output under `target/` and out of source control. If your build tool
+//! chooses the output directory, see the
+//! [`generate` example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/generate).
 //! Failed generation can leave partial output; always propagate build errors.
 //!
 //! Generated leaves expose checked `new(locale, bytes)`, safe `new_unchecked`,
