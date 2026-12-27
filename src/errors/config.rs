@@ -13,7 +13,7 @@ pub enum ConfigField {
 	DefaultLanguage,
 	/// Directory containing language folders.
 	TranslationsDirectory,
-	/// Legacy spelling of the translations directory.
+	/// Removed directory key, retained for diagnostics.
 	LanguagesDirectory,
 	/// Requested locale path component.
 	Locale,
@@ -128,7 +128,9 @@ pub enum ConfigError {
 		/// Machine-readable failure reason.
 		reason: PathError,
 	},
-	/// Both the current translations-directory key and its legacy alias occur.
+	/// The configuration uses the removed `languages-directory` key.
+	RemovedLanguagesDirectory,
+	/// Both `translations-directory` and the removed `languages-directory` occur.
 	ConflictingDirectories,
 }
 
@@ -140,6 +142,12 @@ impl fmt::Display for ConfigError {
 			Self::MissingLocalizationTable => {
 				f.write_str("missing [package.metadata.localization] in Cargo.toml")
 			}
+			Self::InvalidField {
+				field: ConfigField::TranslationsDirectory,
+				reason: FieldError::Missing,
+			} => f.write_str(
+				"missing required field `translations-directory`. Use `translations-directory = \".\"` for locale folders beside the TOML file",
+			),
 			Self::InvalidField { field, reason } => write!(
 				f,
 				"localization.{field} must be a nonempty string ({reason})"
@@ -149,8 +157,11 @@ impl fmt::Display for ConfigError {
 				path,
 				reason,
 			} => write!(f, "localization.{field}: {}: {reason}", path.display()),
+			Self::RemovedLanguagesDirectory => f.write_str(
+				"rename `languages-directory` to `translations-directory` in localization.toml",
+			),
 			Self::ConflictingDirectories => f.write_str(
-				"use only translations-directory; languages-directory is its legacy alias",
+				"remove `languages-directory` and keep `translations-directory` in localization.toml",
 			),
 		}
 	}

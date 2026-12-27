@@ -21,14 +21,10 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
-Adjust the patch path to your 0.4.0 checkout. Workspace patches belong in the
-workspace root. Keep any dependency alias identical in both sections.
-Rust 1.95 remains the minimum; retain Cargo resolver 2 or 3.
+Keep any dependency alias identical in both sections.
+Use Rust 1.95 or newer with Cargo resolver 2 or 3.
 
 Keep generation explicit in `build.rs`:
 
@@ -72,7 +68,7 @@ in the executable for its lifetime, even when parsed catalogs are dropped.
 There is no compressor/decompressor callback.
 
 The no-argument macro selects the complete tree. For named constants, follow the
-[selective embedding recipe](../loading.md#embed-one-module).
+[selective embedding recipe](../runtime-loading.md#embed-one-module).
 
 ## 3. Keep your storage or choose files
 
@@ -119,7 +115,7 @@ bytes to `Hud::new(locale, bytes)` or decoded text pairs to `from_modules`.
 Construction validates by default. `_unchecked` methods are safe Rust but skip
 schema compatibility checks; they still parse UTF-8/Fluent and can leave message
 calls unable to format. A separate `validate` call before checked construction
-is unnecessary. See [loading recipes](../loading.md) for independent leaf lifetimes,
+is unnecessary. See [loading recipes](../runtime-loading.md) for independent leaf lifetimes,
 validation-only use and loading every known language.
 
 ## 4. Update metadata and custom integrations
@@ -131,10 +127,12 @@ validation-only use and loading every known language.
 | Manual `include!` with only Fluent imports | Also import `fluent_typed_codegen as __fluent_codegen` in the generated module |
 | Construct or exhaustively destructure extension `Scope` | Account for `logical_path: String` and `module_path: Option<String>` |
 
-Prefer the declaration macro. If manual inclusion is necessary, this is the
-complete module declaration using the pinned runtime re-exports:
+Prefer `translations!`. For manual inclusion, use the same imports and
+module attributes as the macro. These attributes cover generated helpers
+and message signatures that vary with the input catalogs.
 
 ```rust
+#[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 pub mod texts {
     use fluent_typed_codegen::{fluent_syntax, fluent_typed};
     use fluent_typed_codegen as __fluent_codegen;
@@ -160,12 +158,12 @@ transfer acquired buffers automatically, while slices and embedded bytes are
 copied into Fluent's owned source. Validation and parsing still allocate.
 Applications continue to own fallback, caching and module eviction.
 
-[All changes](../../CHANGELOG.md) · [Loading recipes](../loading.md) · [Setup](../../README.md#setup)
+[All changes](../../CHANGELOG.md) · [Loading recipes](../runtime-loading.md) · [Get Started](../../README.md#get-started)
 
 ## Catalog-only build configuration
 
-Merge the previous `asset-root` and
-`catalog` values into one path relative to the package's `Cargo.toml`:
+Combine the previous `asset-root` and `catalog` values into one path relative
+to `Cargo.toml`.
 
 ```toml
 [package.metadata.localization]
@@ -187,6 +185,6 @@ accessor prefixes, stronger validation and buffer ownership.
 
 ## Check regional catalogs and external updates
 
-[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+[Review the startup language and catalog changes](migration-0.3.0.md#check-the-startup-language)
 even for a full existing translation tree. Check automatic parents and source
 comments before rebuilding and exporting complete files.

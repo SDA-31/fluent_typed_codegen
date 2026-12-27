@@ -144,13 +144,13 @@ pub(crate) fn parse_at(
 		rule.processed.push(index + 1);
 	}
 
-	if let (Some(line), Some(other)) = (translate, filter_list.or(filter_type)) {
-		return Err(format!(
-			"line {line}: @translate conflicts with the locale filter on line {other}"
-		));
-	}
-
 	if let Some(line) = filter_list {
+		// Include and Exclude describe where to translate. A filter on
+		// @translate=no selects where to keep the original instead.
+		if matches!(rule.policy, Policy::Original) {
+			exclude = !exclude;
+		}
+
 		rule.policy = if exclude {
 			Policy::Exclude(ranges)
 		} else {

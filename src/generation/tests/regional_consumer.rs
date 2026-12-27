@@ -180,7 +180,12 @@ fn term_cases(root: &Path) {
 	assert!(terms::MODULES.windows(2).all(|pair| pair[0] < pair[1]));
 	assert!(embedded.read("ru-KZ", "other.ftl").is_err());
 	check_index(&embedded, root.join("original"));
-	let region = "ru-KZ".parse().unwrap();
+	let region = terms::Locale::default();
+
+	assert_eq!(region, terms::Locale::RuKz);
+	assert_eq!(terms::SOURCE_LANGUAGE, "en");
+	assert_eq!(embedded.config().default_language, region.as_ref());
+
 	let menu = terms::Menu::from_manifest(region, &embedded).unwrap();
 	assert_eq!(visible(menu.msg_title().to_string()), "Welcome to Орбита!");
 	assert_eq!(

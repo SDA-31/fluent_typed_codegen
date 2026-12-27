@@ -11,10 +11,24 @@ use std::{
 type EmbeddedModules = &'static [(&'static str, &'static str, &'static [u8])];
 type EmbeddedIndex = HashMap<&'static str, HashMap<&'static str, &'static [u8]>>;
 
-/// A source contract for readable FTL; creating one never parses FTL.
+/// Describes where to read a catalog's Fluent files.
 ///
-/// File contracts retain configuration and its origin. Embedded contracts refer
-/// to explicitly included bytes. There is no parsed-catalog cache or loaded state.
+/// A manifest stores [`CatalogConfig`] and either a file location or embedded
+/// bytes. Creating a manifest leaves the FTL unparsed. Call the generated
+/// `from_manifest` constructor to load a language or an individual module.
+///
+/// # Choose a source
+///
+/// - **Embedded.** In a generated module named `texts`, call
+///   `texts::embed_manifest!()` or [select a module](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#embed-one-module).
+/// - **On disk.** Enable `manifest` to use `from_file` or `parse`. If you
+///   already have the configuration, use [`Self::from_config`].
+///   Provide complete FTL files for the locale you want to load.
+/// - **Custom storage.** Use [`Self::config`] and [`Self::file_path`] to
+///   locate resources, then supply [your own bytes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
+///
+/// Use [`Self::read`] or [`Self::read_modules`] to inspect the bytes directly.
+/// The manifest does not cache parsed translations.
 #[derive(Clone, Debug)]
 pub struct LocalizationManifest {
 	source: Source,
@@ -38,14 +52,34 @@ enum Source {
 }
 
 impl LocalizationManifest {
-	/// Read only the TOML manifest, retaining its path for later module reads.
+	/// Read `localization.toml` and retain its path for later module reads.
 	///
-	/// Relative paths use the process's current directory. Pass the installed
-	/// manifest path in a packaged application; the build-time Cargo catalog setting
-	/// is not consulted by this method.
+	/// Relative paths use the process's current directory. Pass the path
+	/// where you installed the manifest. The build-time Cargo setting only
+	/// locates the input to the generator.
+	///
+	/// # Example
+	///
+	/// With the [minimal application](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
+	/// as the working directory, read just the Spanish HUD file.
+	///
+	/// ```no_run
+	/// use fluent_typed_codegen::{LocalizationManifest, ManifestError};
+	///
+	/// fn main() -> Result<(), ManifestError> {
+	///     let manifest = LocalizationManifest::from_file(
+	///         "assets/localizations/localization.toml",
+	///     )?;
+	///     let hud = manifest.read("es", "presentation/hud.ftl")?;
+	///     assert!(!hud.is_empty());
+	///     Ok(())
+	/// }
+	/// ```
 	///
 	/// # Errors
-	/// Returns I/O or configuration diagnostics. FTL files are not accessed here.
+	///
+	/// Returns [`ManifestError`] if the TOML file cannot be read or parsed.
+	/// Errors in individual FTL files surface when you load those files.
 	#[cfg(feature = "manifest")]
 	pub fn from_file(path: impl AsRef<Path>) -> Result<Self, ManifestError> {
 		let path = path.as_ref();
@@ -70,8 +104,10 @@ impl LocalizationManifest {
 		Ok(Self::from_config(config, origin))
 	}
 
-	/// Describe a source from explicit configuration and its origin without I/O.
-	/// Relative module paths are checked before engine-free filesystem reads.
+	/// Describe a source without reading files.
+	///
+	/// Pass the location of the TOML file as `origin`. Relative paths resolve
+	/// from its parent directory. For a virtual address, use your own loader.
 	pub fn from_config(config: CatalogConfig, origin: impl Into<PathBuf>) -> Self {
 		Self {
 			source: Source::File {

@@ -1,13 +1,12 @@
 # Migrate from fluent_typed_codegen 0.3.0 to 0.4.0
 
 Keep your `build.rs` call, `translations!` declaration, generated accessors
-and checked constructors. The main changes affect what happens to missing
-translations and which files you deliver to the application.
+and checked constructors. Review the startup language, catalog layout,
+missing translations and the files you deliver to the application.
 
 ## Update both dependencies
 
-Use the 0.4.0 source checkout for both dependencies. Adjust the patch path
-to its location. In a workspace, place the patch in the workspace root.
+Update both entries in your application's `Cargo.toml`.
 Keep `manifest` alongside `runtime` if the application reads TOML at runtime.
 
 ```toml
@@ -16,16 +15,45 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 Use Cargo resolver 2 or 3 as before. Update the application lockfile and
-check that both dependencies resolve to the same checkout. The host uses
+check that both dependencies resolve to the same version. The host uses
 ICU4X fallback data. Normal `runtime` consumers need no new features.
 
+## Check the startup language
+
+**Breaking change.** Generated `Locale::default()` now returns the startup
+language configured at build time. With `source-language = "en"` and
+`default-language = "es"`, the same call now returns `Locale::Es` where
+0.3.0 returned `Locale::En`. This also affects fields initialized through
+`#[derive(Default)]`.
+
+If your application should start in the configured language, use
+`texts::Locale::default()` directly. If it needs the language that defines
+the typed API, use `texts::Locale::En` for this example or parse
+`texts::SOURCE_LANGUAGE` as `texts::Locale` for any catalog.
+
 ## Review your catalogs
+
+**Breaking change.** The generator, CLI and runtime manifest parser now require
+an explicit translation directory. If you previously omitted the key, add
+this line at the top of `localization.toml`, before any table headers.
+
+```toml
+translations-directory = "."
+```
+
+This keeps locale folders beside the TOML file. Keep existing paths such as
+`translations-directory = "translations"` if your project uses a subdirectory.
+
+If you used `languages-directory`, rename it to `translations-directory` and
+keep the same path. If both keys are present, remove `languages-directory`.
+
+Existing `default-language` values still work. If the startup and source
+languages match, you can omit `default-language` once every tool and runtime
+that reads this TOML uses 0.4.0 or later. Older parsers require the key.
+See [catalog settings](../configuration.md#catalog-settings).
 
 1. Keep the source language complete. Full translations can stay in place.
    Other locales now use automatic inheritance by default. A missing
@@ -41,19 +69,21 @@ ICU4X fallback data. Normal `runtime` consumers need no new features.
 2. Inspect existing `[locales.<tag>]` tables. These now add locales to the
    generated enum even without directories. Only `parent` and `inheritance`
    are allowed there. Review exhaustive matches over `Locale`.
-3. Review source comments for `@translate`, `@localeFilterType` and
-   `@localeFilterList`. They now control when missing entries use the
-   original. See [entry rules](../loading.md#control-translation-per-entry).
+3. Review [`@translate`](../translation-rules.md#keep-the-original),
+   [`@localeFilterType`](../translation-rules.md#localefiltertype) and
+   [`@localeFilterList`](../translation-rules.md#localefilterlist) in source
+   comments. A filter selects where `@translate` applies. Other locales use
+   the opposite rule. A list alone means `@translate=yes` with `include`.
    Keep type annotations. A local override must include all its attributes.
 4. Check local references, including those in unused terms. Repair missing
    targets, cycles, generated name conflicts and changes to structured
    markers. Exercise the actual accessors for
-   [known upstream limitations](../errors.md#known-upstream-limitations).
+   [known upstream limitations](../errors.md#known-issues).
 
 ## Regenerate and deliver complete files
 
-Build the [experimental CLI](../loading.md#inspect-the-result) from the
-same checkout. From the application directory, inspect the parent graph
+Build the [experimental CLI](../cli.md#build-the-command) from the
+matching generator version. From the application directory, inspect the parent graph
 and message origins before exporting to a fresh directory.
 
 ```sh
@@ -72,9 +102,8 @@ cannot replace a complete standalone module. Runtime constructors do not
 interpret directives or consult parents. Keep edited sources separate
 from the exported tree.
 
-Check candidate updates using [a verifier built with the deployed
-application](../loading.md#check-updates-with-an-existing-build). Test both
-a prose edit and an incompatible argument change. If the compiled schema
+Use the [deployed executable](../../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
+to test a wording change and an incompatible argument change. If the compiled schema
 or locale inventory changes, rebuild and distribute the matching consumer.
 
 [All migration paths](README.md) · [Changelog](../../CHANGELOG.md)

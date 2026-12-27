@@ -26,11 +26,11 @@ pub(super) fn render(
 		/// Build-time TOML path relative to the consuming Cargo package.
 		/// Runtime filesystem locations and engine asset addresses are application-owned.
 		pub const CATALOG_PATH: &str = #catalog;
-		/// Configured startup language, independent of the typed API's source language.
+		/// Language tag of `Locale::default()` at build time.
 		pub const DEFAULT_LANGUAGE: &str = #default_language;
 		/// Language whose messages and type annotations define the generated API.
 		pub const SOURCE_LANGUAGE: &str = #source_language;
-		/// Resolved translations-directory relative to the definition's parent; defaults to `.`.
+		/// Required `translations-directory` relative to the folder containing the TOML file.
 		pub const LANGUAGES_DIRECTORY: &str = #languages_directory;
 		/// Unmodified definition text embedded at build time.
 		pub const CATALOG_CONFIG: &str = include_str!(#configuration);

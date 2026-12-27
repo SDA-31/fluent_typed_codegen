@@ -14,51 +14,55 @@ use std::{
 	process::ExitCode,
 };
 
-/// Generate catalogs from a Cargo build script with readable failure output.
+/// Check translations and generate the Rust API from `build.rs`.
 ///
-/// Return this value from `main`: validation errors are printed to stderr and
-/// produce a failing exit code without a panic/backtrace. Use [`from_cargo`] when
-/// the caller needs to handle the error itself. This does not terminate the process.
+/// Enable `build` on the build dependency. Set `package.metadata.localization.catalog`
+/// in the application's `Cargo.toml` to the path of `localization.toml`.
 ///
 /// ```no_run
 /// fn main() -> std::process::ExitCode {
 ///     fluent_typed_codegen::build()
 /// }
 /// ```
+///
+/// Cargo runs this script when the configuration or translation files change.
+/// It writes generated files to `OUT_DIR`. Return the exit code so Cargo stops
+/// on failure. Diagnostics go to stderr. Use [`from_cargo`] to handle
+/// [`BuildError`] directly or [`generate`] to choose an output directory.
 #[must_use = "return this exit code from build.rs main so generation failures stop the build"]
 pub fn build() -> ExitCode {
 	diagnostics::build_outcome(from_cargo(), &mut std::io::stderr().lock())
 }
 
-/// As [`build`], with an opt-in framework source extension.
+/// Run [`build`] with an [`Extension`] that generates an additional Rust file.
 #[must_use = "return this exit code from build.rs main"]
 pub fn build_with(extension: &dyn Extension) -> ExitCode {
 	diagnostics::build_outcome(from_cargo_with(extension), &mut std::io::stderr().lock())
 }
 
-/// Generate using the consuming package's Cargo.toml metadata and Cargo OUT_DIR.
+/// Generate the Rust API in Cargo's `OUT_DIR` and return any [`BuildError`].
 ///
-/// Call from the consumer's `build.rs` using this crate as a build-dependency. Emits
-/// Cargo rerun directives for the manifest, configuration, language tree and each
-/// original FTL input. Tracking files individually also detects removed modules.
-///
-/// # Errors
-/// Returns a diagnostic if Cargo environment variables are absent, settings or
-/// catalogs are invalid, or generation/file access fails. Propagate this failure
-/// instead of including possibly incomplete generated output. Prefer [`build`]
-/// for the standard build.rs entrypoint, without `expect` or panic output.
+/// Use this function when your build script needs to handle errors itself.
+/// For the standard build script, [`build`] prints diagnostics and returns an exit code.
 ///
 /// ```no_run
-/// # fn main() -> Result<(), fluent_typed_codegen::BuildError> {
-/// fluent_typed_codegen::from_cargo()?;
-/// # Ok(())
-/// # }
+/// fn main() -> Result<(), fluent_typed_codegen::BuildError> {
+///     fluent_typed_codegen::from_cargo()
+/// }
 /// ```
+///
+/// Cargo tracks the package manifest, catalog settings, locale directories
+/// and individual FTL files so adding or removing a file also triggers a build.
+///
+/// # Errors
+///
+/// Generation can fail if Cargo's environment variables are missing, an input
+/// is invalid or a file cannot be read or written. Discard partial output.
 pub fn from_cargo() -> Result<(), BuildError> {
 	cargo_generation(None)
 }
 
-/// As [`from_cargo`], also emitting the extension's entrypoint.
+/// Run [`from_cargo`] with an [`Extension`] and return any [`BuildError`].
 ///
 /// # Errors
 /// Returns configuration, catalog, extension-name, unsupported extension-syntax
@@ -86,32 +90,59 @@ fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError>
 	generate_inner(&package, &output, &settings, extension)
 }
 
-/// Generate from explicit paths, for custom build frontends and tests.
+/// Generate Rust code and complete translations in a directory you choose.
 ///
-/// `package` locates relative [`Settings`] paths. `output` is created if missing;
-/// put it in Cargo `OUT_DIR` or a tool-owned directory under `target/`, never in
-/// source resources. Writes the named facade `translations.rs`, metadata in
-/// `locale_modules.rs`, the checked loader's `validation.rs`, and upstream APIs/FTL
-/// under `modules/<module path>/`. Persistent `inputs/<inventory hash>/` staging
-/// files let upstream Cargo rerun dependencies remain valid between builds.
-/// Each module has its own key namespace. Enable the `runtime` feature for the
-/// matching Fluent re-exports or use your framework's generated facade.
-/// Complete FTL files live under `prepared/<locale>/<module path>`. Unchanged
-/// outputs retain their timestamps. A successful generation removes obsolete
-/// files it still owns and leaves unrelated files and extensions untouched.
-/// Cargo rerun directives go to stdout even outside a Cargo build script.
+/// Use this function in a custom build tool or test. For a Cargo build
+/// script, [`build`] selects both paths automatically.
+///
+/// - `package` is the directory containing the application's `Cargo.toml`.
+/// - `output` is a dedicated directory under `target/`. The generator creates it
+///   if necessary. Keep it separate from translation sources.
+/// - `settings` contains the catalog path relative to `package`.
+///   Read it with [`Settings::from_manifest`].
+///
+/// # Example
+///
+/// Run the [example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/generate)
+/// from the generator checkout. The first path selects the minimal
+/// application. The second tells the tool where to write its files.
+///
+/// ```sh
+/// cargo run --locked --example generate -- examples/minimal target/generated
+/// ```
+///
+/// ```no_run
+#[doc = include_str!("../../examples/generate/main.rs")]
+/// ```
+///
+/// # Output
+///
+/// Open `target/generated/modules/presentation/hud/translations.rs` to find
+/// `msg_greeting`. Each module has its own message names.
+///
+/// | Path under `output` | Contents |
+/// | --- | --- |
+/// | `translations.rs` | The generated types and accessors for the catalog tree. |
+/// | `locale_modules.rs` and `validation.rs` | Module metadata and validation code. |
+/// | `modules/` | Rust methods and Fluent bundles for each module. |
+/// | `prepared/` | Complete FTL files for each locale and module. |
+/// | `inputs/` | Staged inputs used for Cargo change tracking. |
+///
+/// Unchanged files retain their timestamps. A successful run removes obsolete
+/// files it owns and leaves unrelated files and extensions alone. Cargo
+/// tracking directives go to stdout even outside a build script.
 ///
 /// # Errors
-/// Rejects invalid configuration, absent/noncanonical languages, symlinked catalog
-/// entries, module/schema mismatches, duplicate keys within a file, ambiguous Rust
-/// module names, unresolved/cyclic local references, invalid typed Fluent or I/O
-/// failures. Cross-file Fluent references are not supported. Output is not
-/// transactional; discard failed generation results.
+///
+/// Returns [`BuildError`] for invalid settings, inaccessible files, symlinks,
+/// invalid locales, conflicting names or incompatible translations. References
+/// must stay within one FTL file. A failed run can leave partial output.
+/// Only use the files after the call succeeds.
 pub fn generate(package: &Path, output: &Path, settings: &Settings) -> Result<(), BuildError> {
 	generate_inner(package, output, settings, None)
 }
 
-/// As [`generate`], with an additional framework entrypoint.
+/// Run [`generate`] with an [`Extension`] for a framework integration.
 ///
 /// # Errors
 /// Includes all [`generate`] errors, invalid or colliding extension names and

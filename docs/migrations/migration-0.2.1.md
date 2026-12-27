@@ -2,8 +2,8 @@
 
 Update build configuration and selective embedding before rebuilding your
 application. Also apply the [fluent-typed 0.10 changes](migration-0.2.2.md), including
-structured accessor prefixes and the Into<Vec<u8>> constructor contract. Slice
-arguments remain supported; replace &Vec inputs with an explicit .as_slice().
+structured accessor prefixes and the `Into<Vec<u8>>` constructor contract.
+Slice arguments remain supported. Use `.as_slice()` for `&Vec<u8>` inputs.
 
 ## Update both dependencies
 
@@ -13,17 +13,13 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
 Remove direct Fluent dependencies used only by generated translations; `runtime`
 provides pinned `fluent_typed` and `fluent_syntax` re-exports. Retain the optional
 `manifest` feature alongside `runtime` for file-manifest parsing.
 Generation remains an explicit `fluent_typed_codegen::build()` call in `build.rs`.
-The `translations!` declaration is unchanged. Adjust the patch path to your
-0.4.0 checkout. Workspace patches belong in the workspace root.
+The `translations!` declaration is unchanged.
 
 ## Use one catalog path
 
@@ -43,8 +39,9 @@ catalog = "assets/localizations/localization.toml"
 ```
 
 The path is relative to the consuming package's `Cargo.toml`. `../` can locate
-shared sources outside that package. `translations-directory` remains relative
-to the TOML; its directory restrictions and legacy alias are unchanged.
+shared sources outside that package. In `localization.toml`, the
+[required translation directory](migration-0.3.0.md#review-your-catalogs)
+is relative to that file. Use `translations-directory = "."` for adjacent locale folders.
 
 For direct generator calls, remove `Settings::asset_root` and use
 `Settings { catalog: "assets/localizations/localization.toml".into() }`.
@@ -55,9 +52,9 @@ rename an old engine-address constant into a filesystem path.
 
 Unknown top-level settings are ignored. The `[locales.<tag>]` tables
 accept only `inheritance` and `parent`.
-Recognized fields still require valid values. A leftover `asset-root` has no
-effect: adjust `catalog` even if you keep extra metadata. TOML syntax must remain
-valid, and both names of the translation-directory field cannot be supplied.
+A leftover `asset-root` has no effect. Update `catalog` even if you keep extra
+metadata. Rename `languages-directory` to `translations-directory` if you used
+the old key.
 
 ## Declare selective embedded manifests
 
@@ -100,7 +97,7 @@ happens when constructing a catalog. Unselected FTL remains absent from debug
 binaries without relying on optimization or stripping. Selected static bytes
 remain for the executable's lifetime even after a parsed catalog is dropped.
 
-Run your application tests after regeneration. See the [loading recipes](../loading.md)
+Run your application tests after regeneration. See the [loading recipes](../runtime-loading.md)
 for byte and file sources, and the [changelog](../../CHANGELOG.md) for release details.
 
 ## Typed configuration and build errors
@@ -117,6 +114,6 @@ Underlying parser, I/O and upstream causes are retained through `Error::source()
 
 ## Check regional catalogs and external updates
 
-[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+[Review the startup language and catalog changes](migration-0.3.0.md#check-the-startup-language)
 even for a full existing translation tree. Check automatic parents and source
 comments before rebuilding and exporting complete files.

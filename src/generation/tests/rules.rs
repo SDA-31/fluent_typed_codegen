@@ -6,6 +6,7 @@ fn directives_attach_to_both_messages_and_terms() {
 	for definition in ["product = Orbit", "-product = Orbit"] {
 		for (comment, excluded) in [
 			("# @translate = no", "ru"),
+			("# @translate=no\n# @localeFilterList=ru", "ru"),
 			("# @localeFilterList = |ru,ja|", "fr"),
 			(
 				"# @localeFilterType = exclude\n# @localeFilterList=ru-KZ",
@@ -35,6 +36,72 @@ fn directives_attach_to_both_messages_and_terms() {
 			);
 		}
 	}
+}
+
+#[test]
+fn locale_filters_apply_the_requested_policy_in_any_order() {
+	for (translate, kind, original_locales, translated_locales) in [
+		("yes", "include", ["fr", "en"], ["es-MX", "ja"]),
+		("yes", "exclude", ["es-MX", "ja"], ["fr", "en"]),
+		("no", "include", ["es-MX", "ja"], ["fr", "en"]),
+		("no", "exclude", ["fr", "en"], ["es-MX", "ja"]),
+	] {
+		let lines = [
+			format!("# @translate={translate}"),
+			format!("# @localeFilterType={kind}"),
+			String::from("# @localeFilterList=|es,ja|"),
+		];
+
+		for order in [
+			[0, 1, 2],
+			[0, 2, 1],
+			[1, 0, 2],
+			[1, 2, 0],
+			[2, 0, 1],
+			[2, 1, 0],
+		] {
+			let comment = order.map(|i| lines[i].as_str()).join("\n");
+			let (rule, warnings) = parse(&comment, true).unwrap();
+
+			assert!(warnings.is_empty(), "{comment}: {warnings:?}");
+			assert!(rule.strip(&comment).is_empty());
+
+			for locale in original_locales {
+				assert!(rule.excluded(locale), "{comment} in {locale}");
+			}
+
+			for locale in translated_locales {
+				assert!(!rule.excluded(locale), "{comment} in {locale}");
+			}
+		}
+	}
+}
+
+#[test]
+fn filter_defaults_and_repeats_use_the_final_directive_values() {
+	for translate in ["", "# @translate=yes\n"] {
+		let comment = format!("{translate}# @localeFilterList=es");
+		let (rule, warnings) = parse(&comment, true).unwrap();
+
+		assert!(warnings.is_empty());
+		assert!(!rule.excluded("es-MX"));
+		assert!(rule.excluded("fr"));
+	}
+
+	let comment = "# @translate=yes\n# @localeFilterList=es\n# @translate=no";
+	let (rule, warnings) = parse(comment, true).unwrap();
+
+	assert_eq!(warnings.len(), 1);
+	assert!(warnings[0].contains("line 3: repeated @translate overrides line 1"));
+	assert_eq!(rule.line(), Some(2));
+	assert!(rule.excluded("es-MX"));
+	assert!(!rule.excluded("fr"));
+
+	let (rule, warnings) = parse("# @translate=no\n# @localeFilterList=*", true).unwrap();
+
+	assert!(warnings.is_empty());
+	assert!(rule.excluded("es-MX"));
+	assert!(rule.excluded("fr"));
 }
 
 #[test]
@@ -84,8 +151,8 @@ fn a_valid_repeat_cannot_hide_an_invalid_value() {
 		"# @localeFilterType=all\n# @localeFilterType=exclude\n# @localeFilterList=de",
 		"# @localeFilterList=ja,,ru\n# @localeFilterList=de",
 		"# @localeFilterType=exclude",
-		"# @translate=yes\n# @localeFilterList=ja",
-		"# @localeFilterList=fr\n# @translate=no",
+		"# @translate=unknown\n# @localeFilterList=ja",
+		"# @localeFilterList=\n# @translate=no",
 		"# @localeFilterType=include\n# @translate=no",
 	] {
 		let error = parse(comment, true).unwrap_err();

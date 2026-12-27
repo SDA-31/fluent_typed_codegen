@@ -11,14 +11,10 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 
 [build-dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-
-[patch.crates-io]
-fluent_typed_codegen = { path = "../fluent_typed_codegen" }
 ```
 
-Keep the existing build.rs call and translations! declaration. Retain the optional
-manifest feature when using file-manifest factories. Adjust the patch path to your 0.4.0
-checkout. In a workspace put the patch in the workspace root.
+Keep the existing `build.rs` call and `translations!` declaration. Retain the
+optional `manifest` feature when using file-manifest factories.
 Remove direct `fluent-typed` and `fluent-syntax` dependencies used only by generated
 translations. The `runtime` feature supplies both through version-pinned re-exports,
 including language negotiation. For direct upstream calls, use
@@ -47,7 +43,7 @@ function, including cycles and variables in referenced patterns. NUMBER is the
 registered Fluent function. A message invalid in any locale may lose its accessor
 with a build warning; fix that locale's FTL instead of removing the Rust call.
 For indirect arguments and structured messages, review the
-[known upstream limitations](../errors.md#known-upstream-limitations).
+[known upstream limitations](../errors.md#known-issues).
 Unchecked constructors still skip generated-contract checks.
 
 ## Pass fresh buffers by ownership
@@ -60,8 +56,8 @@ let bytes = std::fs::read(path)?;
 let hud = Hud::new(locale, bytes)?;
 ```
 
-A Vec<u8> or String transfers its allocation. To retain a Vec, use
-`Hud::new(locale, bytes.as_slice())`; a slice is copied into Fluent's owned source.
+A `Vec<u8>` or `String` transfers its allocation. To retain a `Vec<u8>`, use
+`Hud::new(locale, bytes.as_slice())`. Fluent copies the slice into its owned source.
 The former `Hud::new(locale, &bytes)` call with `&Vec<u8>` needs this explicit
 slice conversion. The same rule applies to direct upstream constructors.
 
@@ -81,8 +77,8 @@ public MESSAGE_CONTRACTS without injecting a private forwarding function.
 
 Run the consumer's cargo check --locked and its translation tests. Exercise a
 structured accessor, file/embedded loading, compatible external prose edits and
-rejection of an invalid candidate. The [minimal example](../../examples/minimal)
-contains runnable coverage of generated structured output.
+rejection of an invalid candidate. Run the [inline element example](../../examples/elements/README.md)
+to check the generated `msg_prompt()` result.
 
 ## Check generated names and locale directories
 
@@ -94,6 +90,6 @@ as `.history` are ignored. Symbolic links remain unsupported.
 
 ## Check regional catalogs and external updates
 
-[Review the 0.4.0 catalog changes](migration-0.3.0.md#review-your-catalogs)
+[Review the startup language and catalog changes](migration-0.3.0.md#check-the-startup-language)
 even for a full existing translation tree. Check automatic parents and source
 comments before rebuilding and exporting complete files.

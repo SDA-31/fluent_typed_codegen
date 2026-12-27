@@ -25,12 +25,10 @@ fn known_fields_report_missing_wrong_type_and_empty_separately() {
 		Settings::from_manifest("[package]\nname='example'"),
 		Err(ConfigError::MissingLocalizationTable)
 	));
-	let config = "source-language='en'\ndefault-language='en'\n";
+	let config = "translations-directory='.'\nsource-language='en'\ndefault-language='en'\n";
 	assert!(CatalogConfig::parse(&format!("{config}unknown={{ value=7 }}")).is_ok());
 	assert!(matches!(
-		CatalogConfig::parse(&format!(
-			"{config}translations-directory='.'\nlanguages-directory='.'"
-		)),
+		CatalogConfig::parse(&format!("{config}languages-directory='.'")),
 		Err(ConfigError::ConflictingDirectories)
 	));
 }
@@ -135,7 +133,11 @@ fn build_configuration_failure_has_file_context_and_typed_cause() {
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let path = fixture.0.join("data/strings/localization.toml");
-	fs::write(&path, "source-language=7\ndefault-language='fr'").unwrap();
+	fs::write(
+		&path,
+		"translations-directory='.'\nsource-language=7\ndefault-language='fr'",
+	)
+	.unwrap();
 	let error = generate(&fixture.0, &fixture.0.join("generated"), &settings).unwrap_err();
 
 	assert!(

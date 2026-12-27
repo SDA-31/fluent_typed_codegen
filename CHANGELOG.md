@@ -13,8 +13,9 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 - Regional translations can override individual messages and terms. A locale
   declared in TOML can inherit a whole module without a local file.
-- Source-language `@translate`, `@localeFilterType` and `@localeFilterList`
-  directives let translators keep selected entries in the original language.
+- Source-language comments can combine `@translate=yes` or `@translate=no`
+  with `@localeFilterType` and `@localeFilterList` to
+  [keep the original in selected locales](docs/translation-rules.md#choose-languages).
 - Grouped build diagnostics expose individual input errors through
   `BuildError::Validation` and `CatalogReport::causes()`.
 - The host `check` and `export` APIs and experimental `cargo fluent-codegen`
@@ -25,12 +26,21 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 ### Changed
 
+- **Breaking** — generated `Locale::default()` now selects the
+  [startup language](docs/migrations/migration-0.3.0.md#check-the-startup-language)
+  configured at build time. `SOURCE_LANGUAGE` still identifies the language
+  that defines the typed API.
 - **Breaking** — automatic parent selection now resolves some omissions that
   used to fail. Use `inheritance = "root"` for an independent locale. Locale
   tables and translation directives are now interpreted and validated.
 - **Breaking** — stricter validation rejects broken references and cycles in
   unused local terms, colliding message and term names, and translations
   that remove a structured accessor promised by the original.
+- **Breaking** — `localization.toml` now requires `translations-directory`.
+  Rename `languages-directory` to `translations-directory` if you used the old key.
+  Use `translations-directory = "."` for locale folders beside the TOML file.
+- [`default-language`](docs/configuration.md#catalog-settings) is now optional.
+  When omitted, the generator and runtime manifest use `source-language`.
 - Embedded manifests use complete prepared FTL. Package exported modules for
   external loading when using partial sources. Runtime constructors continue
   to accept complete modules without loading parents.
@@ -163,10 +173,10 @@ this release does not introduce automatic fallback or caching.
   `examples/minimal/tests/`, keeping the runnable example focused on API usage.
 
 This documentation release changes no public API or parsing behavior.
-Earlier releases predate this changelog; their source is retained in Git tags.
+Earlier releases predate this changelog.
 
 [0.3.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.1.4...v0.2.0
-[0.1.4]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.1.3...v0.1.4
+[0.2.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/2920a0a7dd214cb1027e6e905974f2d5c3d79013...dd942499e953f28722e7dd9186555a56121064d7
+[0.1.4]: https://github.com/SDA-31/fluent_typed_codegen/compare/2c16cd6b05150a552661419ec9771ec3fc0e36a3...2920a0a7dd214cb1027e6e905974f2d5c3d79013

@@ -1,76 +1,64 @@
-//! Generate typed Rust translation APIs from modular Fluent catalogs.
+//! Generate typed Rust methods from Fluent translation files.
 //!
-//! See the
-//! [setup guide](https://github.com/SDA-31/fluent_typed_codegen/tree/main#setup)
-//! for installation, and the
+//! A `greeting` message in `presentation/hud.ftl` becomes a method on
+//! the generated `Hud` type. Rust checks calls like `hud.msg_greeting("Ada")`.
+//! [fluent-typed](https://docs.rs/fluent-typed/0.10.1/fluent_typed/) formats the message.
+//!
+//! [Get Started](#get-started) · [Features](#features) ·
+//! [Examples](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/README.md#run-an-example) ·
 //! [Migration Guide](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/migrations/README.md)
-//! to choose the upgrade path from your current version.
 //!
-//! Language directories are discovered automatically. FTL file paths become
-//! named Rust types, and message parameters become typed accessor arguments.
+//! # Get Started
 //!
-//! Built on [fluent-typed](https://docs.rs/fluent-typed/0.10.1/fluent_typed/), which
-//! generates the typed message accessors and provides Fluent formatting. This crate
-//! adds module discovery and a typed translation tree around that foundation.
-//! Applications choose their own resource loading, active language and presentation layer.
+//! Start with a binary package on Rust 1.95 or newer.
+//! The [minimal application](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
+//! embeds English and Spanish translations and prints `Hello, Ada!`.
 //!
-//! # Feature selection
+//! ## 1. Cargo.toml
 //!
-//! - **`build` (default):** discovery, schema validation, source generation and
-//!   the `Extension` API for custom integrations. Enable in build-dependencies.
-//! - **`runtime`:** [`translations!`] with re-exported `fluent_typed` 0.10.1 and
-//!   `fluent_syntax` 0.12.0. Enable in normal dependencies with defaults disabled.
-//!   Their versions are pinned by this crate; no direct Fluent dependencies are needed.
-//! - **`cli`:** host-side `build` and the experimental `cargo-fluent-codegen` binary.
-//! - **`manifest`:** optional TOML parsing and file-manifest factory.
-//! - **No default features:** std-only source contracts, with no dependencies.
-//!   Declaring translations requires `runtime`; `build` includes it on the host.
-//!
-//! Cargo resolver 2/3 keeps the build and normal feature contexts separate.
-//! See the [dependency setup](https://github.com/SDA-31/fluent_typed_codegen/tree/main#setup)
-//! for the build and runtime dependency declarations.
-//!
-//! # Configure the consuming package
-//!
-//! Create an edition 2024 application beside the `fluent_typed_codegen` 0.4.0
-//! checkout. Use Rust 1.95 or newer. Add these sections to Cargo.toml, adjusting
-//! the local patch path as needed. Workspace patches belong in the workspace root.
+//! Add these entries to your application's `Cargo.toml`.
 //!
 //! ```toml
-//! [build-dependencies]
-//! fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
-//!
-//! [dependencies]
-//! fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }
-//!
 //! [package.metadata.localization]
 //! catalog = "assets/localizations/localization.toml"
 //!
-//! [patch.crates-io]
-//! fluent_typed_codegen = { path = "../fluent_typed_codegen" }
+//! [dependencies.fluent_typed_codegen]
+//! version = "0.4.0"
+//! default-features = false
+//! features = ["runtime"]
+//!
+//! [build-dependencies.fluent_typed_codegen]
+//! version = "0.4.0"
+//! default-features = false
+//! features = ["build"]
 //! ```
 //!
-//! Keep generation explicit in `build.rs` beside Cargo.toml.
+//! ## 2. build.rs
 //!
-//! ```ignore
+//! Create `build.rs` beside `Cargo.toml`. Cargo runs it to check the catalogs
+//! and write the Rust code to `OUT_DIR`.
+//!
+#![cfg_attr(feature = "build", doc = "```no_run")]
+#![cfg_attr(not(feature = "build"), doc = "```ignore")]
 //! fn main() -> std::process::ExitCode {
 //!     fluent_typed_codegen::build()
 //! }
 //! ```
 //!
-//! # Add translations
+//! ## 3. Translation files
 //!
-//! Create `assets/localizations/localization.toml` at the package-relative
-//! `catalog` path. Its translation directory is relative to this TOML file.
+//! Create these three files relative to `Cargo.toml`.
+//! The dot tells the generator to look for language directories
+//! beside `localization.toml`.
+//!
+//! **`assets/localizations/localization.toml`**
 //!
 //! ```toml
-//! translations-directory = "translations"
+//! translations-directory = "."
 //! source-language = "en"
-//! default-language = "en"
 //! ```
 //!
-//! In `assets/localizations/translations/en/presentation/hud.ftl`, supply
-//! argument annotations in the source language.
+//! **`assets/localizations/en/presentation/hud.ftl`**
 //!
 //! ```ftl
 //! title = Dashboard
@@ -78,137 +66,112 @@
 //! greeting = Hello, { $name }!
 //! ```
 //!
-//! Put the Spanish translation in `assets/localizations/translations/es/presentation/hud.ftl`.
+//! **`assets/localizations/es/presentation/hud.ftl`**
 //!
 //! ```ftl
 //! title = Panel
 //! greeting = ¡Hola, { $name }!
 //! ```
 //!
-//! # Use the generated API
+//! The generator discovers languages from the directories. Annotate arguments
+//! in the source language. Here, the `$name` comment defines the argument
+//! for `msg_greeting` in both languages.
 //!
-//! In `src/main.rs`, include the output and embed the prepared files.
+//! ## 4. src/main.rs
+//!
+//! [`translations!`] includes the generated API. `embed_manifest!()` embeds the
+//! prepared files. `from_manifest` loads the chosen language.
 //!
 //! ```ignore
 //! fluent_typed_codegen::translations!(pub mod texts);
 //!
 //! fn main() -> Result<(), texts::LoadError> {
 //!     let manifest = texts::embed_manifest!();
-//!     let translations = texts::Translations::from_manifest(texts::Locale::En, &manifest)?;
-//!     println!("{}", translations.presentation().hud().msg_greeting("Ada"));
+//!     let locale = texts::Locale::default();
+//!     let texts = texts::Translations::from_manifest(locale, &manifest)?;
+//!     let hud = texts.presentation().hud();
+//!
+//!     println!("{}", hud.msg_greeting("Ada"));
 //!     Ok(())
 //! }
 //! ```
 //!
-//! Run `cargo run` to print the greeting. `cargo check` also regenerates for IDE
-//! indexing. The [runnable Rust example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
-//! shows additional typed calls. The same key can have different argument types
-//! in different modules.
+//! Run `cargo run`. To print `¡Hola, Ada!`, add `default-language = "es"`
+//! to `localization.toml` and run again. `Locale::default()` uses this setting
+//! at build time and falls back to `source-language` when you omit it.
+//! Run `cargo check` to refresh editor completions.
 //!
-//! # Regional translations
+//! # Features
 //!
-//! The generator discovers locales from directories and `[locales.<tag>]` tables.
-//! Append `[locales.es-MX]` with `parent = "es"` to the TOML above to add Mexican
-//! Spanish. Supply local overrides as needed. A message replaces its parent
-//! value and all attributes together. `default-language` is startup metadata.
-//! `Locale::default()` identifies the source language.
+//! | Feature | When to enable it |
+//! | --- | --- |
+//! | `build` (default) | In `[build-dependencies]` for `build.rs`, or in a tool that generates Rust code. |
+//! | `runtime` | In `[dependencies]` for [`translations!`]. Includes the matching Fluent libraries. |
+//! | `manifest` | To read `localization.toml` at runtime with `LocalizationManifest::from_file` or `parse`. |
+//! | `cli` | To build the experimental [Cargo command](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md). Enables `build`. |
 //!
-//! The [regional menu walkthrough](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md#prepare-a-regional-menu)
-//! covers automatic parents, `@translate`, `@localeFilterType`, `@localeFilterList`
-//! and the experimental `cargo fluent-codegen` command. Use `check` to inspect
-//! the source tree and `export` to write complete modules for external loading.
-//! No runtime parent lookup is needed. Review the
-//! [known upstream limitations](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-upstream-limitations)
-//! before using structured messages.
+//! With all features disabled, [`CatalogConfig`] and [`LocalizationManifest`]
+//! use only the standard library. Cargo resolver 2 or 3 keeps the build
+//! script's features separate from the application's features.
 //!
-//! # Output and checked loading
+//! # Load translations
 //!
-//! Cargo entrypoints emit Rust, per-module FTL and source metadata into `OUT_DIR`.
-//! Keep that output under target/ and out of source control. `generate` also
-//! accepts an explicit tool-owned output directory for custom build frontends.
-//! Failed generation can leave partial output; always propagate build errors.
+//! - **Embedded files.** Use [`translations!`] to declare the module.
+//!   Choose the entire catalog or [embed one module](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#embed-one-module).
+//! - **External files.** A [`LocalizationManifest`] describes the source.
+//!   [Load a single module](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#read-files-through-a-manifest)
+//!   or pass [bytes from an archive](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
+//! - **Updates.** Validate replacement text before switching catalogs.
+//!   Changes to languages, module paths or typed arguments require regeneration.
+//!   See the [generated API](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md).
 //!
-//! Generated leaves expose checked `new(locale, bytes)`, safe `new_unchecked`,
-//! and standalone `validate`. Constructors take `Into<Vec<u8>>`: owned buffers
-//! are moved and slices are copied.
-//! `Translations::from_modules` validates and parses caller-supplied FTL strings before
-//! returning a snapshot. Compatible prose edits can be loaded without rebuilding;
-//! changes to the schema or language/module inventory require regeneration.
-//! These runtime methods perform no filesystem reads. File loading and replacing
-//! snapshots are caller-controlled, not a filesystem watcher.
-//! Sources can come from decoded archive entries or any application-owned buffers;
-//! module keys remain paths below the locale directory, not storage URLs. The
-//! returned snapshot retains no input borrows. Read a coherent revision before
-//! parsing and replace application state only after validation succeeds. Archive
-//! I/O and pack installation remain application choices; there is no implicit fallback.
-//! Generated `from_manifest` constructors read files through a
-//! [`LocalizationManifest`] contract, while
-//! `texts::embed_manifest!()` includes complete, prepared FTL modules.
-//! Without that macro invocation, generated APIs contain no FTL payload.
-//! The embedded macro is crate-local. It accepts only an empty invocation for the
-//! complete tree or a block of named manifest constants for selected scopes.
-//! Ordinary catalog imports and aliases remain unrestricted.
-//! Unselected FTL is not included even in unoptimized builds without LTO or stripping.
+//! # Translation guides
 //!
-//! Named embedded manifests use selectors relative to this translation tree:
+//! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md#catalog-settings)
+//!   and [locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
+//!   explain how to override just the regional differences.
+//! - Keep the original with [`@translate=no`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#keep-the-original).
+//!   Limit the rule to selected languages with [`@localeFilterType`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefiltertype)
+//!   and [`@localeFilterList`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefilterlist).
+//! - For control over rounding and digit grouping, it's recommended to
+//!   [format numbers before translation](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/formatting.md).
+//!   You can also pass numbers directly. See the
+//!   [ICU4X example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/icu).
 //!
-//! ```ignore
-//! texts::embed_manifest! {
-//!     pub const HUD = presentation::Hud;
-//!     const COMPLETE = Translations;
-//! }
+//! # Known issues
 //!
-//! use texts::presentation::Hud as Interface;
-//! let hud: Interface = Interface::from_manifest(texts::Locale::En, &HUD)?;
-//! ```
+//! Two limitations of `fluent-typed` 0.10.1 affect generated methods.
 //!
-//! These constants have type [`LocalizationManifest`]. They contain source bytes,
-//! not parsed catalogs. A private localization module can export its constants and
-//! catalog aliases without exposing its generated tree. Selectors are generated
-//! schema paths, independent of application imports; strings and type aliases are
-//! rejected as selectors. Attributes such as `#[cfg(...)]` apply to each declaration.
-//! Reading bytes borrows the selected static data; [`LocalizationManifest::config`]
-//! initializes shared metadata on first access. Bind `let manifest = &MENU;` before
-//! retaining a borrow of that metadata. Fluent parsing happens in `from_manifest`.
+//! - An `(Element)` inside a select branch can panic during formatting
+//!   even after validation succeeds.
+//! - An argument used only through a message reference can leave the
+//!   caller without a generated method.
 //!
-//! See the [complete loading recipes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/loading.md)
-//! for bytes, files, embedding, all languages and explicit module lifetimes.
-//!
-//! # Numbers, plural selection and presentation
-//!
-//! Native Fluent numeric selectors remain available; this generator does not
-//! replace upstream argument types or select-expression behavior. For numbers,
-//! percentages, currencies and dates, it's recommended to use dedicated
-//! [ICU](https://unicode-org.github.io/icu/userguide/format_parse/) or
-//! [ICU4X](https://docs.rs/icu/) formatters. Formatting policies and component
-//! stability belong to the application.
-//! For decimal text, use [DecimalFormatter](https://docs.rs/icu_decimal/latest/icu_decimal/struct.DecimalFormatter.html).
-//! If grammar must follow visible precision, pass the same prepared Decimal to
-//! [PluralRules](https://docs.rs/icu_plurals/latest/icu_plurals/struct.PluralRules.html).
-//! Annotate the displayed text and category keyword as `(String)` in source FTL.
-//! The [runnable example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal)
-//! uses ICU formatters directly. The host's ICU4X locale fallback data serves
-//! parent selection. Respect ICU's operand limits for arbitrary-precision input.
-//! A [compact ICU walkthrough](https://github.com/SDA-31/fluent_typed_codegen/tree/main#icu-example)
-//! shows reusable formatters and a numeric input. Catalogs and formatters can be
-//! kept in application state; the application decides when to recompute strings
-//! and how to use the result.
-//!
-//! String categories match literal Fluent keys such as `[one]`; unmatched strings
-//! select the starred default. Numeric exact matches such as `[1]` still require
-//! a numeric selector. Keep number formatting aligned with the snapshot's locale.
-//! Number formatting and Fluent interpolation isolation do not implement RTL
-//! layout, glyph shaping or fonts; those belong to the application's renderer.
-//!
-//! # Custom integrations
-//!
-//! With `build`, `Extension` adds an entrypoint decorated with typed Rust syntax,
-//! while preserving the plain generated API. It can add attributes, imports or
-//! application-specific registration code. See the
-//! [extension guide](https://github.com/SDA-31/fluent_typed_codegen/tree/main#framework-extensions)
-//! for its syntax hooks and consumer-compilation requirements.
-//! Repository links follow main; this API reference describes the viewed version.
-#![cfg_attr(feature = "build", doc = include_str!("../docs/errors.md"))]
+//! See [examples and workarounds](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-issues).
+#![cfg_attr(
+	feature = "build",
+	doc = r#"
+# Build tools
+
+Choose the entry point that fits your build.
+
+| Task | API |
+| --- | --- |
+| Generate from `build.rs` | Return [`build()`] from `main` to print diagnostics and set the exit code. |
+| Handle errors yourself | Call [`from_cargo()`] and match [`BuildError`]. |
+| Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
+| Add framework code | Implement [`Extension`] and call [`build_with()`], [`from_cargo_with()`] or [`generate_with()`]. |
+| Validate translations | Call [`check()`] for the whole catalog or a specific locale and module. |
+| Prepare files for delivery | Call [`export()`] to write complete FTL files to a new or empty directory. |
+
+Both [`check()`] and [`export()`] can return `Ok` with an invalid report.
+Check [`CatalogReport::is_valid`] before using the output.
+See [typed errors](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#typed-errors)
+and [build configuration](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/build.md).
+"#
+)]
+// Keep the error guide's examples under test without appending the guide to the crate page.
+#![cfg_attr(all(feature = "build", doctest), doc = include_str!("../docs/errors.md"))]
 #![warn(missing_docs)]
 mod macros;
 mod manifest;

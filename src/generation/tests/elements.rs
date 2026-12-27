@@ -69,11 +69,11 @@ fn consumer() -> Fixture {
 name = "element-consumer"
 version = "0.0.0"
 edition = "2024"
+[package.metadata.localization]
+catalog = "localization.toml"
 [workspace]
 [features]
 indirect = []
-[package.metadata.localization]
-catalog = "localization.toml"
 [dependencies]
 l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-features = false, features = ["runtime"] }}
 [build-dependencies]

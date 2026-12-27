@@ -39,6 +39,44 @@ fn run(root: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
+fn directory_diagnostics_explain_how_to_fix_the_catalog() {
+	let directory = tempfile::tempdir().unwrap();
+	let root = directory.path();
+	let catalog = root.join("localization.toml");
+
+	fs::create_dir(root.join("en")).unwrap();
+	fs::write(root.join("en/menu.ftl"), "play = Play\n").unwrap();
+	fs::write(&catalog, "source-language = 'en'\n").unwrap();
+
+	let output = run(root, &[]);
+	let error = String::from_utf8_lossy(&output.stderr);
+
+	assert!(!output.status.success());
+	assert!(error.contains("translations-directory = \".\""), "{error}");
+
+	fs::write(
+		&catalog,
+		"languages-directory = '.'\nsource-language = 'en'\n",
+	)
+	.unwrap();
+	let output = run(root, &[]);
+	let error = String::from_utf8_lossy(&output.stderr);
+
+	assert!(!output.status.success());
+	assert!(
+		error.contains("rename `languages-directory` to `translations-directory`"),
+		"{error}"
+	);
+
+	fs::write(
+		&catalog,
+		"translations-directory = '.'\nsource-language = 'en'\n",
+	)
+	.unwrap();
+	assert!(run(root, &[]).status.success());
+}
+
+#[test]
 fn direct_checks_need_no_cargo_and_never_replace_sources_or_a_previous_delivery() {
 	let directory = tempfile::tempdir().unwrap();
 	let root = directory.path();

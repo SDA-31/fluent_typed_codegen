@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
-const SETTINGS: &str = "source-language = 'en'\ndefault-language = 'en'\ntranslations-directory = 'ftl'\n[locales.ru-KZ]\n";
+const SETTINGS: &str = "source-language = 'en'\ntranslations-directory = 'ftl'\n[locales.ru-KZ]\n";
 const SOURCE: &str = "play = Play\n    .tooltip = Start\nquit = Quit\n";
 const TRANSLATION: &str = "play = Играть\n    .tooltip = Начать\nquit = Выйти\n";
 const MENU: &str = "ui/menu.ftl";

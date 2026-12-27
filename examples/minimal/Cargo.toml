@@ -11,10 +11,7 @@ publish = false
 catalog = "assets/localizations/localization.toml"
 
 [dependencies]
-l10n = { package = "fluent_typed_codegen", path = "../..", default-features = false, features = ["runtime"] }
-icu_decimal = { version = "2.3", features = ["alloc"] }
-icu_locale_core = "2.3"
-icu_plurals = "2.3"
+fluent_typed_codegen = { path = "../..", default-features = false, features = ["runtime"] }
 
 [build-dependencies]
-l10n = { package = "fluent_typed_codegen", path = "../..", default-features = false, features = ["build"] }
+fluent_typed_codegen = { path = "../..", default-features = false, features = ["build"] }

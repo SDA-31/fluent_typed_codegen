@@ -1,0 +1,214 @@
+# Build configuration and extensions
+
+Start with the [application setup](../README.md#get-started). Use this reference
+to choose Cargo features, inspect generated files or integrate a framework.
+
+- [Features and dependency boundaries](#features-and-dependency-boundaries)
+- [Use a local checkout](#use-a-local-checkout)
+- [Outputs and indexing](#outputs-and-indexing)
+- [Framework extensions](#framework-extensions)
+- [Custom build tooling](#custom-build-tooling)
+- [Local API reference](#local-api-reference)
+- [Continuous integration](#continuous-integration)
+
+## Features and dependency boundaries
+
+| Feature selection | API and dependencies |
+| --- | --- |
+| `build` (default) | Discovery, validation, generation and the typed extension API. Use in build-dependencies. |
+| `cli` | Enables `build` and the [experimental `cargo-fluent-codegen` executable](cli.md). |
+| `runtime` | `translations!` and re-exported fluent-typed 0.10.1 / fluent-syntax 0.12.0, with versions pinned by this crate. Use in normal dependencies with defaults disabled. |
+| `default-features = false`, no features | Manifest contracts using only the Rust standard library. |
+| `manifest` | Runtime TOML parsing and `LocalizationManifest::from_file` / `parse` without generator or Fluent dependencies. |
+
+The macro declares a module, imports this crate's `fluent_typed` and
+`fluent_syntax` re-exports, and includes Cargo output. No direct Fluent
+dependencies are needed. Their exact versions are selected together with the
+generator and updated in generator releases. If you rename the dependency to
+`l10n` in both Cargo sections, call `l10n::build()` and `l10n::translations!`.
+The macro accepts module attributes, any Rust visibility and an optional
+trailing semicolon inside the invocation.
+
+Use Cargo resolver 2 or 3 (edition 2024 selects 3 unless a workspace overrides it)
+to separate build and normal feature contexts. The normal instance enables only
+`runtime`. Generator and extension APIs stay behind the host's `build` feature. A
+workspace-wide all-features build may enable them in normal targets. Verify
+runtime isolation with an isolated consumer graph.
+
+Manual inclusion supports custom frontend layouts. With `runtime` enabled,
+import `fluent_typed_codegen::{fluent_typed, fluent_syntax}` and
+`fluent_typed_codegen as __fluent_codegen` inside the generated module, then
+include `concat!(env!("OUT_DIR"), "/translations.rs")`. See the
+[manual module declaration](migrations/migration-0.1.4.md#4-update-metadata-and-custom-integrations).
+Framework bridges may
+re-export the support crate and Fluent libraries under those aliases.
+
+## Use a local checkout
+
+To test a local copy of the generator, keep the dependency entries from
+[Get Started](../README.md#get-started). Add this override to the application's
+`Cargo.toml`, or to the workspace root manifest if the application is a member.
+Adjust the path relative to that manifest.
+
+```toml
+[patch.crates-io]
+fluent_typed_codegen = { path = "../fluent_typed_codegen" }
+```
+
+The checkout's version must match both dependency requirements. Run
+`cargo tree --edges normal,build` to check which source Cargo selected.
+
+## Outputs and indexing
+
+Cargo places the generated files in `OUT_DIR` for the selected profile and target.
+
+| Output | Purpose |
+| --- | --- |
+| `translations.rs` | `Translations`, `Locale`, groups and file types. |
+| `locale_modules.rs` | Build-validated locale/path metadata, with no FTL payload. |
+| `validation.rs` | Private checked-loading contract shared with build-time validation. |
+| `modules/<FTL path without extension>/translations.{rs,ftl}` | Upstream API and bundle for each file. |
+| `prepared/<locale>/<module path>` | Complete FTL used for embedding and generation. |
+| `inputs/<inventory hash>/` | Persistent staging inputs for Cargo reruns. |
+| `.fluent-typed-codegen.json` | Private record of direct parents and generated files from the last successful run. |
+
+There is no combined root `translations.ftl`. Cargo tracks the catalog,
+locale directories and original FTL. Editing a parent can change several
+prepared locales. Generation skips writes when bytes match and removes
+obsolete prepared, staged and per-module files it can identify from its
+previous successful run. Use a dedicated output directory. A failed build
+can leave partial output, so always propagate build errors.
+
+## Framework extensions
+
+Implement [`Extension`](../src/extension.rs) to generate a second entry point
+with framework traits, attributes or registration code. The plain tree
+stays available.
+
+| Hook or descriptor | Syntax types |
+| --- | --- |
+| `root_imports`, `scope_imports` | `Vec<syn::ItemUse>` |
+| `type_attributes` | `Vec<syn::Attribute>` |
+| `type_declaration` | Annotated `syn::ItemStruct` in, `syn::Item` out |
+| `root_items` | `Vec<syn::Item>` |
+| `Scope` | `type_path`, typed `accessors`, `logical_path`, and optional leaf `module_path` |
+
+In the [Get Started](../README.md#get-started) application, replace `build.rs`
+with this example. It generates `adapter.rs` alongside `translations.rs`.
+Use the generator's `syn` re-export for matching syntax types and `parse_quote!`.
+
+```rust
+use fluent_typed_codegen::{Extension, Scope, syn::{Attribute, Item, parse_quote}};
+
+struct Adapter;
+
+impl Extension for Adapter {
+    fn filename(&self) -> &str {
+        "adapter.rs"
+    }
+
+    fn type_attributes(&self) -> Vec<Attribute> {
+        vec![parse_quote!(#[allow(dead_code)])]
+    }
+
+    fn root_items(&self, scopes: &[Scope]) -> Vec<Item> {
+        let count = scopes.len();
+
+        vec![parse_quote!(pub const SCOPE_COUNT: usize = #count;)]
+    }
+}
+
+fn main() -> std::process::ExitCode {
+    fluent_typed_codegen::build_with(&Adapter)
+}
+```
+
+Run `cargo check` and look for `SCOPE_COUNT` in `OUT_DIR/adapter.rs`.
+The application still includes the plain tree through `translations!`.
+To compile the adapter instead, use the manual module declaration above
+and change `/translations.rs` to `/adapter.rs`.
+For a custom build frontend, use `from_cargo_with` or `generate_with`.
+Scope descriptors follow deterministic preorder. The generator checks
+reserved names before writing files.
+Hooks construct trusted syntax, perform no I/O and own their dependency aliases.
+Output filenames must be direct `.rs` children and cannot overwrite core outputs.
+
+Generated groups expose a hidden `__from_parts(locale, children...)` integration
+hook. It accepts already loaded immediate children, checks their locales and
+assembles a complete scope without copying source buffers or reparsing Fluent.
+
+The default `type_declaration` preserves the struct. A wrapper must preserve its
+name, visibility, fields and attributes. A runtime-owned item macro can handle
+runtime dependency features without moving those decisions into the build script.
+
+Use `quote!` for dynamic syntax. Generated files are parsed by Syn and printed by
+`prettyplease` into the output directory. Handwritten sources stay unchanged. Opaque `Verbatim` nodes are rejected recursively before printing, while
+macro token bodies are left to Rust. Syntax validation does not resolve types or
+imports. Compile a consumer of each extension's emitted API.
+
+## Custom build tooling
+
+If your build tool chooses the output directory, read the package's
+`Cargo.toml` with `Settings::from_manifest` and call
+`generate(package, output, settings)`. Use a dedicated directory under `target/`.
+
+The [generate example](../examples/generate/README.md) uses the minimal
+application's catalogs. It belongs to the generator package and requires
+its default `build` feature. Run it from the generator repository root.
+
+```sh
+cargo run --locked --example generate -- examples/minimal target/generated
+```
+
+To check or export a catalog outside the build script, use the
+[Cargo CLI](cli.md) or call [`check` and `export` from Rust](errors.md#check-a-catalog-from-rust)
+with the `build` feature.
+
+## Local API reference
+
+From the repository root, build and open the API reference for this checkout.
+The `manifest` feature includes the file-loading methods shown on docs.rs.
+
+```sh
+cargo doc --locked --no-deps --features manifest --open
+```
+
+To read it later, open `target/doc/fluent_typed_codegen/index.html`.
+
+## Continuous integration
+
+Run the tests from the repository root.
+
+```sh
+cargo test --locked
+```
+
+The repository tracks `Cargo.lock`. Add `--offline` once dependencies are cached.
+A consuming workspace owns its own lockfile. The
+[runnable examples](README.md#run-an-example) use repository-local paths.
+For a separate application, follow [Get Started](../README.md#get-started).
+
+Multi-file modules use a `mod.rs` facade with named implementation files and a
+local `tests/` directory. Generation scenarios live in `src/generation/tests/`.
+Manifest, configuration, schema and diagnostics tests stay with their modules.
+The [standalone consumer tests](../tests/consumer/catalog.rs) cover renamed
+dependencies, generated types and checked loading across multiple modules.
+Run them with `cargo test --locked --manifest-path tests/consumer/Cargo.toml`.
+
+The [CI workflow](../.github/workflows/ci.yml) runs on pushes to `main`, tag
+pushes, pull requests and manual dispatch. The workflow skips changes limited
+to `CHANGELOG.md` on `main` and pull requests. Tag pushes and manual runs
+always trigger checks.
+
+- Generator/manifest tests, doctests, runtime and macro-only dependency isolation, optional
+  parser-only builds, opt-in embedding compilation and the generated consumer on Linux, Windows and macOS with stable Rust.
+- The same test suite on Linux with the declared minimum Rust 1.95.0.
+- Formatting, Clippy with warnings denied, Rustdoc with build/runtime/std-only features and
+  compilation of the packaged archive on Linux.
+
+CI checks nested examples explicitly and uses the tracked standalone lockfiles
+with `--locked`. No enclosing application is needed. All platforms exercise
+spaced paths, and Unix also covers quoted paths.
+
+Actions are pinned to commit SHAs with `contents: read` permission and no retained
+checkout credentials. Publishing to crates.io is a separate manual step.

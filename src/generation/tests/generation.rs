@@ -483,7 +483,7 @@ fn rejects_missing_invalid_and_empty_configuration_files() {
 			.contains("localization.toml")
 	);
 
-	for invalid in ["", "catalog", "languages-directory = 7"] {
+	for invalid in ["", "catalog", "translations-directory = 7"] {
 		fixture.write("data/strings/localization.toml", invalid);
 		assert!(generate(&fixture.0, &output, &settings).is_err());
 	}
