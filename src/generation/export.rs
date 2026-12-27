@@ -3,11 +3,37 @@ use super::{check::verified, outcome::CatalogReport};
 use crate::{BuildError, build_io};
 use std::path::{Path, PathBuf};
 
-/// Export all validated modules to a new or empty directory, preserving locale and path.
+/// Write complete FTL files for every locale to a new or empty directory.
+///
+/// Pass the path to `localization.toml`. The exported tree keeps the locale
+/// and module paths, such as `es/presentation/hud.ftl`. Use [`check()`](crate::check)
+/// to validate without writing a delivery.
+///
+/// # Example
+///
+/// ```no_run
+/// use fluent_typed_codegen::export;
+/// use std::path::Path;
+///
+/// fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let catalog = Path::new("assets/localizations/localization.toml");
+///     let report = export(catalog, Path::new("delivery/ftl"))?;
+///
+///     if !report.is_valid() {
+///         eprint!("{}", report.render("check", None));
+///         return Err("export skipped".into());
+///     }
+///
+///     Ok(())
+/// }
+/// ```
 ///
 /// # Errors
-/// Rejects ambiguous or unsafe locations and I/O failures. An invalid report leaves
-/// the destination untouched. Discard a partial delivery after a write error.
+///
+/// If [`CatalogReport::is_valid`] returns `false`, the destination stays untouched.
+/// A nonempty destination, overlap with the input directory or `OUT_DIR`,
+/// or an I/O failure can return [`BuildError`]. Discard partial output
+/// after a write failure.
 pub fn export(catalog: &Path, destination: &Path) -> Result<CatalogReport, BuildError> {
 	let sources = verified(catalog, None, None)?;
 	if !sources.report.is_valid() {

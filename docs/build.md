@@ -8,6 +8,7 @@ to choose Cargo features, inspect generated files or integrate a framework.
 - [Outputs and indexing](#outputs-and-indexing)
 - [Framework extensions](#framework-extensions)
 - [Custom build tooling](#custom-build-tooling)
+- [Local API reference](#local-api-reference)
 - [Continuous integration](#continuous-integration)
 
 ## Features and dependency boundaries
@@ -152,7 +153,8 @@ If your build tool chooses the output directory, read the package's
 `generate(package, output, settings)`. Use a dedicated directory under `target/`.
 
 The [generate example](../examples/generate/README.md) uses the minimal
-application's catalogs. Run it from the generator repository root.
+application's catalogs. It belongs to the generator package and requires
+its default `build` feature. Run it from the generator repository root.
 
 ```sh
 cargo run --locked --example generate -- examples/minimal target/generated
@@ -162,13 +164,23 @@ To check or export a catalog outside the build script, use the
 [Cargo CLI](cli.md) or call [`check` and `export` from Rust](errors.md#check-a-catalog-from-rust)
 with the `build` feature.
 
+## Local API reference
+
+From the repository root, build and open the API reference for this checkout.
+The `manifest` feature includes the file-loading methods shown on docs.rs.
+
+```sh
+cargo doc --locked --no-deps --features manifest --open
+```
+
+To read it later, open `target/doc/fluent_typed_codegen/index.html`.
+
 ## Continuous integration
 
-Run the tests and build the API reference locally from the repository root.
+Run the tests from the repository root.
 
 ```sh
 cargo test --locked
-cargo doc --locked --no-deps
 ```
 
 The repository tracks `Cargo.lock`. Add `--offline` once dependencies are cached.

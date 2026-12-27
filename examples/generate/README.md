@@ -5,6 +5,19 @@ generator from your own build tool. For an application built with Cargo,
 follow the [minimal example](../minimal/README.md). Its
 [`build.rs`](../minimal/build.rs) lets Cargo choose the output directory.
 
+## How the example is built
+
+The generator's [Cargo.toml](../../Cargo.toml) registers [main.rs](main.rs)
+as the `generate` example. It requires the `build` feature, which is enabled
+by default. Keeping the file in the generator package lets Rustdoc include
+the same source in the [API reference](../../docs/build.md#local-api-reference)
+for `generate()`. Cargo excludes packages with their own `Cargo.toml` from
+the published archive.
+
+The other examples are applications with their own manifests and build
+scripts. If you write a standalone tool like this one, enable `build` in
+your tool's `[dependencies]` so its `main` can call `generate()`.
+
 ## Run the example
 
 From the generator repository root, run the generator on the minimal

@@ -29,7 +29,12 @@ pub(crate) struct Decision {
 	pub copy: Option<String>,
 }
 
-/// Results of inspecting a catalog, including partial diagnostics when validation fails.
+/// Validation results for the requested locales and modules.
+///
+/// Both [`check()`](crate::check) and [`export()`](crate::export) return a report
+/// when they can describe errors in the translations. Use [`Self::is_valid`]
+/// to decide whether to proceed. [`Self::render`] includes grouped diagnostics,
+/// and [`Self::causes`] exposes the original input errors when available.
 #[derive(Debug, Default)]
 pub struct CatalogReport {
 	pub(crate) causes: Vec<crate::BuildError>,
@@ -59,7 +64,18 @@ impl CatalogReport {
 			.insert(target.to_owned());
 	}
 
-	/// Describe a check, tree, origins, copies or summary. A key filters exact FTL identifiers.
+	/// Format the report as text.
+	///
+	/// | `view` | What it shows |
+	/// | --- | --- |
+	/// | `"check"` | Diagnostics and affected locales. |
+	/// | `"tree"` or `"origins"` | Parent links and the source of each entry. |
+	/// | `"copies"` | Repeated translations and locales that inherit them. |
+	/// | `"summary"` | Counts for the selected catalog. |
+	///
+	/// For `"tree"`, `"origins"` and `"copies"`, pass an exact Fluent
+	/// identifier as `key` to narrow the display. The validation scope stays
+	/// the same.
 	pub fn render(&self, view: &str, key: Option<&str>) -> String {
 		let mut output = format!("locales: {}\n", self.locales.join(", "));
 

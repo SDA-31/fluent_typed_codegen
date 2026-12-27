@@ -16,18 +16,18 @@ pub struct Scope {
 	pub module_path: Option<String>,
 }
 
-/// Syntax-level extension for a consuming framework's generated entrypoint.
+/// Generate a second Rust module for a framework integration.
 ///
-/// The generator always emits its plain `translations.rs`. An extension adds one
-/// independently rendered facade sharing the same upstream modules and contracts.
-/// Hooks return Rust syntax nodes, not source strings or user-supplied FTL.
-/// Use the re-exported [`syn::parse_quote!`] to construct them. Hooks must not
-/// perform I/O. The generated file is syntax-checked before writing; type/name
-/// resolution still happens when the consuming crate compiles it.
-/// Opaque `Verbatim` syntax nodes are rejected; macro bodies remain opaque tokens.
-/// Panics in hooks are not caught or converted into generation diagnostics.
-/// Resource registration, framework traits and dependency aliases belong here,
-/// not in the generator. The host must arrange the dependencies named by its hooks.
+/// Call [`build_with`](crate::build_with) from `build.rs` or
+/// [`generate_with`](crate::generate_with) from a tool. Both keep the
+/// plain `translations.rs` and add the file named by [`Self::filename`].
+/// The two modules use the same translation data.
+///
+/// # Example
+///
+/// This adapter adds a constant to `adapter.rs` with the number of generated
+/// scopes. Each [`Scope`] represents the root, a group or a file.
+/// Use the re-exported [`syn::parse_quote!`] to construct syntax nodes.
 ///
 /// ```
 /// use fluent_typed_codegen::{Extension, Scope, syn::{Attribute, Item, parse_quote}};
@@ -51,7 +51,15 @@ pub struct Scope {
 /// }
 /// ```
 ///
-/// Source strings cannot be passed in place of attributes:
+/// # Hook requirements
+///
+/// Hooks return typed syntax nodes. Leave file access to the generator and
+/// provide any dependencies the generated code uses in the consuming crate.
+/// The generator validates syntax and rejects opaque `Verbatim` nodes.
+/// Compile the application to check names, types and macro bodies.
+/// A panic in a hook propagates to the caller.
+///
+/// Passing a string in place of an attribute fails at compile time.
 ///
 /// ```compile_fail
 /// use fluent_typed_codegen::syn::Attribute;

@@ -9,11 +9,39 @@ use crate::{
 };
 use std::path::Path;
 
-/// Check an explicit TOML, optionally restricting validation to a locale and one module.
-/// Inspect the returned report with [CatalogReport::is_valid] before using the result.
+/// Validate a whole catalog or a selected locale and module.
+///
+/// Pass the path to `localization.toml`. Use `None` for both filters to check
+/// everything before delivery. A locale filter also checks its dependencies.
+/// A module path starts below the language directory, such as `presentation/hud.ftl`.
+///
+/// # Example
+///
+/// Find out where the Spanish greeting comes from. Always inspect
+/// [`CatalogReport::is_valid`] even when `check` returns `Ok`.
+///
+/// ```no_run
+/// use fluent_typed_codegen::check;
+/// use std::path::Path;
+///
+/// fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let catalog = Path::new("assets/localizations/localization.toml");
+///     let report = check(catalog, Some("es"), Some("presentation/hud.ftl"))?;
+///
+///     print!("{}", report.render("origins", Some("greeting")));
+///     if !report.is_valid() {
+///         return Err("invalid translations".into());
+///     }
+///
+///     Ok(())
+/// }
+/// ```
 ///
 /// # Errors
-/// Returns an error for an unreadable inventory, invalid scope or failed validation tool.
+///
+/// Returns [`BuildError`] if the catalog cannot be inspected, the requested
+/// scope is invalid or a generation step fails. An invalid report can describe
+/// several translation errors at once.
 pub fn check(
 	catalog: &Path,
 	locale: Option<&str>,

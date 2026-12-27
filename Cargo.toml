@@ -12,6 +12,9 @@ categories = ["internationalization", "localization"]
 license = "MIT"
 publish = ["crates-io"]
 
+[package.metadata.docs.rs]
+features = ["manifest"]
+
 [features]
 default = ["build"]
 manifest = ["dep:toml_edit"]

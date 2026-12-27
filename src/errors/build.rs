@@ -161,7 +161,16 @@ impl fmt::Display for ModuleMismatch {
 	}
 }
 
-/// Configuration, catalog validation, generation or filesystem failure.
+/// An error while reading, validating or generating a catalog.
+///
+/// Use [`from_cargo`](crate::from_cargo) to handle failures in your build script.
+/// For [`Self::Validation`], the report groups related diagnostics.
+/// Call [`CatalogReport::causes`](crate::CatalogReport::causes) to inspect the
+/// original input errors. Other variants identify the affected path, module
+/// or operation when available.
+///
+/// See the [error handling examples](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#typed-errors)
+/// for matching variants and displaying diagnostics.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {

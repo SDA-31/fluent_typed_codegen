@@ -32,7 +32,8 @@ Choose your version in the [Migration Guide](migrations/README.md).
 - [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and indirect arguments.
 - [Typed errors](errors.md#typed-errors) and [catalog checks in Rust](errors.md#check-a-catalog-from-rust) cover custom error handling.
 - [Build configuration and extensions](build.md) covers Cargo features, generated files and framework hooks.
-- Browse the [API reference](https://docs.rs/fluent_typed_codegen/) or run `cargo doc --open` for your installed version.
+- Browse the [API reference](https://docs.rs/fluent_typed_codegen/) or
+  [build it locally](build.md#local-api-reference) with file loading enabled.
 
 ## Run an example
 
