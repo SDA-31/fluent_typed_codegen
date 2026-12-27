@@ -84,3 +84,83 @@ fn direct_checks_need_no_cargo_and_never_replace_sources_or_a_previous_delivery(
 	fs::write(root.join("ftl/ru/menu.ftl"), "play = {\n").unwrap();
 	assert!(!run(root, &args).status.success());
 }
+
+/// Close the reader before spawning the CLI so the result is independent of pipe capacity
+/// and process scheduling.
+fn closed_pipe() -> std::io::PipeWriter {
+	let (reader, writer) = std::io::pipe().unwrap();
+	drop(reader);
+	writer
+}
+
+#[test]
+fn closing_stdout_preserves_the_operation_and_its_exit_status() {
+	let directory = tempfile::tempdir().unwrap();
+	let root = directory.path();
+	fs::create_dir_all(root.join("ftl/en")).unwrap();
+	fs::write(
+		root.join("localization.toml"),
+		"source-language = 'en'\ndefault-language = 'en'\ntranslations-directory = 'ftl'\n",
+	)
+	.unwrap();
+	let menu = root.join("ftl/en/menu.ftl");
+	fs::write(&menu, "play = Play\n").unwrap();
+
+	let run = |args: &[&str], expected| {
+		let output = Command::new(env!("CARGO_BIN_EXE_cargo-fluent-codegen"))
+			.current_dir(root)
+			.args(args)
+			.stdout(closed_pipe())
+			.output()
+			.unwrap();
+		let stderr = String::from_utf8_lossy(&output.stderr);
+		assert_eq!(output.status.code(), Some(expected), "{args:?}: {stderr}");
+		assert!(!stderr.contains("panicked"), "{stderr}");
+	};
+
+	run(&["--help"], 0);
+	run(&["--version"], 0);
+	run(&["origins", "--catalog", "localization.toml"], 0);
+	run(
+		&[
+			"export",
+			"--catalog",
+			"localization.toml",
+			"--destination",
+			"delivery",
+		],
+		0,
+	);
+	assert_eq!(
+		fs::read(root.join("delivery/en/menu.ftl")).unwrap(),
+		fs::read(&menu).unwrap()
+	);
+
+	fs::write(menu, "play = {\n").unwrap();
+	run(&["check", "--catalog", "localization.toml"], 1);
+}
+
+#[test]
+fn a_closed_diagnostic_pipe_does_not_panic_on_an_invalid_option() {
+	let status = Command::new(env!("CARGO_BIN_EXE_cargo-fluent-codegen"))
+		.args(["--internal-worker", "--unknown-option"])
+		.stderr(closed_pipe())
+		.output()
+		.unwrap()
+		.status;
+	assert_eq!(status.code(), Some(1));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn other_stdout_failures_are_reported() {
+	let full = fs::File::options().write(true).open("/dev/full").unwrap();
+	let output = Command::new(env!("CARGO_BIN_EXE_cargo-fluent-codegen"))
+		.arg("--version")
+		.stdout(full)
+		.output()
+		.unwrap();
+	let stderr = String::from_utf8_lossy(&output.stderr);
+	assert_eq!(output.status.code(), Some(1), "{stderr}");
+	assert!(stderr.contains("stdout"), "{stderr}");
+}
