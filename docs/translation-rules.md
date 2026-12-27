@@ -14,6 +14,7 @@ these comments at build time.
 - [Match a locale range](#match-a-locale-range)
 - [Handle warnings and errors](#handle-warnings-and-errors)
 - [Format the original in another language](#format-the-original-in-another-language)
+- [Background on Fluent comments](#background-on-fluent-comments)
 
 ## Keep the original
 
@@ -85,9 +86,13 @@ remains available in every locale.
 
 [W3C ITS 2.0 §8.10](https://www.w3.org/TR/its20/#LocaleFilter) defines the
 filter names and [defaults to `include`](https://www.w3.org/TR/its20/#LocaleFilter-implementation).
-[XLIFF 2.2 §4.8.6.3.3](https://docs.oasis-open.org/xliff/xliff-core/v2.2/xliff-extended-v2.2-part2.html#localeFilterAnnotation)
-allows `translate` on a locale filter annotation. The table above describes
-how `fluent_typed_codegen` combines these directives in FTL comments.
+[XLIFF 2.2 §4.8.6.3](https://docs.oasis-open.org/xliff/xliff-core/v2.2/xliff-extended-v2.2-part2.html#Locale_Filter)
+uses `translate` to express the filter result once the target locale is known.
+The [locale filter annotation](https://docs.oasis-open.org/xliff/xliff-core/v2.2/xliff-extended-v2.2-part2.html#localeFilterAnnotation)
+also allows an optional `translate` attribute.
+
+The table above defines how `fluent_typed_codegen` combines the directives.
+In particular, the generator applies the opposite rule outside the filter.
 
 ### `@localeFilterList`
 
@@ -189,3 +194,11 @@ Russian selects `one` for 21, so the English template produces `21 item`
 References and selectors alone do not trigger a translation warning.
 `fluent-typed` can warn about the copied `$n` annotation in the prepared
 Russian file. Keep the type annotation in the source.
+
+## Background on Fluent comments
+
+The Fluent project has discussed [semantic comments](https://github.com/projectfluent/fluent/issues/16)
+for tools that read FTL files. The proposals cover
+[`@` tags for message metadata](https://github.com/projectfluent/fluent/issues/139)
+and [descriptions of variables](https://github.com/projectfluent/fluent/issues/140).
+The three directives in this guide are specific to `fluent_typed_codegen`.
