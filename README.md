@@ -145,6 +145,10 @@ name. Add `default-language = "es"` to `localization.toml` and run again to
 get `¡Hola, Ada!`. Run `cargo check` to generate the API for your editor
 without running the application.
 
+For the message key and its arguments, use
+[`hud.dsc_greeting()`](docs/catalogs.md#inspect-a-message). To display the
+greeting, keep the `msg_greeting` call above.
+
 ## Configuration
 
 [`localization.toml`](docs/configuration.md#catalog-settings) tells the
@@ -201,7 +205,8 @@ decimal for formatting and plural selection.
 If `translations!` cannot find `translations.rs`, check the first error from
 `build.rs`. For a missing or unexpected translation, [inspect its origin](docs/cli.md#find-the-source-of-a-message)
 and [repair the source file](examples/regional-menu/README.md#repair-a-broken-translation).
-See [Troubleshooting](docs/troubleshooting.md) for other build and loading errors.
+See [Troubleshooting](docs/troubleshooting.md) for setup problems or
+[inspect a module error](docs/errors.md#inspect-a-module-error) to locate a rejected translation.
 
 ## Framework extensions
 

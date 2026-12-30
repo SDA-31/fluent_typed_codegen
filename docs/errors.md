@@ -160,9 +160,9 @@ test process using the files you plan to distribute.
 ### A message has no generated method
 
 With `fluent-typed` 0.10.1, an argument used only through an indirect message
-reference can leave a message without a generated accessor. Check build
-warnings and compile a consumer that calls each required method. Prefer
-passing annotated arguments directly to the message.
+reference can leave a message without a generated accessor. The build and `cargo fluent-codegen check` reject the affected
+module. Find the message named in the diagnostic and pass its annotated
+arguments directly in that message.
 
 Generation fails if a translation removes a structured accessor available
 in the original.

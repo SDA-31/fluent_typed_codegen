@@ -14,6 +14,15 @@ pub fn manifest() -> texts::LocalizationManifest {
 	texts::embed_manifest!()
 }
 
+/// Format the tooltip attached to the inventory title.
+///
+/// The descriptor borrows the inventory, so the tooltip can outlive
+/// the temporary title descriptor.
+pub fn inventory_hint(inventory: &texts::Inventory) -> String {
+	let hint = inventory.dsc_title().tooltip;
+	hint.format()
+}
+
 #[cfg(test)]
 mod tests {
 	use super::texts::{self, HasTitle};
@@ -32,13 +41,4 @@ mod tests {
 			assert!(catalog.profile().msg_title("Ada").contains("Ada"));
 		}
 	}
-}
-
-/// Format the tooltip attached to the inventory title.
-///
-/// The descriptor borrows the inventory, so the tooltip can outlive
-/// the temporary title descriptor.
-pub fn inventory_hint(inventory: &texts::Inventory) -> String {
-	let hint = inventory.dsc_title().tooltip;
-	hint.format()
 }

@@ -27,6 +27,8 @@ Choose your version in the [Migration Guide](migrations/README.md).
 ## Use translations in Rust
 
 - [Generated catalog API](catalogs.md) maps files to Rust types and methods.
+- [Message descriptors](catalogs.md#inspect-a-message) expose keys, arguments and attributes.
+- [Inspect a module error](errors.md#inspect-a-module-error) explains how to identify a rejected translation.
 - [Runtime loading](runtime-loading.md) covers embedding, files, bytes and loading one module on demand.
 - [Numbers, plurals and RTL](formatting.md) explains how to keep displayed numbers and grammar in sync.
 - [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and indirect arguments.

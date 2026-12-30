@@ -2,8 +2,8 @@
 ///
 /// Enable `runtime` on the application's dependency. The build script calls
 /// `fluent_typed_codegen::build()` with the `build` feature. This macro
-/// includes `OUT_DIR/translations.rs` and imports the matching `fluent_typed`
-/// and `fluent_syntax` versions. You can add attributes and a visibility
+/// includes `OUT_DIR/translations.rs` and imports the runtime and its
+/// `fluent_typed` re-export. You can add attributes and a visibility
 /// modifier to the module. The trailing semicolon inside the macro is optional.
 ///
 /// # Load one language

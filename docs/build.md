@@ -22,10 +22,10 @@ to choose Cargo features, inspect generated files or integrate a framework.
 | `default-features = false`, no features | Manifest contracts using only the Rust standard library. |
 | `manifest` | Runtime TOML parsing and `LocalizationManifest::from_file` / `parse` without generator or Fluent dependencies. |
 
-The macro declares a module, imports this crate's `fluent_typed` and
-`fluent_syntax` re-exports, and includes Cargo output. No direct Fluent
-dependencies are needed. Their exact versions are selected together with the
-generator and updated in generator releases. If you rename the dependency to
+The macro declares a module, imports the runtime and its `fluent_typed`
+re-export, and includes Cargo output. For direct access to the syntax tree,
+use `fluent_typed_codegen::fluent_syntax`. Both Fluent versions are pinned by
+the generator. If you rename the dependency to
 `l10n` in both Cargo sections, call `l10n::build()` and `l10n::translations!`.
 The macro accepts module attributes, any Rust visibility and an optional
 trailing semicolon inside the invocation.
@@ -68,6 +68,11 @@ It reads annotations from `source-language` and starts the application in
 a valid manifest with `source-language` and `translations-directory`.
 Use `try_build()` or `try_build_with_options(options)` to handle a
 `BuildError` yourself.
+
+Use `with_prefix("text_")` for message methods and
+`with_descriptor_prefix("describe_")` for [descriptor getters](catalogs.md#inspect-a-message).
+For `greeting` these options produce `text_greeting` and `describe_greeting`.
+The defaults are `msg_` and `dsc_`.
 
 Arguments normally need a declared or inferred type. Calling
 `allow_untyped_arguments()` allows generic Fluent values. Invalid type names
@@ -125,6 +130,7 @@ stays available.
 | `type_attributes` | `Vec<syn::Attribute>` |
 | `type_declaration` | Annotated `syn::ItemStruct` in, `syn::Item` out |
 | `root_items` | `Vec<syn::Item>` |
+| `schema_items` | `&CatalogSchema<'_>` in, `Result<Vec<syn::Item>, Box<dyn std::error::Error>>` out |
 | `Scope` | `type_path`, typed `accessors`, `logical_path`, and optional leaf `module_path` |
 
 In the [Get Started](../README.md#get-started) application, replace `build.rs`

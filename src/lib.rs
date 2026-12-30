@@ -123,6 +123,8 @@
 //!   or pass [bytes from an archive](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
 //! - **Updates.** Validate replacement text before switching catalogs.
 //!   Changes to languages, module paths or typed arguments require regeneration.
+//!   To inspect a key and its arguments, use a
+//!   [message descriptor](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#inspect-a-message).
 //!   See the [generated API](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md).
 //!
 //! # Translation guides
@@ -158,6 +160,7 @@ Choose the entry point that fits your build.
 | Task | API |
 | --- | --- |
 | Generate from `build.rs` | Return [`build()`] from `main` to print diagnostics and set the exit code. |
+| Configure one build | Pass [`CatalogBuildOptions`] to [`build_with_options()`]. |
 | Handle errors yourself | Call [`try_build()`] and match [`BuildError`]. |
 | Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
 | Add framework code | Implement [`Extension`] and call [`build_with_extension()`], [`try_build_with_extension()`] or [`generate_with_extension()`]. |

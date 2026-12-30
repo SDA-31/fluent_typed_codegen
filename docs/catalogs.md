@@ -4,6 +4,7 @@ The examples use the English and Spanish files from [Get Started](../README.md#g
 For complete programs, see [Loading translations in a Rust application](runtime-loading.md).
 
 - [Typed translation scopes](#typed-translation-scopes)
+- [Inspect a message](#inspect-a-message)
 - [Loading and replacing translations](#loading-and-replacing-translations)
 - [Explicit file and embedded sources](#explicit-file-and-embedded-sources)
 - [Naming and references](#naming-and-references)
@@ -37,6 +38,43 @@ the [HUD](../examples/elements/assets/localizations/en/presentation/hud.ftl)
 defines `prompt`. Its result type is `texts::presentation::HudPrompt`. The same key in another file can have a
 different type.
 Clones share immutable catalogs through `Arc`.
+
+## Inspect a message
+
+Call `hud.msg_greeting("Ada")` when you need the text. To inspect the key or
+the argument list as well, use a descriptor from the same HUD.
+
+```rust
+let hud = translations.presentation().hud();
+let greeting = hud.dsc_greeting();
+assert_eq!(greeting.info.key, "greeting");
+assert_eq!(greeting.info.arguments[0].name, "name");
+assert_eq!(greeting.format("Ada"), hud.msg_greeting("Ada"));
+```
+
+The descriptor borrows the module. `owner()` returns that module, and
+`info` points to the static metadata also used for [validation errors](errors.md#inspect-a-module-error).
+`format` takes the same arguments and returns the same type as the message
+method, including a structured result for [inline elements](../examples/elements/README.md).
+
+If you add an attribute in each locale, the descriptor groups it under the
+message. For example, in the English HUD, replace the existing `title` with
+the following entry.
+
+```ftl
+title = Dashboard
+    .tooltip = Open the dashboard
+```
+
+```rust
+let title = hud.dsc_title();
+assert_eq!(title.tooltip.format(), hud.msg_title_tooltip());
+assert!(std::ptr::eq(title.tooltip.owner(), hud));
+```
+
+For a message with only attributes, `info.has_value()` returns `false`.
+Only its attributes have a `format` method. You can set
+the `msg_` and `dsc_` prefixes independently in [build.rs](build.md#build-two-editions).
 
 ## Loading and replacing translations
 
