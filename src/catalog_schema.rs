@@ -139,6 +139,7 @@ pub struct Method {
 	pub(crate) result: Type,
 	pub(crate) arguments: Vec<Parameter>,
 	pub(crate) elements: Vec<(String, bool)>,
+	pub(crate) segment_fields: Vec<Ident>,
 }
 
 pub(crate) struct Parameter {
@@ -148,6 +149,19 @@ pub(crate) struct Parameter {
 }
 
 use crate::ArgumentKind as Kind;
+
+impl Parameter {
+	// Use the same conversion when verifying the upstream accessor and emitting try_format.
+	pub(crate) fn value(&self) -> syn::Expr {
+		let id = &self.parameter;
+		match self.kind {
+			Kind::String => parse_quote!(#id.as_ref()),
+			Kind::Number => parse_quote!(#id.into()),
+			Kind::Boolean => parse_quote!(if #id { "true" } else { "false" }),
+			Kind::Value => parse_quote!(#id),
+		}
+	}
+}
 
 fn parts(name: &str) -> Result<(String, String), BuildError> {
 	match name {
@@ -205,7 +219,7 @@ impl Module {
 			if let Some(name) = method.attribute.clone() {
 				let (field, suffix) = parts(&name)?;
 				let field = match field.as_str() {
-					"owner" | "format" | "info" => format_ident!("_{field}"),
+					"owner" | "format" | "try_format" | "info" => format_ident!("_{field}"),
 					_ => crate::tree::escaped(&field)?,
 				};
 				message.attributes.push(Attribute {
@@ -376,7 +390,7 @@ impl CatalogSchema<'_> {
 								let name = function.sig.ident.to_string();
 								if matches!(
 									name.trim_start_matches("r#"),
-									"owner" | "new" | "format"
+									"owner" | "new" | "format" | "try_format"
 								) {
 									return Err(BuildError::Catalog {
 										path: module.path().into(),

@@ -48,8 +48,21 @@ fn main() {
     println!("validate=ok new=ok");
     assert!(menu.msg_greeting("Ada").contains("Ada"));
 
+    // Same segment count, wrong kinds. The direct accessor assumes validated bytes.
+    let swapped = texts::Menu::new_unchecked(
+        texts::Locale::Ru, "notice = { -policy } { $icon }\n-policy = rules\n",
+    ).unwrap();
+    assert!(matches!(swapped.dsc_notice().try_format(),
+        Err(l10n::fluent_typed::L10nError::Format { id, .. }) if id == "notice"));
+
+    let checked = menu.dsc_notice().try_format();
+    if let Err(l10n::fluent_typed::L10nError::Format { id, .. }) = &checked {
+        assert_eq!(id, "notice");
+        println!("try_format=err");
+    }
 
     let notice = menu.msg_notice();
+    assert_eq!(checked.unwrap(), notice);
     let _: l10n::fluent_typed::prelude::ElementGap = notice.icon;
     assert_eq!(notice.s0, "");
     assert_eq!(notice.s1, " См. ");
@@ -141,7 +154,7 @@ fn invoke(fixture: &Fixture, update: Option<&str>) -> Outcome {
 
 	// Distinguish the known upstream segment conversion failure from any other panic.
 	if !output.status.success()
-		&& stdout.trim() == "validate=ok new=ok"
+		&& stdout.trim() == "validate=ok new=ok\ntry_format=err"
 		&& stderr.contains("Result::unwrap()")
 		&& stderr.contains("Gap")
 	{

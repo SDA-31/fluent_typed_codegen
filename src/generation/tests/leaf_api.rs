@@ -172,6 +172,7 @@ fn descriptor_calls_enforce_lifetimes_access_and_types() {
 		"info",
 		"owner",
 		"format",
+		"try-format",
 		"type",
 		"gen",
 		"self",
@@ -227,6 +228,7 @@ let _: texts::ui::main::Action<'_> = d.into();
 let _: texts::ui::main::Action<'_> = d.try_into().unwrap();
 d.to_owned().clone_into(&mut d);
 let hint = hud.dsc_action().clone;
+let _: Result<String, l10n::fluent_typed::L10nError> = d._try_format.try_format();
 let _ = (hint.format(), d.clone_from.format(), d.into.format(), d.try_into.format(),
     d.to_owned.format(), d.clone_into.format(), d._info.format(), d._owner.format(),
     d._format.format(), d.r#type.format(), d.r#gen.format(), d._self.format());
@@ -239,9 +241,12 @@ let _ = (hint.format(), d.clone_from.format(), d.into.format(), d.try_into.forma
 	);
 	for (code, reason) in [
 		("d.format();", "E0599"),
+		("d.try_format();", "E0599"),
+		("hud.try_msg_greeting(\"Ada\");", "E0599"),
 		("d.clone = hud.dsc_action().clone;", "E0594"),
 		("d.info = hud.dsc_greeting().info;", "E0594"),
 		("hud.dsc_greeting().format(42);", "E0277"),
+		("hud.dsc_greeting().try_format(42);", "E0277"),
 		(
 			"let hint = { let tmp = hud.clone(); tmp.dsc_action().clone }; hint.format();",
 			"E0597",
@@ -280,6 +285,7 @@ l10n = {{package="fluent_typed_codegen",path={path:?},default-features=false,fea
 
 	for relaxed in [false, true] {
 		let mut source = super::upstream::SAMPLE.to_owned();
+		source.push_str("# $icon (Element)\n# $name (String)\nwelcome = { $name } { $icon }\n");
 		if relaxed {
 			source.push_str("unknown = { $value }\n");
 		}
@@ -307,8 +313,10 @@ let d=h.dsc_unknown();
 {
     let word=String::from("Ada");
     assert_eq!(d.format(word.as_str()),h.msg_unknown(word.as_str()));
+    assert_eq!(d.try_format(word.as_str()).unwrap(),h.msg_unknown(word.as_str()));
 }
 assert_eq!(d.format(32),h.msg_unknown(32));
+assert_eq!(d.try_format(32).unwrap(),h.msg_unknown(32));
 "#
 				} else {
 					""
@@ -325,9 +333,16 @@ fn main() {
         let d=h.dsc_title();
         assert_eq!(d.format(true,"Ada"),h.msg_title(true,"Ada"));
         assert_eq!(d.format(false,String::from("Ada")),h.msg_title(false,"Ada"));
+        assert_eq!(d.try_format(true,String::from("Ada")).unwrap(),h.msg_title(true,"Ada"));
+        assert_eq!(d.try_format(false,"Ada").unwrap(),h.msg_title(false,"Ada"));
+        assert_eq!(d.tooltip.try_format("Ada").unwrap(),h.msg_title_tooltip("Ada"));
         let c=h.dsc_group().count;
         assert_eq!(c.format(2),h.msg_group_count(2));
         assert_eq!(c.format(0.5),h.msg_group_count(0.5));
+        assert_eq!(c.try_format(2).unwrap(),h.msg_group_count(2));
+        assert_eq!(c.try_format(0.5).unwrap(),h.msg_group_count(0.5));
+        assert_eq!(h.dsc_notice().try_format().unwrap(),h.msg_notice());
+        assert_eq!(h.dsc_welcome().try_format("Ada").unwrap(),h.msg_welcome("Ada"));
         let markers=h.dsc_notice().info.elements;
         assert!(!markers[0].is_term && markers[1].is_term);
         @UNKNOWN@

@@ -25,6 +25,7 @@ mod tests {
 			let hud = catalog.presentation().hud();
 			let direct = hud.msg_prompt();
 			let result: texts::presentation::HudPrompt = hud.dsc_prompt().format();
+			assert_eq!(hud.dsc_prompt().try_format().unwrap(), direct);
 			assert_eq!((result.s0, result.s1), (direct.s0, direct.s1));
 		}
 	}

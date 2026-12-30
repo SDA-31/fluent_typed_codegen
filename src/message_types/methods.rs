@@ -154,11 +154,7 @@ fn parameters(
 		if call.args.len() != 2 || text(&call.args[0])? != *name {
 			return None;
 		}
-		let value = &call.args[1];
-
-		let kind = if *parameter.ty == parse_quote!(bool)
-			&& *value == parse_quote!(if #id {"true"} else {"false"})
-		{
+		let kind = if *parameter.ty == parse_quote!(bool) {
 			bools.push(name.clone());
 			Kind::Boolean
 		} else {
@@ -168,23 +164,25 @@ fn parameters(
 				return None;
 			}
 			let bound = &generic.bounds[0];
-			if *bound == parse_quote!(AsRef<str>) && *value == parse_quote!(#id.as_ref()) {
+			if *bound == parse_quote!(AsRef<str>) {
 				Kind::String
-			} else if *bound == parse_quote!(Into<FluentNumber>)
-				&& *value == parse_quote!(#id.into())
-			{
+			} else if *bound == parse_quote!(Into<FluentNumber>) {
 				Kind::Number
-			} else if *bound == parse_quote!(Into<FluentValue<'a>>) && *value == parse_quote!(#id) {
+			} else if *bound == parse_quote!(Into<FluentValue<'a>>) {
 				Kind::Value
 			} else {
 				return None;
 			}
 		};
-		parameters.push(Parameter {
+		let parameter = Parameter {
 			name: name.clone(),
 			parameter: id.clone(),
 			kind,
-		});
+		};
+		if call.args[1] != parameter.value() {
+			return None;
+		}
+		parameters.push(parameter);
 	}
 
 	if generics.next().is_some() || bools != contract.bools {
@@ -203,13 +201,13 @@ fn result_type(
 	function: &syn::Signature,
 	call: &syn::ExprMethodCall,
 	contract: &Contract,
-) -> Option<Type> {
+) -> Option<(Type, Vec<syn::Ident>)> {
 	let ReturnType::Type(_, ty) = &function.output else {
 		return None;
 	};
 	if contract.elements.is_empty() {
 		return (call.method != "msg_segments" && **ty == parse_quote!(String))
-			.then(|| (**ty).clone());
+			.then(|| ((**ty).clone(), Vec::new()));
 	}
 	if call.method != "msg_segments" {
 		return None;
@@ -227,7 +225,32 @@ fn result_type(
 	let Type::Path(path) = ty.as_ref() else {
 		return None;
 	};
-	syntax.items.iter().any(|item|matches!(item,Item::Struct(s) if matches!(s.vis,Visibility::Public(_)) && path.path.is_ident(&s.ident))).then(||(**ty).clone())
+	// Keep the upstream field names, including any disambiguation of repeated markers.
+	let fields = syntax.items.iter().find_map(|item| match item {
+		Item::Struct(s)
+			if matches!(s.vis, Visibility::Public(_)) && path.path.is_ident(&s.ident) =>
+		{
+			Some(&s.fields)
+		}
+		_ => None,
+	})?;
+	if fields.len() != 2 * contract.elements.len() + 1 {
+		return None;
+	}
+
+	let mut names = Vec::new();
+	for (index, field) in fields.iter().enumerate() {
+		let expected: Type = if index % 2 == 1 && !contract.elements[index / 2].1 {
+			parse_quote!(ElementGap)
+		} else {
+			parse_quote!(String)
+		};
+		if !matches!(field.vis, Visibility::Public(_)) || field.ty != expected {
+			return None;
+		}
+		names.push(field.ident.clone()?);
+	}
+	Some(((**ty).clone(), names))
 }
 
 pub(crate) fn methods(
@@ -287,7 +310,7 @@ pub(crate) fn methods(
 			let arguments = parameters(signature, &calls, contract).ok_or_else(|| {
 				invalid(module, &key, "unexpected argument signature or conversion")
 			})?;
-			let result = result_type(syntax, signature, call, contract)
+			let (result, segment_fields) = result_type(syntax, signature, call, contract)
 				.ok_or_else(|| invalid(module, &key, "unexpected result or Element markers"))?;
 			methods.insert(
 				key,
@@ -297,6 +320,7 @@ pub(crate) fn methods(
 					signature: signature.clone(),
 					arguments,
 					result,
+					segment_fields,
 					elements: contract.elements.clone(),
 				},
 			);

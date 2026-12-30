@@ -153,7 +153,11 @@ notice = { $icon } См. { 1 ->
 ```
 
 The selector always picks `[1]`. Both `validate` and `new` succeed, but
-`msg_notice()` panics because it only recognizes markers at the top level.
+`msg_notice()` and `dsc_notice().format()` panic because the generated
+accessor only recognizes markers at the top level. To handle this case,
+call `menu.dsc_notice().try_format()`. For this translation it returns
+`Err(L10nError::Format { .. })`. See [Handle a formatting error](catalogs.md#handle-a-formatting-error).
+
 Before shipping a translation pack, call the affected methods in a separate
 test process using the files you plan to distribute.
 

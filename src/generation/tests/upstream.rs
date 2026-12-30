@@ -365,6 +365,9 @@ fn declarations_contracts_and_public_methods_must_agree() {
 		("AsRef<str>", "Into<u64>"),
 		("enabled: bool", "enabled: i64"),
 		(".msg_segments(", ".unknown("),
+		("pub icon: ElementGap", "pub icon: String"),
+		("pub policy: String", "policy: String"),
+		("pub s2: String,", "pub s2: String, pub extra: String,"),
 		("self.0.attr(", "self.0.msg("),
 		("player_name.as_ref()", "enabled.as_ref()"),
 	] {

@@ -266,6 +266,9 @@ fn ordered_extension_hooks_retain_causes_and_respect_method_owners() {
 				3 => vec![Item::Verbatim(quote!(
 					pub fn nope() {}
 				))],
+				4 => {
+					vec![parse_quote!(impl ui::main::Greeting<'_> { pub fn try_format(&self) {} })]
+				}
 				_ => vec![parse_quote!(impl Other { pub fn tr_greeting(&self) {} })],
 			})
 		}
@@ -283,11 +286,11 @@ fn ordered_extension_hooks_retain_causes_and_respect_method_owners() {
 			Some(ext),
 		)
 	};
-	for mode in 0..=4 {
+	for mode in 0..=5 {
 		let probe = Probe(mode, RefCell::default());
 		let result = run(&probe);
 		assert_eq!(*probe.1.borrow(), ["root", "schema"]);
-		if mode == 4 {
+		if mode == 5 {
 			result.unwrap();
 			break;
 		}

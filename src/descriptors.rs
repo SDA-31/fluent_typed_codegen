@@ -1,4 +1,6 @@
 //! Project checked Fluent calls onto read-only, instance-bound descriptors.
+mod fallible;
+
 use crate::{ArgumentKind, Attribute, Message, Method, Module};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -30,7 +32,7 @@ fn metadata(key: &str, method: Option<&Method>) -> TokenStream {
 }
 
 // Only signatures verified against the selected upstream version reach this point.
-fn formatter(method: &Method) -> TokenStream {
+fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
 	let mut signature = method.signature().clone();
 	signature.ident = format_ident!("format");
 	let direct = method.ident();
@@ -50,20 +52,41 @@ fn formatter(method: &Method) -> TokenStream {
 		generics.next().unwrap().bounds[0] = bound;
 	}
 
-	signature.output = if method.elements.is_empty() {
-		parse_quote!(-> ::std::string::String)
+	let result: Type = if method.elements.is_empty() {
+		parse_quote!(::std::string::String)
 	} else {
 		let Type::Path(ty) = method.result() else {
 			unreachable!()
 		};
 		let ty = last(&ty.path);
-		parse_quote!(-> super::#ty)
+		parse_quote!(super::#ty)
 	};
+	signature.output = parse_quote!(-> #result);
+	let mut checked = signature.clone();
+	checked.ident = format_ident!("try_format");
+	checked.output =
+		parse_quote!(-> ::std::result::Result<#result, __fluent_codegen::fluent_typed::L10nError>);
+	let body = fallible::body(method, implementation, &result);
 	let docs = format!("Format this translation with the same arguments as `{direct}`.");
 	quote! {
 		#[doc = #docs]
+		///
+		/// # Panics
+		///
+		/// The direct accessor can panic on a lookup or formatting error.
+		/// Use [`try_format`](Self::try_format) to handle these errors.
 		pub #signature {
 			self.owner().#direct(#(#parameters),*)
+		}
+
+		/// Format this translation with the same arguments and output as [`format`](Self::format).
+		///
+		/// # Errors
+		///
+		/// Returns a Fluent error if the lookup fails, formatting fails or the
+		/// resolved elements do not match the generated result.
+		pub #checked {
+			#body
 		}
 	}
 }
@@ -104,7 +127,13 @@ struct Output {
 }
 
 impl Output {
-	fn add(&mut self, owner: &Ident, message: &Message, attr: Option<&Attribute>) {
+	fn add(
+		&mut self,
+		owner: &Ident,
+		implementation: &Ident,
+		message: &Message,
+		attr: Option<&Attribute>,
+	) {
 		let name = last(attr.map_or_else(|| message.type_path(), Attribute::type_path));
 		let method = match attr {
 			Some(a) => Some(a.method()),
@@ -123,7 +152,7 @@ impl Output {
 			let ty = last(a.type_path());
 			quote!(#field: #ty::new(owner))
 		});
-		let format = method.map(formatter);
+		let format = method.map(|method| formatter(method, implementation));
 		let docs = description(message, attr);
 		self.views.push(quote! {
 			/// Read-only descriptor fields.
@@ -175,7 +204,7 @@ impl Output {
 	}
 }
 
-pub(crate) fn render(module: &Module) -> TokenStream {
+pub(crate) fn render(module: &Module, implementation: &Ident) -> TokenStream {
 	let owner = last(module.type_path());
 	let space = module.accessors().last().unwrap();
 	let mut out = Output::default();
@@ -189,9 +218,9 @@ pub(crate) fn render(module: &Module) -> TokenStream {
 				#space::#name::new(self)
 			}
 		});
-		out.add(owner, message, None);
+		out.add(owner, implementation, message, None);
 		for attribute in message.attributes() {
-			out.add(owner, message, Some(attribute));
+			out.add(owner, implementation, message, Some(attribute));
 		}
 	}
 	let Output {

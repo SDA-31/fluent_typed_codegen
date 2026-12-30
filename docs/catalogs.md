@@ -5,6 +5,7 @@ For complete programs, see [Loading translations in a Rust application](runtime-
 
 - [Typed translation scopes](#typed-translation-scopes)
 - [Inspect a message](#inspect-a-message)
+- [Handle a formatting error](#handle-a-formatting-error)
 - [Loading and replacing translations](#loading-and-replacing-translations)
 - [Explicit file and embedded sources](#explicit-file-and-embedded-sources)
 - [Naming and references](#naming-and-references)
@@ -73,8 +74,36 @@ assert!(std::ptr::eq(title.tooltip.owner(), hud));
 ```
 
 For a message with only attributes, `info.has_value()` returns `false`.
-Only its attributes have a `format` method. You can set
-the `msg_` and `dsc_` prefixes independently in [build.rs](build.md#build-two-editions).
+Only its attributes have `format` and `try_format` methods. The attribute names
+`.info`, `.owner`, `.format` and `.try-format` become `_info`, `_owner`, `_format`
+and `_try_format` to keep descriptor methods and metadata accessible.
+You can set the `msg_` and `dsc_` prefixes independently in [build.rs](build.md#build-two-editions).
+
+## Handle a formatting error
+
+A translation editor can preview a draft while the translator is still
+working on the tooltip. Use `try_format` to handle an error for that one
+field. It takes the same arguments as `format` and returns
+`Result<T, fluent_typed_codegen::fluent_typed::L10nError>`. For a structured
+message, `T` is the same generated struct you get from the direct method.
+
+With the `title` and `.tooltip` above, the editor can show the draft title
+and keep the last good tooltip.
+
+```rust
+let draft = texts::presentation::Hud::new_unchecked(texts::Locale::En, "title = Overview")?;
+let title = draft.dsc_title();
+let heading = title.try_format()?;
+let tooltip = title.tooltip.try_format().unwrap_or_else(|error| {
+    eprintln!("{error}");
+    hud.msg_title_tooltip()
+});
+```
+
+Here `hud` is the previously loaded, working translation. The application
+chooses what to show on error. Use checked loading for translation packs.
+The editor deliberately skips contract checks for its own draft.
+`try_format` cannot detect a wrong translation that Fluent successfully formats.
 
 ## Loading and replacing translations
 

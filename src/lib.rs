@@ -125,7 +125,8 @@
 //!   Changes to languages, module paths or typed arguments require regeneration.
 //!   To inspect a key and its arguments, use a
 //!   [message descriptor](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#inspect-a-message).
-//!   See the [generated API](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md).
+//!   Call [`try_format`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error)
+//!   on the descriptor to handle a lookup or formatting error for one message.
 //!
 //! # Translation guides
 //!
@@ -145,7 +146,8 @@
 //! Two limitations of `fluent-typed` 0.10.1 affect generated methods.
 //!
 //! - An `(Element)` inside a select branch can panic during formatting
-//!   even after validation succeeds.
+//!   even after validation succeeds. The descriptor's `try_format` returns
+//!   `L10nError::Format` for a mismatched segment layout.
 //! - An argument used only through a message reference can leave the
 //!   caller without a generated method.
 //!

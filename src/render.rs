@@ -289,7 +289,7 @@ fn render_node(
 
 	if node.leaf.is_some() {
 		let source = format!("modules/{}/translations.rs", node.path);
-		let descriptors = crate::descriptors::render(&catalog.modules[&node.path]);
+		let descriptors = crate::descriptors::render(&catalog.modules[&node.path], &implementation);
 		let exports = message_types[&node.path].iter().map(|export| {
 			let original = &export.original;
 			let alias = &export.alias;
@@ -320,6 +320,10 @@ fn render_node(
 			mod #implementation {
 				use super::fluent_typed;
 				include!(#source);
+
+				pub(super) fn __bundle(language: &L10nLanguage) -> &fluent_typed::prelude::L10nBundle {
+					&language.0
+				}
 			}
 
 			#(#exports)*
