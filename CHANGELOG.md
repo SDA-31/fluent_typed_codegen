@@ -11,6 +11,9 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 ### Added
 
+- Framework adapters can use `LocalizationManifest::from_package` and
+  [`path_origin()`](docs/build.md#file-paths-in-generated-adapters) to distinguish
+  Cargo paths from addresses supplied by the application.
 - Regional translations can override individual messages and terms. A locale
   declared in TOML can inherit a whole module without a local file.
 - Source-language comments can combine `@translate=yes` or `@translate=no`

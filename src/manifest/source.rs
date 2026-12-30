@@ -11,6 +11,17 @@ use std::{
 type EmbeddedModules = &'static [(&'static str, &'static str, &'static [u8])];
 type EmbeddedIndex = HashMap<&'static str, HashMap<&'static str, &'static [u8]>>;
 
+/// How an integration should interpret a manifest's original file path.
+///
+/// This metadata leaves the path and direct filesystem reads unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathOrigin {
+	/// Relative to the consuming Cargo package. A loader can map this path to its asset root.
+	Package,
+	/// Supplied by the application in the loader's own address space.
+	Explicit,
+}
+
 /// Describes where to read a catalog's Fluent files.
 ///
 /// A manifest stores [`CatalogConfig`] and either a file location or embedded
@@ -38,6 +49,7 @@ pub struct LocalizationManifest {
 enum Source {
 	File {
 		path: PathBuf,
+		origin: PathOrigin,
 		config: CatalogConfig,
 	},
 	Embedded {
@@ -109,11 +121,55 @@ impl LocalizationManifest {
 	/// Pass the location of the TOML file as `origin`. Relative paths resolve
 	/// from its parent directory. For a virtual address, use your own loader.
 	pub fn from_config(config: CatalogConfig, origin: impl Into<PathBuf>) -> Self {
+		Self::file(config, origin.into(), PathOrigin::Explicit)
+	}
+
+	/// Describe a manifest at a Cargo package-relative path, without reading files.
+	///
+	/// Use this in generated adapters to let the host map the translation directory
+	/// to its asset root. Use [`Self::from_config`] for an application-supplied address.
+	///
+	/// # Errors
+	/// Rejects paths that cannot be used as a Cargo catalog path, including
+	/// absolute paths. A shared catalog may use `..`.
+	///
+	/// ```
+	/// use fluent_typed_codegen::{CatalogConfig, LocalizationManifest, PathOrigin};
+	///
+	/// let config = CatalogConfig {
+	///     languages_directory: ".".into(),
+	///     source_language: "en".into(),
+	///     default_language: "en".into(),
+	/// };
+	/// let manifest = LocalizationManifest::from_package(config, "assets/ui/localization.toml")?;
+	/// assert_eq!(manifest.path_origin(), Some(PathOrigin::Package));
+	/// # Ok::<(), fluent_typed_codegen::ConfigError>(())
+	/// ```
+	pub fn from_package(
+		config: CatalogConfig,
+		path: impl Into<PathBuf>,
+	) -> Result<Self, ConfigError> {
+		let path = path.into();
+		paths::validate_catalog(&path)?;
+
+		Ok(Self::file(config, path, PathOrigin::Package))
+	}
+
+	fn file(config: CatalogConfig, path: PathBuf, origin: PathOrigin) -> Self {
 		Self {
 			source: Source::File {
-				path: origin.into(),
+				path,
+				origin,
 				config,
 			},
+		}
+	}
+
+	/// Origin of [`Self::file_path`], or `None` for embedded translations.
+	pub fn path_origin(&self) -> Option<PathOrigin> {
+		match &self.source {
+			Source::File { origin, .. } => Some(*origin),
+			_ => None,
 		}
 	}
 
@@ -161,6 +217,7 @@ impl LocalizationManifest {
 			Source::File {
 				path: origin,
 				config,
+				..
 			} => {
 				if origin.to_string_lossy().contains("://") {
 					return Err(ManifestError::RequiresLoader {

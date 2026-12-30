@@ -146,6 +146,17 @@ Use `quote!` for dynamic syntax. Generated files are parsed by Syn and printed b
 macro token bodies are left to Rust. Syntax validation does not resolve types or
 imports. Compile a consumer of each extension's emitted API.
 
+### File paths in generated adapters
+
+Use `LocalizationManifest::from_package(config, CATALOG_PATH)` when your
+loader maps package paths to a runtime asset root. Check `path_origin()`
+before mapping. Only `Some(PathOrigin::Package)` needs that conversion.
+
+`from_config`, `parse` and `from_file` preserve the caller's address as
+`Some(PathOrigin::Explicit)`. Embedded manifests return `None`.
+The origin is metadata for the adapter. Direct filesystem reads still use
+the path returned by `file_path()`.
+
 ## Custom build tooling
 
 If your build tool chooses the output directory, read the package's
