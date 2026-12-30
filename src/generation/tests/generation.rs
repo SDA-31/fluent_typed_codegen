@@ -353,7 +353,6 @@ fn extension_reservations_and_output_paths_are_checked_before_writing() {
 		"/outside.rs",
 		"translations.rs",
 		"locale_modules.rs",
-		"validation.rs",
 		"folder\\escape.rs",
 		"",
 		"text.txt",

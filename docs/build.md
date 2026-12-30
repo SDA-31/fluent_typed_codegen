@@ -37,7 +37,7 @@ workspace-wide all-features build may enable them in normal targets. Verify
 runtime isolation with an isolated consumer graph.
 
 Manual inclusion supports custom frontend layouts. With `runtime` enabled,
-import `fluent_typed_codegen::{fluent_typed, fluent_syntax}` and
+import `fluent_typed_codegen::fluent_typed` and
 `fluent_typed_codegen as __fluent_codegen` inside the generated module, then
 include `concat!(env!("OUT_DIR"), "/translations.rs")`. See the
 [manual module declaration](migrations/migration-0.1.4.md#4-update-metadata-and-custom-integrations).
@@ -98,11 +98,13 @@ Cargo places the generated files in `OUT_DIR` for the selected profile and targe
 | --- | --- |
 | `translations.rs` | `Translations`, `Locale`, groups and file types. |
 | `locale_modules.rs` | Build-validated locale/path metadata, with no FTL payload. |
-| `validation.rs` | Private checked-loading contract shared with build-time validation. |
 | `modules/<FTL path without extension>/translations.{rs,ftl}` | Upstream API and bundle for each file. |
 | `prepared/<locale>/<module path>` | Complete FTL used for embedding and generation. |
 | `inputs/<inventory hash>/` | Persistent staging inputs for Cargo reruns. |
 | `.fluent-typed-codegen.json` | Private record of direct parents and generated files from the last successful run. |
+
+Checked loading uses the shared runtime. The name `validation.rs` is available
+to extensions. Only `translations.rs` and `locale_modules.rs` are reserved.
 
 There is no combined root `translations.ftl`. Cargo tracks the catalog,
 locale directories and original FTL. Editing a parent can change several

@@ -1,27 +1,16 @@
-//! Share the host's structural checks without pulling build dependencies into applications.
+//! One validator for plain and extended catalogs.
+use crate::{MessageInfo, ModuleLoadError};
 
-/// Preserve the source modules and import Fluent through the consumer's re-export.
-/// The generated code needs neither the build error wrapper nor paths into the build tree.
-pub(crate) fn runtime_source() -> String {
-	format!(
-		r#"mod errors {{
-{}
-use super::super::fluent_syntax;
-}}
-use errors::SchemaError;
-
-mod references {{
-{}
-}}
-
-mod validation {{
-{}
-use super::super::fluent_syntax;
-}}
-pub(super) use validation::{{Schema, validate_schema}};
-"#,
-		include_str!("../errors/schema.rs"),
-		include_str!("references.rs"),
-		include_str!("validation.rs"),
-	)
+/// Check the contracts emitted by the generator, in order of failure.
+#[doc(hidden)]
+pub fn validate_module(
+	bytes: &[u8],
+	expected: &[(&str, &[&str])],
+	messages: &'static [MessageInfo],
+	contracts: &[fluent_typed::MessageContract],
+) -> Result<(), ModuleLoadError> {
+	let source = std::str::from_utf8(bytes).map_err(ModuleLoadError::Utf8)?;
+	super::validation::validate_schema(source, expected, messages)
+		.map_err(ModuleLoadError::Schema)?;
+	fluent_typed::validate_ftl(bytes, contracts).map_err(ModuleLoadError::Upstream)
 }

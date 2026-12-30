@@ -70,8 +70,7 @@ pub struct Scope {
 /// ```
 pub trait Extension {
 	/// Additional `.rs` filename directly inside the output directory.
-	/// Must not contain a path or use `translations.rs`, `locale_modules.rs` or
-	/// `validation.rs`, which belong to the generator.
+	/// Must not contain a path or use `translations.rs` or `locale_modules.rs`, which belong to the generator.
 	fn filename(&self) -> &str;
 
 	/// Use declarations before the tree at its root.

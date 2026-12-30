@@ -60,7 +60,6 @@ strip = "none"
 mod texts {{
     use l10n as __fluent_codegen;
     use l10n::fluent_typed;
-    use l10n::fluent_syntax;
     include!({generated:?});
 }}
 pub use texts::ui::Options as SettingsTexts;
@@ -138,7 +137,6 @@ mod localization {{
     mod texts {{
         use l10n as __fluent_codegen;
         use l10n::fluent_typed;
-        use l10n::fluent_syntax;
         include!({generated:?});
     }}
     pub use texts::ui::Options as Interface;

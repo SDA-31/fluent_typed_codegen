@@ -4,7 +4,7 @@
 #[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 pub mod texts {
 	use fluent_typed_codegen as __fluent_codegen;
-	use fluent_typed_codegen::{fluent_syntax, fluent_typed};
+	use fluent_typed_codegen::fluent_typed;
 
 	include!(concat!(env!("OUT_DIR"), "/adapter.rs"));
 }

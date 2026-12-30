@@ -153,7 +153,7 @@ fn read_settings(package: &Path) -> Result<Settings, BuildError> {
 /// | Path under `output` | Contents |
 /// | --- | --- |
 /// | `translations.rs` | The generated types and accessors for the catalog tree. |
-/// | `locale_modules.rs` and `validation.rs` | Module metadata and validation code. |
+/// | `locale_modules.rs` | Module metadata. |
 /// | `modules/` | Rust methods and Fluent bundles for each module. |
 /// | `prepared/` | Complete FTL files for each locale and module. |
 /// | `inputs/` | Staged inputs used for Cargo change tracking. |
@@ -285,7 +285,6 @@ pub(super) fn generate_inner(
 				"locale_modules.rs",
 			)?,
 		),
-		("validation.rs", crate::schema::runtime_source()),
 		(
 			"translations.rs",
 			source::format(

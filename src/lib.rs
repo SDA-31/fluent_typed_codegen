@@ -199,8 +199,7 @@ pub use generation::outcome::{Decision, Origin};
 mod errors;
 #[cfg(feature = "build")]
 pub use errors::{
-	BuildError, IoOperation, ModuleMismatch, NameError, NameOwner, SchemaError, SyntaxNode,
-	UpstreamShapeError,
+	BuildError, IoOperation, ModuleMismatch, NameError, NameOwner, SyntaxNode, UpstreamShapeError,
 };
 mod configuration;
 pub use errors::{ConfigError, ConfigField, FieldError, ManifestError, PathError};
@@ -227,8 +226,13 @@ mod paths;
 mod references;
 #[cfg(feature = "build")]
 mod render;
-#[cfg(feature = "build")]
+#[cfg(feature = "runtime")]
 mod schema;
+#[cfg(feature = "runtime")]
+pub use errors::{ModuleLoadError, SchemaError, SchemaMismatch, UnexpectedReference};
+#[cfg(feature = "runtime")]
+#[doc(hidden)]
+pub use schema::validate_module as __validate_module;
 #[cfg(feature = "build")]
 mod settings;
 #[cfg(feature = "build")]

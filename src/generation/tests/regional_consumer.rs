@@ -6,14 +6,14 @@ mod transports;
 #[allow(dead_code)]
 mod texts {
 	use l10n as __fluent_codegen;
-	use l10n::{fluent_syntax, fluent_typed};
+	use l10n::fluent_typed;
 	include!("../generated/translations.rs");
 }
 
 #[allow(dead_code)]
 mod terms {
 	use l10n as __fluent_codegen;
-	use l10n::{fluent_syntax, fluent_typed};
+	use l10n::fluent_typed;
 	include!("../terms/translations.rs");
 }
 

@@ -69,10 +69,6 @@ pub(super) fn render(
 			TRANSLATIONS_DIRECTORY, MANIFEST_CONFIG, MODULES,
 		};
 
-		mod __validation {
-			include!("validation.rs");
-		}
-
 		/// Shared source contract and I/O error types, independent of this generated schema.
 		#[doc(inline)]
 		#[allow(unused_imports)]
@@ -144,7 +140,12 @@ fn render_node(
 			quote! {
 				pub struct #ty(::std::sync::Arc<#implementation::L10nLanguage>, Locale);
 			},
-			crate::leaf_constructors::render(&implementation, &module, entries.collect()),
+			crate::leaf_constructors::render(
+				&implementation,
+				name.as_ref().expect("a leaf has a name"),
+				&module,
+				entries.collect(),
+			),
 			quote! {
 				let source = sources.get(#module)
 					.ok_or_else(|| LoadError::MissingModules {
@@ -348,7 +349,7 @@ fn render_node(
 
 		#[doc = #description]
 		pub mod #name {
-			use super::{__fluent_codegen, fluent_typed, Locale, LoadError, LocalizationManifest, __validation};
+			use super::{__fluent_codegen, fluent_typed, Locale, LoadError, LocalizationManifest};
 			#(#imports)*
 			#(#children)*
 		}

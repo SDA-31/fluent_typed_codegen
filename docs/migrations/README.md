@@ -25,6 +25,15 @@
    Rename `generate_with` to `generate_with_extension` and keep its arguments.
    Plain `generate` still works.
 
+## Update error handling
+
+Replace `LoadError::Module { locale, path, message }` with
+`LoadError::Module { locale, path, source }`. The locale and path are
+unchanged. Use `eprintln!("{error}")` to log the full error or inspect
+`source` as a `ModuleLoadError`. For example, `error.utf8_error()` returns
+the encoding diagnostic. Its `valid_up_to()` gives the byte offset without
+parsing the log. See [typed causes](../errors.md#inspect-a-module-error) for schema and Fluent failures.
+
 ## Earlier releases
 
 These guides upgrade an existing application to **fluent_typed_codegen 0.4.0**

@@ -240,12 +240,7 @@ fn repeated_generation_preserves_final_bytes_and_comment_edits_reach_rustdoc() {
 	let paths = files
 		.keys()
 		.map(String::as_str)
-		.chain([
-			STATE,
-			"locale_modules.rs",
-			"translations.rs",
-			"validation.rs",
-		])
+		.chain([STATE, "locale_modules.rs", "translations.rs"])
 		.map(|path| output.join(path))
 		.collect::<Vec<_>>();
 
@@ -287,7 +282,6 @@ fn repeated_generation_preserves_final_bytes_and_comment_edits_reach_rustdoc() {
 	for path in [
 		"prepared/en-GB/menu.ftl",
 		"locale_modules.rs",
-		"validation.rs",
 		"translations.rs",
 	] {
 		assert_eq!(
@@ -422,4 +416,44 @@ fn identical_foreign_module_and_unknown_extension_survive_cleanup() {
 	generate(&root, &out, &settings).unwrap();
 	assert!(out.join("ui.rs").exists());
 	assert_eq!(fs::read(extra).unwrap(), expected);
+}
+
+#[test]
+fn the_old_validator_is_untouched_until_an_extension_takes_ownership() {
+	for upgrade in [false, true] {
+		let temp = tempfile::tempdir().unwrap();
+		let root = temp.path().canonicalize().unwrap();
+		let settings = catalog(&root);
+		let out = root.join("target");
+		let path = out.join("validation.rs");
+		let run =
+			|| generate_with_extension(&root, &out, &settings, &Adapter("validation.rs")).unwrap();
+
+		if upgrade {
+			fs::create_dir_all(&out).unwrap();
+			fs::write(&path, "previous validator").unwrap();
+		}
+
+		generate(&root, &out, &settings).unwrap();
+
+		if upgrade {
+			assert_eq!(fs::read_to_string(&path).unwrap(), "previous validator");
+		} else {
+			assert!(!path.exists());
+		}
+
+		run();
+		for name in ["translations.rs", "validation.rs"] {
+			let source = fs::read_to_string(out.join(name)).unwrap();
+			assert!(!source.contains("include!(\"validation.rs\")"));
+			assert!(source.contains("__validate_module"));
+		}
+
+		generate(&root, &out, &settings).unwrap();
+		assert!(!path.exists());
+		run();
+		fs::write(&path, "manual edit").unwrap();
+		generate(&root, &out, &settings).unwrap();
+		assert_eq!(fs::read_to_string(path).unwrap(), "manual edit");
+	}
 }

@@ -67,7 +67,6 @@ macro_rules! translations {
 		#[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 		$visibility mod $name {
 			use $crate as __fluent_codegen;
-			use $crate::fluent_syntax;
 			use $crate::fluent_typed;
 
 			::std::include!(::std::concat!(::std::env!("OUT_DIR"), "/translations.rs"));

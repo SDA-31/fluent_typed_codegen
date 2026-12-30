@@ -66,10 +66,43 @@ underlying parser, configuration, I/O and upstream errors where available.
 Applications using `?` with a compatible error type continue to propagate failures.
 Replace explicitly declared `Result<_, String>` with the appropriate typed error,
 or convert deliberately with `map_err(|error| error.to_string())` at an application
-boundary. These changes concern configuration and host generation; generated
-catalog constructors retain their existing `LoadError` API. Build-only types and
+boundary. Build-only types and
 Rust syntax-generation dependencies remain behind `build`. The `runtime` feature
 provides pinned Fluent re-exports; std-only manifest contracts need no dependencies.
+
+## Inspect a module error
+
+Log `error` with `Display` for the locale, path and first failing stage. For a
+message that expects `$name (String)` in `title.tooltip`, these incoming bytes
+identify a different variable on line 2.
+
+```ftl
+title = Perfil
+    .tooltip = ¡Hola, { $who }!
+```
+
+A checked constructor reports `es/profile.ftl`, `title.tooltip`, the expected
+argument and the position of `$who`. Ranges refer to the received UTF-8 bytes.
+The CLI traces authored sources separately, before inheritance.
+
+```ignore
+fn report(error: &texts::LoadError) {
+    eprintln!("{error}");
+    if let Some(encoding) = error.utf8_error() {
+        eprintln!("Invalid UTF-8 at byte {}", encoding.valid_up_to());
+    }
+}
+```
+
+| Method | What it preserves |
+| --- | --- |
+| `schema_error()` | Borrowed `SchemaError`. For `Mismatches`, each entry links to the descriptor's static `info` when the key is known. |
+| `l10n_error()` | Borrowed `fluent_typed::L10nError`, including the full list of contract violations. |
+| `utf8_error()` | A copy of the UTF-8 diagnostic for both checked and unchecked construction. |
+
+`validate` has no selected locale. Constructors supply the requested locale.
+File read failures retain the `ManifestError` and underlying I/O cause through
+`std::error::Error::source`. A missing key has no invented source position.
 
 ## Diagnose a translation
 

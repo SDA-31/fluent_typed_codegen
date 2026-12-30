@@ -400,3 +400,70 @@ fn descriptors_belong_to_the_instance_and_preserve_typed_calls() {
 		assert_eq!((value.s0, value.s1), (direct.s0, direct.s1));
 	}
 }
+
+#[test]
+fn loading_uses_the_correct_descriptor_before_the_first_success() {
+	use texts::Locale::{Es, EsMx};
+	for (locale, prefix) in [(Es, ""), (EsMx, "### Installed\n\n")] {
+		let errors = [
+			("profile.ftl", "name", "who"),
+			("menu.ftl", "label", "what"),
+		]
+		.map(|(path, expected, actual)| {
+			let manifest = EMBEDDED;
+			let bytes = manifest.read(locale.as_ref(), path).unwrap();
+			let source = String::from_utf8(bytes.into_owned()).unwrap();
+			let bad = format!("{prefix}title = Perfil\n    .tooltip = ¡Hola, {{ ${actual} }}!\n");
+			let error = if path == "profile.ftl" {
+				texts::Profile::new(locale, bad.clone()).unwrap_err()
+			} else {
+				texts::Menu::new(locale, bad.clone()).unwrap_err()
+			};
+			let Some(l10n::SchemaError::Mismatches(changes)) = error.schema_error() else {
+				panic!("{error}")
+			};
+			let [change] = changes.as_slice() else {
+				panic!("{changes:?}")
+			};
+			assert_eq!(change.key, "title.tooltip");
+			let token = &change.unexpected[0];
+			assert_eq!(&bad[token.range.clone()], format!("${actual}"));
+			assert_eq!(token.line, if prefix.is_empty() { 2 } else { 4 });
+			assert!(error.to_string().contains(&format!("{locale}/{path}")));
+			assert!(error.to_string().contains(&format!("${expected} (String)")));
+			(change.info.unwrap(), source)
+		});
+		let [(profile, profile_ftl), (menu, menu_ftl)] = errors;
+		assert!(std::ptr::eq(
+			profile,
+			texts::Profile::new(locale, profile_ftl)
+				.unwrap()
+				.dsc_title()
+				.tooltip
+				.info
+		));
+		assert!(std::ptr::eq(
+			menu,
+			texts::Menu::new(locale, menu_ftl)
+				.unwrap()
+				.dsc_title()
+				.tooltip
+				.info
+		));
+	}
+
+	let error = texts::Profile::validate(b"unexpected = Title\n").unwrap_err();
+	let Some(l10n::SchemaError::Mismatches(changes)) = error.schema_error() else {
+		panic!("{error}")
+	};
+	assert!(
+		changes
+			.iter()
+			.any(|d| d.key == "unexpected" && d.info.is_none())
+	);
+	assert!(
+		changes
+			.iter()
+			.any(|d| d.key == "title.tooltip" && d.missing_key && d.unexpected.is_empty())
+	);
+}

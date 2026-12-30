@@ -198,6 +198,7 @@ impl<F: FnMut(&str, &str, Range<usize>)> Collector<'_, F> {
 	}
 }
 
+#[cfg(feature = "build")]
 /// Check every explicitly supplied public message as a whole. Missing messages
 /// and unresolved references are checked after inherited definitions are selected.
 pub fn validate_explicit(candidate: &Schema, expected: &Schema) -> Result<(), SchemaError> {
@@ -212,6 +213,7 @@ pub fn validate_explicit(candidate: &Schema, expected: &Schema) -> Result<(), Sc
 	})
 }
 
+#[cfg(feature = "build")]
 fn message_name(key: &str) -> &str {
 	key.split_once('.').map_or(key, |(name, _)| name)
 }
@@ -221,7 +223,7 @@ fn message_name(key: &str) -> &str {
 /// # Errors
 /// Rejects invalid Fluent, unresolved or cyclic references and changed public
 /// values, attributes or references.
-#[cfg(test)]
+#[cfg(all(test, feature = "build"))]
 pub fn validate(candidate: &str, expected: &str) -> Result<(), SchemaError> {
 	let candidate = schema(candidate)?;
 	let expected = schema(expected)?;
@@ -280,27 +282,98 @@ fn public_references(references: &BTreeSet<String>) -> impl Iterator<Item = &Str
 		.filter(|reference| !reference.starts_with("term:"))
 }
 
-/// Check a candidate against a build-prepared key/reference fingerprint.
-///
-/// This form never needs the source translation's prose at runtime.
-///
-/// # Errors
-/// Rejects invalid modules and changes to the public contract.
-// This function is copied into generated runtime code, rather than called by the host.
-#[allow(dead_code)]
-pub fn validate_schema(candidate: &str, expected: &[(&str, &[&str])]) -> Result<(), SchemaError> {
-	let candidate = schema(candidate)?;
+/// Only a mismatch needs a diagnostic pass over the incoming source.
+pub(super) fn validate_schema(
+	source: &str,
+	expected: &[(&str, &[&str])],
+	messages: &'static [crate::MessageInfo],
+) -> Result<(), SchemaError> {
+	let candidate = schema(source)?;
 	let expected: Schema = expected
 		.iter()
-		.map(|(key, references)| {
+		.map(|(key, refs)| {
 			(
 				(*key).to_owned(),
-				references
-					.iter()
-					.map(|reference| (*reference).to_owned())
-					.collect(),
+				refs.iter().map(|s| (*s).to_owned()).collect(),
 			)
 		})
 		.collect();
-	validate_complete(&candidate, &expected)
+	let result = validate_complete(&candidate, &expected);
+	let Err(SchemaError::ChangedKeys(keys)) = result else {
+		return result;
+	};
+
+	let mut changes = BTreeMap::new();
+
+	for key in keys {
+		let (name, attribute) = key
+			.split_once('.')
+			.map_or((key.as_str(), None), |(name, attr)| (name, Some(attr)));
+		let info = messages
+			.iter()
+			.find(|item| item.key == name && item.attribute == attribute && item.has_value());
+		let missing = expected
+			.get(&key)
+			.into_iter()
+			.flat_map(public_references)
+			.filter(|reference| {
+				!candidate
+					.get(&key)
+					.is_some_and(|refs| refs.contains(*reference))
+			})
+			.map(|reference| label(reference))
+			.collect();
+		let missing_key = !candidate.contains_key(&key);
+		changes.insert(
+			key.clone(),
+			crate::SchemaMismatch {
+				key,
+				info,
+				missing,
+				unexpected: Vec::new(),
+				missing_key,
+			},
+		);
+	}
+
+	#[cfg(test)]
+	DIAGNOSTIC_PASSES.with(|count| count.set(count.get() + 1));
+
+	// Parser offsets refer to these exact bytes, including any inherited entries.
+	schema_with_references(source, |key, reference, range| {
+		let Some(change) = changes.get_mut(key) else {
+			return;
+		};
+		if reference.starts_with("term:")
+			|| expected
+				.get(key)
+				.is_some_and(|refs| refs.contains(reference))
+		{
+			return;
+		}
+
+		let prefix = &source[..range.start];
+		let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
+		let column = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
+		change.unexpected.push(crate::UnexpectedReference {
+			reference: source[range.clone()].to_owned(),
+			range,
+			line,
+			column,
+		});
+	})?;
+	Err(SchemaError::Mismatches(changes.into_values().collect()))
+}
+
+fn label(reference: &str) -> String {
+	if let Some(name) = reference.strip_prefix("variable:") {
+		return format!("${name}");
+	}
+
+	reference.to_owned()
+}
+
+#[cfg(test)]
+thread_local! {
+	pub(super) static DIAGNOSTIC_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

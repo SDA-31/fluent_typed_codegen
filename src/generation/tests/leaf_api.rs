@@ -208,7 +208,7 @@ l10n = {{package="fluent_typed_codegen",path={path:?},default-features=false,fea
 				r#"
 pub mod texts {{
     use l10n as __fluent_codegen;
-    use l10n::{{fluent_typed, fluent_syntax}};
+    use l10n::fluent_typed;
     include!("../generated/translations.rs");
 }}
 pub fn check(hud:&texts::ui::Main) {{
@@ -316,7 +316,7 @@ assert_eq!(d.format(32),h.msg_unknown(32));
 				let app = r#"
 pub mod texts {
     use l10n as __fluent_codegen;
-    use l10n::{fluent_typed, fluent_syntax};
+    use l10n::fluent_typed;
     include!("../generated/translations.rs");
 }
 fn main() {

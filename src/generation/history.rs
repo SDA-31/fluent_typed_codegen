@@ -20,10 +20,7 @@ pub(super) fn valid_extension(filename: &str) -> bool {
 	filename.len() > 3
 		&& filename.ends_with(".rs")
 		&& !filename.contains(['/', '\\', '#', ':', '\0'])
-		&& !matches!(
-			filename,
-			"translations.rs" | "locale_modules.rs" | "validation.rs"
-		)
+		&& !matches!(filename, "translations.rs" | "locale_modules.rs")
 }
 
 /// Deletion rights from the last successful run and the complete set of current targets.
@@ -80,7 +77,7 @@ impl<'a> Plan<'a> {
 			}
 			Ok(())
 		};
-		for name in ["translations.rs", "locale_modules.rs", "validation.rs"] {
+		for name in ["translations.rs", "locale_modules.rs"] {
 			check(name)?;
 		}
 		for name in &current {
@@ -164,7 +161,7 @@ impl<'a> Plan<'a> {
 			.map_err(|e| BuildError::io(IoOperation::Write, &state, e.into()))?;
 		for (name, expected) in owned {
 			if !targets.contains(&normalize(&name, self.insensitive))
-				&& !["translations.rs", "locale_modules.rs", "validation.rs"]
+				&& !["translations.rs", "locale_modules.rs"]
 					.iter()
 					.any(|root| normalize(&name, self.insensitive) == *root)
 			{

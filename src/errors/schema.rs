@@ -1,6 +1,34 @@
 //! Fluent schema validation failures shared by host and generated runtime.
 use fluent_syntax::parser::ParserError;
-use std::{error::Error, fmt};
+use std::{error::Error, fmt, ops::Range};
+
+/// One unexpected direct reference in the bytes supplied by the caller.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnexpectedReference {
+	/// Fluent spelling, including the dollar sign for a variable.
+	pub reference: String,
+	/// Half-open UTF-8 byte range of the original token.
+	pub range: Range<usize>,
+	/// One-based line number in the supplied module.
+	pub line: usize,
+	/// One-based Unicode scalar column.
+	pub column: usize,
+}
+
+/// A public contract mismatch in one message value or attribute.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SchemaMismatch {
+	/// Message key, including the attribute after a dot when present.
+	pub key: String,
+	/// Information shared with the descriptor, absent for an unknown key.
+	pub info: Option<&'static crate::MessageInfo>,
+	/// Missing direct references. Missing declarations have no position.
+	pub missing: Vec<String>,
+	/// Unexpected references in source order.
+	pub unexpected: Vec<UnexpectedReference>,
+	/// Whether the declaration itself is missing.
+	pub missing_key: bool,
+}
 
 /// Fluent syntax, declaration, local reference or public contract error.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +54,8 @@ pub enum SchemaError {
 	},
 	/// Public keys or referenced identifiers differ from the source contract.
 	ChangedKeys(Vec<String>),
+	/// Checked byte loading found discrepancies with generated public messages.
+	Mismatches(Vec<SchemaMismatch>),
 }
 
 impl fmt::Display for SchemaError {
@@ -42,6 +72,39 @@ impl fmt::Display for SchemaError {
 				"`{key}` references `{target}`, which is not defined in this FTL module"
 			),
 			Self::CyclicReference { key } => write!(f, "cyclic Fluent reference involving `{key}`"),
+			Self::Mismatches(changes) => {
+				f.write_str("Fluent keys/references changed")?;
+				for change in changes {
+					write!(f, "\n  {}", change.key)?;
+					if change.missing_key {
+						f.write_str(": missing key")?;
+					} else if change.info.is_none() {
+						f.write_str(": unexpected key")?;
+					}
+
+					for expected in &change.missing {
+						write!(f, ", expected {expected}")?;
+						if let Some(argument) = expected.strip_prefix('$').and_then(|name| {
+							change.info?.arguments.iter().find(|arg| arg.name == name)
+						}) {
+							write!(f, " ({:?})", argument.kind)?;
+						}
+					}
+
+					for actual in &change.unexpected {
+						write!(
+							f,
+							", found {} at {}:{} (bytes {}..{})",
+							actual.reference,
+							actual.line,
+							actual.column,
+							actual.range.start,
+							actual.range.end
+						)?;
+					}
+				}
+				Ok(())
+			}
 			Self::ChangedKeys(keys) => write!(
 				f,
 				"Fluent keys/references changed; rebuild required: {keys:?}"
