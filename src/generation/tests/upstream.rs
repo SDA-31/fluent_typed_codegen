@@ -340,3 +340,40 @@ fn only_unknown_argument_types_are_relaxed_in_build_scripts() {
 		}
 	}
 }
+
+#[test]
+fn declarations_contracts_and_public_methods_must_agree() {
+	let file = sample();
+	let schema = crate::schema::schema(SAMPLE).unwrap();
+	let validate = |input: &syn::File| crate::message_types::methods("ui/main.ftl", &schema, input);
+	assert_eq!(validate(&file).unwrap().len(), 4);
+	for (contracts, methods) in [(0, 0), (0, 1), (1, 0), (2, 1), (1, 2)] {
+		let mut copy = file.clone();
+		alter(&mut copy, contracts, methods);
+		let error = validate(&copy).err().unwrap().to_string();
+		assert!(
+			error.contains("ui/main.ftl") && error.contains("title.tooltip"),
+			"{error}"
+		);
+	}
+
+	let rust = prettyplease::unparse(&file);
+	for (before, after) in [
+		("AsRef<str>", "Into<u64>"),
+		("enabled: bool", "enabled: i64"),
+		(".msg_segments(", ".unknown("),
+		("self.0.attr(", "self.0.msg("),
+		("player_name.as_ref()", "enabled.as_ref()"),
+	] {
+		let altered = rust.replace(before, after);
+		assert_ne!(altered, rust, "{before}");
+		assert!(
+			validate(&syn::parse_file(&altered).unwrap()).is_err(),
+			"{after}"
+		);
+	}
+
+	let mut indirect = schema;
+	indirect.insert("title.tooltip".into(), ["title".to_owned()].into());
+	assert!(crate::message_types::methods("ui/main.ftl", &indirect, &file).is_ok());
+}

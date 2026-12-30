@@ -18,8 +18,8 @@ pub struct Scope {
 
 /// Generate a second Rust module for a framework integration.
 ///
-/// Call [`build_with`](crate::build_with) from `build.rs` or
-/// [`generate_with`](crate::generate_with) from a tool. Both keep the
+/// Call [`build_with_extension`](crate::build_with_extension) from `build.rs` or
+/// [`generate_with_extension`](crate::generate_with_extension) from a tool. Both keep the
 /// plain `translations.rs` and add the file named by [`Self::filename`].
 /// The two modules use the same translation data.
 ///
@@ -108,5 +108,18 @@ pub trait Extension {
 	/// Items appended at the root, with root-first depth-first wrapper descriptors.
 	/// Siblings are ordered by normalized Rust identifiers; locale and message
 	/// payload types are excluded from `scopes`.
-	fn root_items(&self, scopes: &[Scope]) -> Vec<Item>;
+	fn root_items(&self, _scopes: &[Scope]) -> Vec<Item> {
+		Vec::new()
+	}
+
+	/// Add items after [`Self::root_items`] using the checked message signatures.
+	///
+	/// # Errors
+	/// Return a reason to stop generation before replacing any deliverables.
+	fn schema_items(
+		&self,
+		_schema: &crate::CatalogSchema<'_>,
+	) -> Result<Vec<Item>, Box<dyn std::error::Error + 'static>> {
+		Ok(Vec::new())
+	}
 }

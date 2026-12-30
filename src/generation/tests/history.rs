@@ -1,5 +1,5 @@
 use super::{Files, Parents, STATE, VERSION, fingerprint, previous, update};
-use crate::{Extension, Scope, Settings, build_io, generate, generate_with};
+use crate::{Extension, Scope, Settings, build_io, generate, generate_with_extension};
 use std::{
 	collections::BTreeSet,
 	fs,
@@ -215,7 +215,7 @@ fn failed_extension_does_not_advance_the_parent_map() {
 	)
 	.unwrap();
 
-	let failure = generate_with(&root, &output, &settings, &Broken).unwrap_err();
+	let failure = generate_with_extension(&root, &output, &settings, &Broken).unwrap_err();
 	assert!(failure.to_string().contains("broken.rs"));
 	assert_eq!(fs::read(&state).unwrap(), first);
 

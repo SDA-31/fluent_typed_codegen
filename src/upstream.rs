@@ -20,40 +20,42 @@ pub(crate) fn input_root(sources: &CatalogSources) -> String {
 	format!("inputs/{:016x}", topology.finish())
 }
 
+pub(crate) struct Generated {
+	pub rust: String,
+	pub scratch: tempfile::TempDir,
+}
+
+pub(crate) type Modules = std::collections::BTreeMap<String, Generated>;
+
 pub(super) fn generate(
 	sources: &CatalogSources,
 	paths: &[String],
 	output: &Path,
-) -> Result<(), BuildError> {
+) -> Result<Modules, BuildError> {
+	let mut modules = Modules::new();
 	let inputs = input_root(sources);
 
 	for path in paths {
 		let stem = path.strip_suffix(".ftl").expect("discovered FTL path");
 		let module_input = build_io::output_path(output, format!("{inputs}/{stem}"))?;
-		let module_output = build_io::output_path(output, format!("modules/{stem}"))?;
-		build_io::create_dir_all(&module_output)?;
 
 		for module in sources.modules.iter().filter(|module| &module.path == path) {
 			let directory = build_io::output_path(&module_input, &module.language)?;
 			build_io::create_dir_all(&directory)?;
-			build_io::write(
-				directory.join("module.ftl"),
-				build_io::read(&module.absolute)?,
-			)?;
+			build_io::write(directory.join("module.ftl"), module.text.as_bytes())?;
 		}
 
-		let (rust, ftl) = generate_module(
+		let generated = generate_module(
 			path,
 			&sources.configuration.source_language,
 			&module_input,
 			output,
 			&sources.options,
 		)?;
-		build_io::write(module_output.join("translations.rs"), rust)?;
-		build_io::write(module_output.join("translations.ftl"), ftl)?;
+		modules.insert(path.clone(), generated);
 	}
 
-	Ok(())
+	Ok(modules)
 }
 
 /// Recheck a suspected missing method against only its source language.
@@ -74,8 +76,8 @@ pub(crate) fn source_contract(
 	build_io::create_dir_all(&directory)?;
 	build_io::write(directory.join("module.ftl"), source)?;
 
-	let (rust, _) = generate_module(module_path, source_language, &input, output, options)?;
-	Ok(rust)
+	let generated = generate_module(module_path, source_language, &input, output, options)?;
+	Ok(generated.rust)
 }
 
 fn generate_module(
@@ -84,7 +86,7 @@ fn generate_module(
 	module_input: &Path,
 	output: &Path,
 	settings: &crate::CatalogBuildOptions,
-) -> Result<(String, Vec<u8>), BuildError> {
+) -> Result<Generated, BuildError> {
 	// Upstream's raw Rust contains its storage policy. Keep this transient
 	// version out of the final file even when upstream itself skips equal writes.
 	let scratch = tempfile::tempdir_in(output)
@@ -114,7 +116,10 @@ fn generate_module(
 		source: Box::new(source),
 	})?;
 
-	Ok((remove_embedded(&raw)?, build_io::read(&ftl)?))
+	Ok(Generated {
+		rust: remove_embedded(&raw)?,
+		scratch,
+	})
 }
 
 /// Remove upstream's storage policy while preserving typed message accessors.

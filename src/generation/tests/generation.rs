@@ -8,6 +8,7 @@ use syn::{Attribute, Item, parse_quote};
 
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
+mod catalog_schema;
 mod directories;
 mod documentation;
 mod embedding;
@@ -273,7 +274,7 @@ fn extension_entrypoint_is_generated_without_changing_raw_outputs() {
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let output = fixture.0.join("target/custom generated output");
-	crate::generate_with(&fixture.0, &output, &settings, &TestExtension).unwrap();
+	crate::generate_with_extension(&fixture.0, &output, &settings, &TestExtension).unwrap();
 	let entrypoint = fs::read_to_string(output.join("custom_adapter.rs")).unwrap();
 	let raw = fs::read(output.join("translations.rs")).unwrap();
 	let manifest = fs::read(output.join("locale_modules.rs")).unwrap();
@@ -287,7 +288,7 @@ fn extension_entrypoint_is_generated_without_changing_raw_outputs() {
 	assert!(!fixture.0.join("src").exists());
 
 	fs::write(output.join("custom_adapter.rs"), "stale entrypoint").unwrap();
-	crate::generate_with(&fixture.0, &output, &settings, &TestExtension).unwrap();
+	crate::generate_with_extension(&fixture.0, &output, &settings, &TestExtension).unwrap();
 
 	assert_eq!(
 		fs::read_to_string(output.join("custom_adapter.rs")).unwrap(),
@@ -358,7 +359,8 @@ fn extension_reservations_and_output_paths_are_checked_before_writing() {
 		"text.txt",
 	] {
 		assert!(
-			crate::generate_with(&fixture.0, &output, &settings, &InvalidOutput(name)).is_err(),
+			crate::generate_with_extension(&fixture.0, &output, &settings, &InvalidOutput(name))
+				.is_err(),
 			"{name}"
 		);
 		assert!(!output.exists());
@@ -371,7 +373,7 @@ fn extension_reservations_and_output_paths_are_checked_before_writing() {
 		);
 	}
 
-	let error = crate::generate_with(&fixture.0, &output, &settings, &TestExtension)
+	let error = crate::generate_with_extension(&fixture.0, &output, &settings, &TestExtension)
 		.unwrap_err()
 		.to_string();
 	assert!(error.contains("reserved by the extension"), "{error}");

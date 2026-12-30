@@ -36,8 +36,11 @@ pub fn build() -> ExitCode {
 
 /// Run [`build`] with an [`Extension`] that generates an additional Rust file.
 #[must_use = "return this exit code from build.rs main"]
-pub fn build_with(extension: &dyn Extension) -> ExitCode {
-	diagnostics::build_outcome(from_cargo_with(extension), &mut std::io::stderr().lock())
+pub fn build_with_extension(options: CatalogBuildOptions, extension: &dyn Extension) -> ExitCode {
+	diagnostics::build_outcome(
+		try_build_with_extension(options, extension),
+		&mut std::io::stderr().lock(),
+	)
 }
 
 /// Generate the Rust API in Cargo's `OUT_DIR` and return any [`BuildError`].
@@ -67,8 +70,11 @@ pub fn try_build() -> Result<(), BuildError> {
 /// # Errors
 /// Returns configuration, catalog, extension-name, unsupported extension-syntax
 /// or I/O diagnostics. Extension-hook panics propagate to the caller.
-pub fn from_cargo_with(extension: &dyn Extension) -> Result<(), BuildError> {
-	cargo_generation(&CatalogBuildOptions::default(), Some(extension))
+pub fn try_build_with_extension(
+	options: CatalogBuildOptions,
+	extension: &dyn Extension,
+) -> Result<(), BuildError> {
+	cargo_generation(&options, Some(extension))
 }
 
 /// Generate with overrides, printing any error once and returning a process exit code.
@@ -177,7 +183,7 @@ pub fn generate(package: &Path, output: &Path, settings: &Settings) -> Result<()
 /// # Errors
 /// Includes all [`generate`] errors, invalid or colliding extension names and
 /// unsupported extension syntax. Extension-hook panics propagate to the caller.
-pub fn generate_with(
+pub fn generate_with_extension(
 	package: &Path,
 	output: &Path,
 	settings: &Settings,
@@ -245,6 +251,7 @@ pub(super) fn generate_inner(
 		let path = Path::new(filename);
 
 		if path.file_name().and_then(|name| name.to_str()) != Some(filename)
+			|| filename.len() <= 3
 			|| !filename.ends_with(".rs")
 			|| filename.contains(['\\', '#', ':'])
 			|| matches!(
@@ -271,38 +278,56 @@ pub(super) fn generate_inner(
 	build_io::create_dir_all(output)?;
 	let output = build_io::canonicalize(output)?;
 
-	sources.stage(&output)?;
-
-	build_io::write(
-		output.join("locale_modules.rs"),
-		source::format(
-			metadata::render(settings, &sources, &config_path)?,
+	sources.plan_paths(&output)?;
+	let modules = upstream::generate(&sources, &paths, &output)?;
+	message_types::verify_structured(&sources, &modules, &output)?;
+	let types = message_types::discover(&modules)?;
+	message_types::validate(&tree, &types)?;
+	let schema = crate::CatalogSchema::prepare(&sources, &tree, &modules, &types)?;
+	let mut roots = vec![
+		(
 			"locale_modules.rs",
-		)?,
-	)?;
-	upstream::generate(&sources, &paths, &output)?;
-	message_types::verify_structured(&sources, &output)?;
-	let message_types = message_types::discover(&paths, &output)?;
-	message_types::validate(&tree, &message_types)?;
-	// A single maintained checker serves discovery and generated checked APIs.
-	let validation = crate::schema::runtime_source();
-	build_io::write(output.join("validation.rs"), validation)?;
-	build_io::write(
-		output.join("translations.rs"),
-		source::format(
-			render::render(&tree, &sources, &message_types, None)?,
+			source::format(
+				metadata::render(settings, &sources, &config_path)?,
+				"locale_modules.rs",
+			)?,
+		),
+		("validation.rs", crate::schema::runtime_source()),
+		(
 			"translations.rs",
-		)?,
-	)?;
+			source::format(
+				render::render(&tree, &sources, &types, &schema, None)?,
+				"translations.rs",
+			)?,
+		),
+	];
 
 	if let Some(extension) = extension {
-		build_io::write(
-			output.join(extension.filename()),
-			source::format(
-				render::render(&tree, &sources, &message_types, Some(extension))?,
-				extension.filename(),
-			)?,
+		let filename = extension.filename();
+		let items = render::render(&tree, &sources, &types, &schema, Some(extension))?;
+		roots.push((filename, source::format(items, filename)?));
+	}
+
+	for module in &sources.modules {
+		build_io::create_dir_all(module.absolute.parent().unwrap())?;
+		build_io::write(&module.absolute, module.text.as_bytes())?;
+	}
+
+	for (path, module) in modules {
+		let directory = build_io::output_path(
+			&output,
+			format!("modules/{}", path.strip_suffix(".ftl").unwrap()),
 		)?;
+		build_io::create_dir_all(&directory)?;
+		build_io::write(directory.join("translations.rs"), module.rust)?;
+		build_io::write(
+			directory.join("translations.ftl"),
+			build_io::read(&module.scratch.path().join("translations.ftl"))?,
+		)?;
+	}
+
+	for (path, text) in roots {
+		build_io::write(output.join(path), text)?;
 	}
 
 	super::history::finish(&output, &sources)

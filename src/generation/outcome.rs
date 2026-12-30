@@ -6,26 +6,41 @@ use std::{
 
 /// The selected definition or the reason a message has no usable output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Origin {
+pub enum Origin {
+	/// Explicitly declared in this locale.
 	Local,
+	/// Taken from an ancestor.
 	Inherited,
+	/// Kept from the source language.
 	Original,
+	/// No eligible translation.
 	Missing,
+	/// The selected entry failed validation.
 	Invalid,
+	/// A prerequisite failed.
 	Unchecked,
 }
 
 /// One entry in a finished module, with its original definition and decision.
 #[derive(Debug)]
-pub(crate) struct Decision {
+pub struct Decision {
+	/// Target locale.
 	pub locale: String,
+	/// Relative FTL path.
 	pub module: String,
+	/// Original identifier.
 	pub key: String,
+	/// Selection rule that supplied this entry.
 	pub origin: Origin,
+	/// Locale defining the selected text.
 	pub source: String,
+	/// Source location of the selected entry.
 	pub place: String,
+	/// Source location of the translation rule.
 	pub rule: Option<String>,
+	/// Locales inspected during selection.
 	pub chain: Vec<String>,
+	/// Matching declaration when this translation duplicates another.
 	pub copy: Option<String>,
 }
 

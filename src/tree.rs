@@ -237,3 +237,12 @@ pub(super) fn names(source: &str) -> Result<(String, String), BuildError> {
 	);
 	Ok((if keyword { format!("r#{snake}") } else { snake }, ty))
 }
+
+pub(crate) fn escaped(name: &str) -> Result<syn::Ident, BuildError> {
+	syn::parse_str(name)
+		.or_else(|_| syn::parse_str(&format!("r#{name}")))
+		.map_err(|_| BuildError::InvalidName {
+			name: name.to_owned(),
+			reason: NameError::InvalidIdentifier,
+		})
+}

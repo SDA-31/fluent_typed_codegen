@@ -17,8 +17,8 @@ pub use export::export;
 pub use outcome::CatalogReport;
 
 pub use pipeline::{
-	build, build_with, build_with_options, from_cargo_with, generate, generate_with, try_build,
-	try_build_with_options,
+	build, build_with_extension, build_with_options, generate, generate_with_extension, try_build,
+	try_build_with_extension, try_build_with_options,
 };
 
 #[cfg(test)]

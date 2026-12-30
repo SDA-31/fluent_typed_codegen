@@ -3,6 +3,29 @@ use crate::{BuildError, SyntaxNode};
 use proc_macro2::TokenStream;
 use syn::visit::{self, Visit};
 
+pub(crate) fn validate_items(items: &[syn::Item], filename: &str) -> Result<(), BuildError> {
+	let mut syntax = StructuredSyntax::default();
+
+	for item in items {
+		syntax.visit_item(item);
+	}
+
+	syntax.check(filename)
+}
+
+impl StructuredSyntax {
+	fn check(self, filename: &str) -> Result<(), BuildError> {
+		if let Some(node) = self.unsupported {
+			return Err(BuildError::UnsupportedSyntax {
+				file: filename.into(),
+				node,
+			});
+		}
+
+		Ok(())
+	}
+}
+
 pub(crate) fn format(tokens: TokenStream, filename: &str) -> Result<String, BuildError> {
 	let file = syn::parse2(tokens).map_err(|source| BuildError::Syntax {
 		file: filename.into(),
@@ -11,12 +34,7 @@ pub(crate) fn format(tokens: TokenStream, filename: &str) -> Result<String, Buil
 	let mut syntax = StructuredSyntax::default();
 	syntax.visit_file(&file);
 
-	if let Some(kind) = syntax.unsupported {
-		return Err(BuildError::UnsupportedSyntax {
-			file: filename.into(),
-			node: kind,
-		});
-	}
+	syntax.check(filename)?;
 
 	Ok(format!(
 		"// Generated localization source. Edit the original catalogs, not this file.\n{}",

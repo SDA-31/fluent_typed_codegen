@@ -151,7 +151,7 @@ impl Extension for Adapter {
 }
 
 fn main() -> std::process::ExitCode {
-    fluent_typed_codegen::build_with(&Adapter)
+    fluent_typed_codegen::build_with_extension(Default::default(), &Adapter)
 }
 ```
 
@@ -159,7 +159,11 @@ Run `cargo check` and look for `SCOPE_COUNT` in `OUT_DIR/adapter.rs`.
 The application still includes the plain tree through `translations!`.
 To compile the adapter instead, use the manual module declaration above
 and change `/translations.rs` to `/adapter.rs`.
-For a custom build frontend, use `from_cargo_with` or `generate_with`.
+[Generate a shared screen title API](../examples/extension/README.md) shows
+how to use `Extension::schema_items` to inspect method signatures and reject
+a missing tooltip before the generator writes the output.
+
+For a custom build frontend, use `try_build_with_extension` or `generate_with_extension`.
 Scope descriptors follow deterministic preorder. The generator checks
 reserved names before writing files.
 Hooks construct trusted syntax, perform no I/O and own their dependency aliases.

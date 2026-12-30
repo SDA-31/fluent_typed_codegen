@@ -48,8 +48,6 @@ fn main() {
     println!("validate=ok new=ok");
     assert!(menu.msg_greeting("Ada").contains("Ada"));
 
-    #[cfg(feature = "indirect")]
-    let _ = menu.msg_heading("Ada");
 
     let notice = menu.msg_notice();
     let _: l10n::fluent_typed::prelude::ElementGap = notice.icon;
@@ -72,8 +70,6 @@ edition = "2024"
 [package.metadata.localization]
 manifest = "localization.toml"
 [workspace]
-[features]
-indirect = []
 [dependencies]
 l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-features = false, features = ["runtime"] }}
 [build-dependencies]
@@ -100,15 +96,13 @@ fn main() -> std::process::ExitCode {
 	);
 	fixture.write(
 		"locales/en/menu.ftl",
-		&format!(
-			"{SOURCE}# $name (String) - User\ngreeting = Hello, {{ $name }}!\nheading = {{ greeting }}\n"
-		),
+		&format!("{SOURCE}# $name (String) - User\ngreeting = Hello, {{ $name }}!\n"),
 	);
 	fixture
 }
 
 fn translation(notice: &str) -> String {
-	format!("{notice}greeting = Привет, {{ $name }}!\nheading = {{ greeting }}\n")
+	format!("{notice}greeting = Привет, {{ $name }}!\n")
 }
 
 fn build(fixture: &Fixture, extra: &[&str]) -> Output {
@@ -167,12 +161,36 @@ fn invoke(fixture: &Fixture, update: Option<&str>) -> Outcome {
 fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 	let fixture = consumer();
 	fixture.write("locales/ru/menu.ftl", &translation(CONTROL));
-	let control = build(&fixture, &[]);
-	let diagnostic = String::from_utf8_lossy(&control.stderr);
-	assert!(control.status.success(), "{diagnostic}");
+	for locale in ["ru", "en"] {
+		let file = format!("locales/{locale}/menu.ftl");
+		let contents = fs::read_to_string(fixture.0.join(&file)).unwrap();
+		fixture.write(&file, &format!("{contents}heading = {{ greeting }}\n"));
+	}
+
+	let missing = build(&fixture, &[]);
+	let diagnostic = String::from_utf8_lossy(&missing.stderr);
+	assert!(!missing.status.success(), "{diagnostic}");
 	assert!(
-		diagnostic.contains("'heading' is not generated"),
+		diagnostic.contains("preparation failed:")
+			&& diagnostic.contains("menu.ftl")
+			&& diagnostic.contains("heading"),
 		"{diagnostic}"
+	);
+
+	for locale in ["ru", "en"] {
+		let file = format!("locales/{locale}/menu.ftl");
+		let contents = fs::read_to_string(fixture.0.join(&file)).unwrap();
+		fixture.write(
+			&file,
+			contents.strip_suffix("heading = { greeting }\n").unwrap(),
+		);
+	}
+
+	let control = build(&fixture, &["--locked"]);
+	assert!(
+		control.status.success(),
+		"{}",
+		String::from_utf8_lossy(&control.stderr)
 	);
 	assert_eq!(invoke(&fixture, None), Outcome::Rendered);
 	assert_eq!(invoke(&fixture, Some(CONTROL)), Outcome::Rendered);
@@ -187,14 +205,6 @@ fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 
 	// First replace only the bytes in the existing binary.
 	let external = invoke(&fixture, Some(NESTED));
-
-	let missing = build(&fixture, &["--locked", "--features", "indirect"]);
-	let diagnostic = String::from_utf8_lossy(&missing.stderr);
-	assert!(!missing.status.success());
-	assert!(
-		diagnostic.contains("E0599") && diagnostic.contains("msg_heading"),
-		"{diagnostic}"
-	);
 
 	// Then rebuild with exactly the same translation and inspect the embedded bytes.
 	fixture.write("locales/ru/menu.ftl", &translation(NESTED));

@@ -24,6 +24,8 @@ pub(super) struct SourceModule {
 pub(super) struct CatalogSources {
 	pub modules: Vec<SourceModule>,
 	pub options: crate::CatalogBuildOptions,
+	pub definitions: Vec<crate::Definition>,
+	pub schemas: BTreeMap<String, crate::schema::Schema>,
 	pub configuration: CatalogConfig,
 	pub root: PathBuf,
 	pub catalog: PathBuf,
@@ -72,7 +74,7 @@ impl CatalogSources {
 			.collect()
 	}
 
-	pub fn stage(&mut self, output: &Path) -> Result<(), BuildError> {
+	pub fn plan_paths(&mut self, output: &Path) -> Result<(), BuildError> {
 		for module in &mut self.modules {
 			let target = build_io::output_path(
 				output,
@@ -80,8 +82,6 @@ impl CatalogSources {
 					.join(&module.language)
 					.join(&module.path),
 			)?;
-			build_io::create_dir_all(target.parent().unwrap())?;
-			build_io::write(&target, module.text.as_bytes())?;
 			module.absolute = target;
 		}
 		Ok(())
@@ -184,6 +184,8 @@ pub(super) fn inspect(
 	};
 	let mut result = CatalogSources {
 		options: options.clone(),
+		definitions: Vec::new(),
+		schemas: BTreeMap::new(),
 		modules: Vec::new(),
 		configuration,
 		root,
@@ -373,6 +375,32 @@ impl CatalogSources {
 			report.causes.push(error);
 			return;
 		}
+		self.schemas.insert(
+			path.trim_end_matches(".ftl").to_owned(),
+			reference.schema.clone(),
+		);
+		for (locale, document) in &docs {
+			self.definitions
+				.extend(document.definitions.iter().map(|(key, entry)| {
+					crate::Definition {
+						locale: locale.clone(),
+						module: path.into(),
+						key: key.clone(),
+						line: entry.line,
+						path: document.path.clone(),
+						rule_line: entry.rule_line,
+						attributes: document
+							.schema
+							.range(key.clone()..)
+							.take_while(|(id, _)| id.starts_with(key))
+							.filter_map(|(id, _)| {
+								id.strip_prefix(key)?.strip_prefix('.').map(str::to_owned)
+							})
+							.collect(),
+					}
+				}));
+		}
+
 		let lookup = Lookup {
 			original,
 			path,

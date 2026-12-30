@@ -151,3 +151,29 @@ fn a_broken_parent_term_only_affects_the_child_when_referenced() {
 	let error = failure(&fixture.catalog, Some("ru-KZ"), Some(MENU));
 	assert!(error.contains("missing"), "{error}");
 }
+
+#[test]
+fn skipped_accessors_block_only_the_checked_modules() {
+	let fixture = Fixture::new();
+	let module = "ui/profile.ftl";
+	for locale in ["en", "ru"] {
+		fixture.write(
+			locale,
+			module,
+			"# $name (String) - Player.\ngreeting = Hi { $name }!\nwelcome = { greeting }\n",
+		);
+	}
+
+	fixture.check_menu();
+	for (locale, filter) in [(None, None), (Some("ru-KZ"), Some(module))] {
+		let message = failure(&fixture.catalog, locale, filter);
+		assert!(
+			message.contains(module) && message.contains("welcome"),
+			"{message}"
+		);
+	}
+
+	let delivery = fixture.root.path().join("delivery");
+	assert!(export(&fixture.catalog, &delivery).unwrap().is_valid());
+	assert!(delivery.join("ru-KZ").join(module).is_file());
+}

@@ -160,7 +160,7 @@ Choose the entry point that fits your build.
 | Generate from `build.rs` | Return [`build()`] from `main` to print diagnostics and set the exit code. |
 | Handle errors yourself | Call [`try_build()`] and match [`BuildError`]. |
 | Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
-| Add framework code | Implement [`Extension`] and call [`build_with()`], [`from_cargo_with()`] or [`generate_with()`]. |
+| Add framework code | Implement [`Extension`] and call [`build_with_extension()`], [`try_build_with_extension()`] or [`generate_with_extension()`]. |
 | Validate translations | Call [`check()`] for the whole catalog or a specific locale and module. |
 | Prepare files for delivery | Call [`export()`] to write complete FTL files to a new or empty directory. |
 
@@ -174,6 +174,10 @@ and [build configuration](https://github.com/SDA-31/fluent_typed_codegen/blob/ma
 #![cfg_attr(all(feature = "build", doctest), doc = include_str!("../docs/errors.md"))]
 #![warn(missing_docs)]
 mod macros;
+#[cfg(feature = "runtime")]
+mod message_info;
+#[cfg(feature = "runtime")]
+pub use message_info::ArgumentKind;
 mod manifest;
 
 pub use manifest::{LocalizationManifest, PathOrigin};
@@ -183,7 +187,13 @@ mod build_io;
 #[cfg(feature = "build")]
 mod build_options;
 #[cfg(feature = "build")]
+mod catalog_schema;
+#[cfg(feature = "build")]
 pub use build_options::CatalogBuildOptions;
+#[cfg(feature = "build")]
+pub use catalog_schema::{Attribute, CatalogSchema, Definition, Message, Method, Module};
+#[cfg(feature = "build")]
+pub use generation::outcome::{Decision, Origin};
 mod errors;
 #[cfg(feature = "build")]
 pub use errors::{
@@ -234,8 +244,8 @@ pub use extension::{Extension, Scope};
 pub use generation::cli_check;
 #[cfg(feature = "build")]
 pub use generation::{
-	CatalogReport, build, build_with, build_with_options, check, export, from_cargo_with, generate,
-	generate_with, try_build, try_build_with_options,
+	CatalogReport, build, build_with_extension, build_with_options, check, export, generate,
+	generate_with_extension, try_build, try_build_with_extension, try_build_with_options,
 };
 #[cfg(feature = "build")]
 pub use settings::Settings;

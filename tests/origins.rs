@@ -18,6 +18,13 @@ fn search_returns_all_ftl_matches_including_inherited_modules_and_omitted_method
 		"title = Pausa de { $name }\nheading = { title }\n",
 	);
 
+	catalog.report("check", &[], 1);
+	catalog.report("check", &["--allow-untyped-arguments"], 1);
+	catalog.report(
+		"check",
+		&["--locale", "es-MX", "--module", "ui/main-menu.ftl"],
+		0,
+	);
 	let tree = catalog.report("tree", &["--locale", "es-MX"], 0);
 	assert!(
 		tree.contains("ui/main-menu.ftl") && tree.contains("ui/pause-menu.ftl"),

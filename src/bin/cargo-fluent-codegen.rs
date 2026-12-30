@@ -220,6 +220,7 @@ impl Request {
 					self.locale.as_deref(),
 					self.module.as_deref(),
 					self.allow_untyped,
+					self.view == "check",
 				),
 			};
 

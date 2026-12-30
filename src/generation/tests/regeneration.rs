@@ -319,3 +319,48 @@ fn no_replacement_on_repeat_and_failure_keeps_the_first_file_intact() {
 	build().unwrap();
 	assert_ne!(results(&output), original);
 }
+
+#[test]
+fn last_module_failure_preserves_outputs_before_extension_hooks() {
+	use crate::{CatalogBuildOptions, Extension, Scope, generation::pipeline::generate_inner};
+
+	struct Unreachable;
+	impl Extension for Unreachable {
+		fn filename(&self) -> &str {
+			"adapter.rs"
+		}
+
+		fn root_items(&self, _: &[Scope]) -> Vec<syn::Item> {
+			panic!("an incomplete module reached the extension");
+		}
+	}
+
+	let fixture = Fixture::new();
+	let settings = fixture.regional();
+	let output = fixture.0.join("generated");
+	fixture.write(OTHER, "# @translate=no\nwelcome = Hello\n");
+	generate(&fixture.0, &output, &settings).unwrap();
+	let results = || {
+		let mut files = snapshot(&output);
+		files.retain(|path, _| !service(path));
+		files
+	};
+	let original = results();
+	let source = fs::read_to_string(fixture.0.join(EN)).unwrap();
+	fixture.write(EN, &source.replace("Orbit", "Eclipse"));
+	fixture.write(OTHER, "# @translate=no\n# $name (String) - Player.\ngreeting = Hello, { $name }!\n# @translate=no\nwelcome = { greeting }\n");
+
+	for options in [
+		CatalogBuildOptions::default(),
+		CatalogBuildOptions::default().allow_untyped_arguments(),
+	] {
+		let error = generate_inner(&fixture.0, &output, &settings, &options, Some(&Unreachable))
+			.unwrap_err();
+		let reason = error.to_string();
+		assert!(
+			reason.contains("other.ftl") && reason.contains("welcome"),
+			"{reason}"
+		);
+		assert!(results() == original);
+	}
+}

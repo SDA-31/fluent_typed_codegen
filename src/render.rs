@@ -1,7 +1,7 @@
 //! Emit independent catalog/group wrappers around upstream typed message APIs.
 use crate::{
-	BuildError, Extension, Scope, build_io, discovery::CatalogSources, locale,
-	message_types::MessageTypes, schema, tree::Node,
+	BuildError, Extension, Scope, discovery::CatalogSources, locale, message_types::MessageTypes,
+	schema, tree::Node,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -12,6 +12,7 @@ pub(super) fn render(
 	root: &Node,
 	sources: &CatalogSources,
 	message_types: &MessageTypes,
+	catalog: &crate::CatalogSchema<'_>,
 	extension: Option<&dyn Extension>,
 ) -> Result<TokenStream, BuildError> {
 	let imports = extension
@@ -19,42 +20,34 @@ pub(super) fn render(
 		.unwrap_or_default();
 	let locale = locale::render(sources)?;
 	let embedding = crate::embedding::Recipes::new(sources)?.manifest(root);
-	let mut schemas = BTreeMap::new();
-
-	for module in sources
-		.modules
-		.iter()
-		.filter(|module| module.language == sources.configuration.source_language)
-	{
-		let source = build_io::read_to_string(&module.absolute)?;
-		schemas.insert(
-			module.path.trim_end_matches(".ftl").to_owned(),
-			schema::schema(&source).map_err(|source| BuildError::Schema {
-				path: module.absolute.clone(),
-				locale: module.language.clone(),
-				source,
-			})?,
-		);
-	}
-
-	let tree = render_node(root, true, message_types, &schemas, extension);
+	let tree = render_node(root, true, message_types, &sources.schemas, extension);
 	let errors = syn::parse_file(include_str!("../templates/error.rs")).map_err(|source| {
 		BuildError::Syntax {
 			file: "templates/error.rs".into(),
 			source,
 		}
 	})?;
-	let catalog = syn::parse_file(include_str!("../templates/catalog.rs")).map_err(|source| {
-		BuildError::Syntax {
-			file: "templates/catalog.rs".into(),
-			source,
-		}
-	})?;
-	let mut scopes = Vec::new();
-	collect_scopes(root, &[], &[], &mut scopes);
-	let items = extension
-		.map(|extension| extension.root_items(&scopes))
-		.unwrap_or_default();
+	let constructors =
+		syn::parse_file(include_str!("../templates/catalog.rs")).map_err(|source| {
+			BuildError::Syntax {
+				file: "templates/catalog.rs".into(),
+				source,
+			}
+		})?;
+	let mut items = Vec::new();
+	if let Some(extension) = extension {
+		items = extension.root_items(catalog.scopes());
+		items.extend(
+			extension
+				.schema_items(catalog)
+				.map_err(|source| BuildError::Extension {
+					filename: extension.filename().to_owned(),
+					source,
+				})?,
+		);
+		crate::source::validate_items(&items, extension.filename())?;
+		catalog.validate_items(&items)?;
+	}
 
 	Ok(quote! {
 		#(#imports)*
@@ -82,7 +75,7 @@ pub(super) fn render(
 		#errors
 		#embedding
 		#tree
-		#catalog
+		#constructors
 		#(#items)*
 	})
 }
@@ -378,7 +371,12 @@ pub(super) fn validate_extension(
 	Ok(())
 }
 
-fn collect_scopes(node: &Node, namespace: &[Ident], accessors: &[Ident], scopes: &mut Vec<Scope>) {
+pub(crate) fn collect_scopes(
+	node: &Node,
+	namespace: &[Ident],
+	accessors: &[Ident],
+	scopes: &mut Vec<Scope>,
+) {
 	let ty = identifier(&node.ty);
 	scopes.push(Scope {
 		type_path: parse_quote!(#(#namespace::)* #ty),

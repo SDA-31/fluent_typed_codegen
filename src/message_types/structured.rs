@@ -1,13 +1,15 @@
 //! Detect an accessor dropped during cross-locale analysis. The upstream
 //! generator alone decides which source messages promise structured results.
-use crate::{
-	BuildError, SchemaError, UpstreamShapeError, build_io, discovery::CatalogSources, upstream,
-};
+use crate::{BuildError, SchemaError, UpstreamShapeError, discovery::CatalogSources, upstream};
 use fluent_syntax::{ast, parser};
 use std::{collections::BTreeSet, path::Path};
 use syn::{Expr, Item, Lit, Member};
 
-pub(crate) fn verify_structured(sources: &CatalogSources, output: &Path) -> Result<(), BuildError> {
+pub(crate) fn verify_structured(
+	sources: &CatalogSources,
+	generated: &upstream::Modules,
+	output: &Path,
+) -> Result<(), BuildError> {
 	let locale = &sources.configuration.source_language;
 
 	for module in sources
@@ -26,7 +28,7 @@ pub(crate) fn verify_structured(sources: &CatalogSources, output: &Path) -> Resu
 			.strip_suffix(".ftl")
 			.expect("discovered FTL path");
 		let rust = output.join("modules").join(stem).join("translations.rs");
-		let emitted = structured_messages(&rust, &build_io::read_to_string(&rust)?)?;
+		let emitted = structured_messages(&rust, &generated[&module.path].rust)?;
 		let resource = parser::parse(source).map_err(|(_, errors)| BuildError::Schema {
 			path: module.absolute.clone(),
 			locale: locale.clone(),

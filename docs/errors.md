@@ -10,7 +10,7 @@ fn main() -> Result<(), fluent_typed_codegen::BuildError> {
 }
 ```
 
-`try_build`, `from_cargo_with`, `generate` and `generate_with` return `BuildError`.
+`try_build`, `try_build_with_extension`, `generate` and `generate_with_extension` return `BuildError`.
 Match variants to distinguish missing Cargo environment, configuration failures,
 I/O, catalog/module mismatches, schema/reference problems and generation failures.
 I/O errors retain the operation, native filesystem path and `std::io::Error`.
