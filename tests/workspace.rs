@@ -27,14 +27,14 @@ fn fixture() -> TempDir {
 		members = ['client','editor','tools','server']\n\
 		default-members = ['client','editor','tools']\n";
 	fs::write(root.join("Cargo.toml"), manifest).unwrap();
-	let shared = "[package.metadata.localization]\ncatalog = '../shared/localization.toml'\n";
+	let shared = "[package.metadata.localization]\nmanifest = '../shared/localization.toml'\n";
 	package(root, "client", shared);
 	package(root, "editor", shared);
 	package(root, "tools", "");
 	package(
 		root,
 		"server",
-		"[package.metadata.localization]\ncatalog = '../other/localization.toml'\n",
+		"[package.metadata.localization]\nmanifest = '../other/localization.toml'\n",
 	);
 
 	for name in ["shared", "other"] {
@@ -208,9 +208,9 @@ fn bad_package_metadata_is_an_error_only_when_selected_and_blocks_export() {
 	let root = directory.path();
 
 	for settings in [
-		"[package.metadata.localization]\ncatalog = 7\n",
-		"[package.metadata.localization]\ncatalog = '/absolute.toml'\n",
-		"[package.metadata.localization]\ncatalog = 'gone.toml'\n",
+		"[package.metadata.localization]\nmanifest = 7\n",
+		"[package.metadata.localization]\nmanifest = '/absolute.toml'\n",
+		"[package.metadata.localization]\nmanifest = 'gone.toml'\n",
 		"[package.metadata.localization]\n",
 	] {
 		package(root, "server", settings);
@@ -221,5 +221,33 @@ fn bad_package_metadata_is_an_error_only_when_selected_and_blocks_export() {
 			&["export", "--workspace", "--destination", "delivery"],
 		);
 		assert!(!root.join("delivery").exists());
+	}
+}
+
+#[test]
+fn removed_key_does_not_hide_other_selected_catalogs() {
+	let fixture = fixture();
+	let root = fixture.path();
+	for extra in ["", "manifest = '../other/localization.toml'"] {
+		package(
+			root,
+			"server",
+			&format!(
+				"[package.metadata.localization]\ncatalog = '../other/localization.toml'\n{extra}"
+			),
+		);
+		let result = run(root, &["check", "--workspace", "--allow-untyped-arguments"]);
+		assert!(!result.status.success());
+		let stderr = String::from_utf8_lossy(&result.stderr);
+		assert!(
+			stderr.contains("server") && stderr.contains("manifest"),
+			"{stderr}"
+		);
+		let stdout = String::from_utf8_lossy(&result.stdout);
+		assert_eq!(
+			stdout.matches("Packages: client, editor").count(),
+			1,
+			"{stdout}"
+		);
 	}
 }

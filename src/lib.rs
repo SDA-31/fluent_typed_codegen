@@ -20,7 +20,7 @@
 //!
 //! ```toml
 //! [package.metadata.localization]
-//! catalog = "assets/localizations/localization.toml"
+//! manifest = "assets/localizations/localization.toml"
 //!
 //! [dependencies.fluent_typed_codegen]
 //! version = "0.4.0"
@@ -158,7 +158,7 @@ Choose the entry point that fits your build.
 | Task | API |
 | --- | --- |
 | Generate from `build.rs` | Return [`build()`] from `main` to print diagnostics and set the exit code. |
-| Handle errors yourself | Call [`from_cargo()`] and match [`BuildError`]. |
+| Handle errors yourself | Call [`try_build()`] and match [`BuildError`]. |
 | Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
 | Add framework code | Implement [`Extension`] and call [`build_with()`], [`from_cargo_with()`] or [`generate_with()`]. |
 | Validate translations | Call [`check()`] for the whole catalog or a specific locale and module. |
@@ -180,6 +180,10 @@ pub use manifest::{LocalizationManifest, PathOrigin};
 
 #[cfg(feature = "build")]
 mod build_io;
+#[cfg(feature = "build")]
+mod build_options;
+#[cfg(feature = "build")]
+pub use build_options::CatalogBuildOptions;
 mod errors;
 #[cfg(feature = "build")]
 pub use errors::{
@@ -225,10 +229,13 @@ mod upstream;
 pub use configuration::CatalogConfig;
 #[cfg(feature = "build")]
 pub use extension::{Extension, Scope};
+#[cfg(feature = "cli")]
+#[doc(hidden)]
+pub use generation::cli_check;
 #[cfg(feature = "build")]
 pub use generation::{
-	CatalogReport, build, build_with, check, export, from_cargo, from_cargo_with, generate,
-	generate_with,
+	CatalogReport, build, build_with, build_with_options, check, export, from_cargo_with, generate,
+	generate_with, try_build, try_build_with_options,
 };
 #[cfg(feature = "build")]
 pub use settings::Settings;

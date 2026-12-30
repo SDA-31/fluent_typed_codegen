@@ -92,14 +92,14 @@ fn regional_edits_rewrite_only_changed_outputs_and_match_a_clean_build() {
 	run("restore-module", &[]);
 	assert!(output.join("prepared/ru-KZ/other.ftl").exists());
 
-	let config = fs::read_to_string(fixture.0.join(&settings.catalog)).unwrap();
+	let config = fs::read_to_string(fixture.0.join(&settings.manifest)).unwrap();
 	fs::write(
-		fixture.0.join(&settings.catalog),
+		fixture.0.join(&settings.manifest),
 		format!("{config}\n[locales.ru-UA]\nparent='ru'\n"),
 	)
 	.unwrap();
 	run("add-locale", &["ru-UA"]);
-	fs::write(fixture.0.join(&settings.catalog), config).unwrap();
+	fs::write(fixture.0.join(&settings.manifest), config).unwrap();
 	run("remove-locale", &[]);
 	assert!(!output.join("prepared/ru-UA/menu.ftl").exists());
 }

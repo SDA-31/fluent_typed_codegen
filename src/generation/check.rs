@@ -47,7 +47,28 @@ pub fn check(
 	locale: Option<&str>,
 	module: Option<&str>,
 ) -> Result<CatalogReport, BuildError> {
-	Ok(verified(catalog, locale, module)?.report)
+	Ok(validate(catalog, locale, module, &Default::default())?.report)
+}
+
+/// Check using the command-line argument policy without running a build script.
+///
+/// # Errors
+/// See [`check`]. The caller must also inspect [`CatalogReport::is_valid`].
+#[cfg(feature = "cli")]
+#[doc(hidden)]
+pub fn cli_check(
+	catalog: &Path,
+	locale: Option<&str>,
+	module: Option<&str>,
+	allow_untyped: bool,
+) -> Result<CatalogReport, BuildError> {
+	let options = crate::CatalogBuildOptions::default();
+	let options = if allow_untyped {
+		options.allow_untyped_arguments()
+	} else {
+		options
+	};
+	Ok(validate(catalog, locale, module, &options)?.report)
 }
 
 pub(super) fn verified(
@@ -55,7 +76,16 @@ pub(super) fn verified(
 	locale: Option<&str>,
 	module: Option<&str>,
 ) -> Result<CatalogSources, BuildError> {
-	let mut sources = inspect(catalog, locale, module)?;
+	validate(catalog, locale, module, &Default::default())
+}
+
+fn validate(
+	catalog: &Path,
+	locale: Option<&str>,
+	module: Option<&str>,
+	options: &crate::CatalogBuildOptions,
+) -> Result<CatalogSources, BuildError> {
+	let mut sources = inspect(catalog, locale, module, options)?;
 	if !sources.report.is_valid() {
 		return Ok(sources);
 	}

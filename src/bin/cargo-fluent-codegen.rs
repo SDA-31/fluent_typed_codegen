@@ -2,7 +2,7 @@
 #[path = "../generation/workspace.rs"]
 mod workspace;
 
-use fluent_typed_codegen::{check, export};
+use fluent_typed_codegen::{cli_check, export};
 use std::collections::BTreeSet;
 use std::env;
 use std::fmt::Display;
@@ -19,6 +19,9 @@ Choose the current package or workspace default members, or use one input option
   -p, --package NAME   Select a workspace package (repeatable)
       --workspace      Select all workspace members
       --catalog FILE   Use this catalog TOML without running Cargo
+
+Check only:
+      --allow-untyped-arguments  Accept arguments without a known type
 
 Limit a check or report:
       --locale TAG     Check this locale and its dependencies
@@ -59,6 +62,7 @@ fn diagnostic(message: impl Display) {
 #[derive(Default)]
 struct Request {
 	view: String,
+	allow_untyped: bool,
 	packages: BTreeSet<String>,
 	workspace: bool,
 	catalog: Option<String>,
@@ -90,6 +94,14 @@ impl Request {
 
 		while let Some(flag) = args.next() {
 			let field = match flag.as_str() {
+				"--allow-untyped-arguments" => {
+					if request.view != "check" || request.allow_untyped {
+						return Err(format!("{flag} is accepted once for check only"));
+					}
+
+					request.allow_untyped = true;
+					continue;
+				}
 				"--workspace" => {
 					request.workspace = true;
 					continue;
@@ -203,7 +215,12 @@ impl Request {
 
 			let result = match &self.destination {
 				Some(destination) => export(&path, destination.as_ref()),
-				None => check(&path, self.locale.as_deref(), self.module.as_deref()),
+				None => cli_check(
+					&path,
+					self.locale.as_deref(),
+					self.module.as_deref(),
+					self.allow_untyped,
+				),
 			};
 
 			match result {

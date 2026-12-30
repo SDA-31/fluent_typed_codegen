@@ -145,7 +145,7 @@ fn visible(text: String) -> String {
 fn isolated_file(locale: Locale, expected: &[String; 6]) {
 	let manifest = l10n::LocalizationManifest::from_config(
 		l10n::CatalogConfig {
-			languages_directory: ".".into(),
+			translations_directory: ".".into(),
 			source_language: "en".into(),
 			default_language: "ru".into(),
 		},

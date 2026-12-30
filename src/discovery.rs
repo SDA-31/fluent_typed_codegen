@@ -23,6 +23,7 @@ pub(super) struct SourceModule {
 /// All languages share the source language's module paths and reference schema.
 pub(super) struct CatalogSources {
 	pub modules: Vec<SourceModule>,
+	pub options: crate::CatalogBuildOptions,
 	pub configuration: CatalogConfig,
 	pub root: PathBuf,
 	pub catalog: PathBuf,
@@ -31,9 +32,13 @@ pub(super) struct CatalogSources {
 	pub parents: BTreeMap<String, Option<String>>,
 }
 
-pub(super) fn discover(package: &Path, settings: &Settings) -> Result<CatalogSources, BuildError> {
+pub(super) fn discover(
+	package: &Path,
+	settings: &Settings,
+	options: &crate::CatalogBuildOptions,
+) -> Result<CatalogSources, BuildError> {
 	settings.validate()?;
-	let sources = inspect(&settings.catalog_path(package), None, None)?;
+	let sources = inspect(&settings.manifest_path(package), None, None, options)?;
 	sources.into_validated()
 }
 
@@ -88,15 +93,27 @@ pub(super) fn inspect(
 	config_path: &Path,
 	selected: Option<&str>,
 	module: Option<&str>,
+	options: &crate::CatalogBuildOptions,
 ) -> Result<CatalogSources, BuildError> {
 	let config_path = config_path.to_owned();
 	let toml = read(&config_path)?;
-	let configuration = CatalogConfig::parse(&toml).map_err(|source| BuildError::Config {
+	let mut configuration = CatalogConfig::parse(&toml).map_err(|source| BuildError::Config {
 		path: Some(config_path.clone()),
 		source,
 	})?;
 
-	let (root, languages) = inventory(&config_path, &configuration)?;
+	options.apply(&mut configuration, &config_path)?;
+
+	let (root, languages) =
+		inventory(&config_path, &configuration).map_err(|error| {
+			match &options.translations_directory {
+				Some(directory) => BuildError::Catalog {
+					path: config_path.clone(),
+					message: format!("with_translations_directory({directory:?}): {error}"),
+				},
+				None => error,
+			}
+		})?;
 	let catalog = build_io::canonicalize(&config_path)?;
 	let fail = |message: String| BuildError::Catalog {
 		path: catalog.clone(),
@@ -111,6 +128,13 @@ pub(super) fn inspect(
 
 	for locale in [original, &configuration.default_language] {
 		if !parents.contains_key(locale) || (locale == original && !languages.contains(locale)) {
+			if locale != original && options.startup_language.is_some() {
+				return Err(fail(format!(
+					"with_startup_language({locale:?}): locale unavailable in {}",
+					root.display()
+				)));
+			}
+
 			return Err(BuildError::MissingLocale {
 				locale: locale.clone(),
 				root,
@@ -159,6 +183,7 @@ pub(super) fn inspect(
 		..CatalogReport::default()
 	};
 	let mut result = CatalogSources {
+		options: options.clone(),
 		modules: Vec::new(),
 		configuration,
 		root,
@@ -193,7 +218,7 @@ fn inventory(
 		.expect("package-joined catalog has a parent")
 		.to_owned();
 
-	for component in configuration.languages_directory.components() {
+	for component in configuration.translations_directory.components() {
 		root.push(component);
 		let metadata = build_io::symlink_metadata(&root)?;
 

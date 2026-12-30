@@ -173,7 +173,7 @@ macro_rules! __declare_embedded {
 				$crate::CatalogConfig {
 					source_language: RECIPE.0.into(),
 					default_language: RECIPE.1.into(),
-					languages_directory: RECIPE.2.into(),
+					translations_directory: RECIPE.2.into(),
 				}
 			});
 

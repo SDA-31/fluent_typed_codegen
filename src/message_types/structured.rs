@@ -53,7 +53,8 @@ pub(crate) fn verify_structured(sources: &CatalogSources, output: &Path) -> Resu
 			continue;
 		}
 
-		let original = upstream::source_contract(&module.path, locale, source, output)?;
+		let original =
+			upstream::source_contract(&module.path, locale, source, output, &sources.options)?;
 		let promised = structured_messages(&module.absolute, &original)?;
 
 		if let Some(message) = promised.difference(&emitted).next() {

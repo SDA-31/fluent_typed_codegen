@@ -25,7 +25,7 @@ version = "0.0.0"
 edition = "2024"
 exclude = ["data/**"]
 [package.metadata.localization]
-catalog = "data/strings/localization.toml"
+manifest = "data/strings/localization.toml"
 [workspace]
 [build-dependencies]
 fluent_typed_codegen = {{ path = {generator:?} }}
@@ -41,7 +41,7 @@ fluent_typed_codegen = {{ path = {generator:?} }}
 		"include!(concat!(env!(\"OUT_DIR\"), \"/locale_modules.rs\"));\n",
 	);
 	let output = check(&fixture, true).expect("consumer build script ran");
-	let inventory = crate::discovery::discover(&fixture.0, &settings).unwrap();
+	let inventory = crate::discovery::discover(&fixture.0, &settings, &Default::default()).unwrap();
 	let mut directives = Vec::new();
 	super::super::pipeline::track_inputs(&inventory, &mut directives).unwrap();
 	let directives = String::from_utf8(directives).unwrap();

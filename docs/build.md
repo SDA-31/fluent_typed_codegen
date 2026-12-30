@@ -4,6 +4,7 @@ Start with the [application setup](../README.md#get-started). Use this reference
 to choose Cargo features, inspect generated files or integrate a framework.
 
 - [Features and dependency boundaries](#features-and-dependency-boundaries)
+- [Build two editions](#build-two-editions)
 - [Use a local checkout](#use-a-local-checkout)
 - [Outputs and indexing](#outputs-and-indexing)
 - [Framework extensions](#framework-extensions)
@@ -42,6 +43,37 @@ include `concat!(env!("OUT_DIR"), "/translations.rs")`. See the
 [manual module declaration](migrations/migration-0.1.4.md#4-update-metadata-and-custom-integrations).
 Framework bridges may
 re-export the support crate and Fluent libraries under those aliases.
+
+## Build two editions
+
+Keep the common [manifest](configuration.md) in version control. A regular
+build uses `fluent_typed_codegen::build()`. To ship a second edition with
+an extra locale, select its translations in the application's `build.rs`.
+
+```rust
+use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
+
+fn main() -> std::process::ExitCode {
+    let options = CatalogBuildOptions::default()
+        .with_translations_directory("extended")
+        .with_startup_language("es-419");
+
+    build_with_options(options)
+}
+```
+
+The generator looks for `extended/` beside the localization manifest.
+It reads annotations from `source-language` and starts the application in
+`es-419`. Repeating an option uses its last value. Both editions still need
+a valid manifest with `source-language` and `translations-directory`.
+Use `try_build()` or `try_build_with_options(options)` to handle a
+`BuildError` yourself.
+
+Arguments normally need a declared or inferred type. Calling
+`allow_untyped_arguments()` allows generic Fluent values. Invalid type names
+and annotations for unknown variables still fail. Keep Unicode isolation
+enabled for mixed writing directions unless the renderer supplies its own.
+Use `without_bidi_isolation()` to turn it off.
 
 ## Use a local checkout
 
@@ -148,7 +180,7 @@ imports. Compile a consumer of each extension's emitted API.
 
 ### File paths in generated adapters
 
-Use `LocalizationManifest::from_package(config, CATALOG_PATH)` when your
+Use `LocalizationManifest::from_package(config, MANIFEST_PATH)` when your
 loader maps package paths to a runtime asset root. Check `path_origin()`
 before mapping. Only `Some(PathOrigin::Package)` needs that conversion.
 Both `from_package` and `path_origin` work without the `manifest` feature.

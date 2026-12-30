@@ -47,7 +47,7 @@ use fluent_typed_codegen::LocalizationManifest;
 fluent_typed_codegen::translations!(pub mod texts);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let manifest = LocalizationManifest::from_file(texts::CATALOG_PATH)?;
+    let manifest = LocalizationManifest::from_file(texts::MANIFEST_PATH)?;
     let hud = texts::presentation::Hud::from_manifest(texts::Locale::En, &manifest)?;
     println!("{}", hud.msg_greeting("Ada"));
     Ok(())
@@ -65,7 +65,7 @@ let translations = texts::Translations::from_manifest(texts::Locale::En, &manife
 println!("{}", translations.presentation().hud().msg_greeting("Ada"));
 ```
 
-`CATALOG_PATH` retains the package-relative build setting. This recipe runs from
+`MANIFEST_PATH` retains the package-relative build setting. This recipe runs from
 the consuming package directory. `from_file` resolves relative paths from the
 process's working directory. Ship the TOML alongside the translation tree
 and pass its installed path. File reads are synchronous.

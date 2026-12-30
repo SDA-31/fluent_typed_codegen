@@ -55,7 +55,7 @@ Add these entries to `Cargo.toml`.
 
 ```toml
 [package.metadata.localization]
-catalog = "assets/localizations/localization.toml"
+manifest = "assets/localizations/localization.toml"
 
 [dependencies]
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime"] }

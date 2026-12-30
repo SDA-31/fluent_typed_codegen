@@ -122,7 +122,7 @@ fn a_whole_local_button_shields_an_incomplete_parent_but_keeps_its_other_message
 	);
 
 	let settings = Settings {
-		catalog: "localization.toml".into(),
+		manifest: "localization.toml".into(),
 	};
 	let root = fixture.root.path();
 	let error = generate(root, &root.join("out"), &settings)

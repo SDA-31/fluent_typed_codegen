@@ -155,7 +155,7 @@ fn parents_use_the_first_icu_candidate_without_merging_project_identifiers() {
 fn catalog_configuration_is_real_strict_toml() {
 	let source = "translations-directory = \"languages\"\nsource-language = \"en\"\ndefault-language = \"ru\"\n";
 	let config = CatalogConfig::parse(source).unwrap();
-	assert_eq!(config.languages_directory.to_str(), Some("languages"));
+	assert_eq!(config.translations_directory.to_str(), Some("languages"));
 	assert_eq!(config.source_language, "en");
 	assert_eq!(config.default_language, "ru");
 	assert_eq!(
@@ -192,7 +192,7 @@ fn catalog_directory_is_required() {
 	for path in [".", "translations"] {
 		let config =
 			CatalogConfig::parse(&format!("{source}translations-directory = '{path}'\n")).unwrap();
-		assert_eq!(config.languages_directory, std::path::Path::new(path));
+		assert_eq!(config.translations_directory, std::path::Path::new(path));
 	}
 }
 
@@ -220,5 +220,82 @@ fn removed_directory_key_reports_which_setting_to_change() {
 				.to_string()
 				.contains("remove `languages-directory` and keep `translations-directory`")
 		);
+	}
+}
+
+#[test]
+fn manifest_key_and_effective_options_are_checked_separately() {
+	use crate::{CatalogBuildOptions, Settings, discovery::inspect};
+	use std::fs;
+
+	for fields in ["catalog='old.toml'", "catalog='a.toml'\nmanifest='a.toml'"] {
+		let error = Settings::from_manifest(&format!("[package.metadata.localization]\n{fields}"))
+			.unwrap_err();
+		assert!(error.to_string().contains("manifest"), "{error}");
+		assert!(error.to_string().contains("catalog"), "{error}");
+	}
+
+	let temp = tempfile::tempdir().unwrap();
+	let file = temp.path().join("localization.toml");
+	let config = "source-language='en'\ntranslations-directory='absent'\ndefault-language='de'\n[locales.es-MX]\nparent='es'\n";
+	fs::write(&file, config).unwrap();
+
+	for (language, title) in [("en", "Menu"), ("es", "Menú")] {
+		let directory = temp.path().join("extra").join(language);
+		fs::create_dir_all(&directory).unwrap();
+		fs::write(directory.join("menu.ftl"), format!("title = {title}\n")).unwrap();
+	}
+
+	let base = CatalogBuildOptions::default()
+		.with_translations_directory("../bad")
+		.with_startup_language("es-mx");
+	let options = base
+		.clone()
+		.with_startup_language("es-MX")
+		.with_translations_directory("extra");
+	let reverse = base
+		.with_translations_directory("extra")
+		.with_startup_language("es-MX");
+	for choice in [&options, &reverse] {
+		let sources = inspect(&file, None, None, choice).unwrap();
+		assert_eq!(sources.configuration.default_language, "es-MX");
+		assert_eq!(
+			sources.configuration.translations_directory,
+			std::path::Path::new("extra")
+		);
+		assert_eq!(sources.parents["es-MX"].as_deref(), Some("es"));
+		assert_eq!(fs::read_to_string(&file).unwrap(), config);
+	}
+
+	for (bad, method) in [
+		(
+			options.clone().with_startup_language("es-mx"),
+			"with_startup_language",
+		),
+		(
+			options.clone().with_startup_language("fr"),
+			"with_startup_language",
+		),
+		(
+			options.clone().with_translations_directory("../bad"),
+			"with_translations_directory",
+		),
+	] {
+		let error = inspect(&file, None, None, &bad).err().unwrap().to_string();
+		assert!(error.contains(method), "{error}");
+	}
+
+	for invalid in [
+		config.replace("'de'", "'es-mx'"),
+		config.replace("'absent'", "'../bad'"),
+		config.replace("translations-directory", "missing"),
+		config.replace("source-language", "missing"),
+	] {
+		fs::write(&file, invalid).unwrap();
+		let error = inspect(&file, None, None, &options)
+			.err()
+			.unwrap()
+			.to_string();
+		assert!(error.contains("localization.toml"), "{error}");
 	}
 }

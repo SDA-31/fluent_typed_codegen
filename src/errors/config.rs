@@ -6,7 +6,7 @@ use std::{error::Error, fmt, path::PathBuf};
 #[non_exhaustive]
 pub enum ConfigField {
 	/// Cargo metadata path to the TOML manifest.
-	Catalog,
+	Manifest,
 	/// Language defining generated message contracts.
 	SourceLanguage,
 	/// Initial language selected by the application.
@@ -24,7 +24,7 @@ pub enum ConfigField {
 impl AsRef<str> for ConfigField {
 	fn as_ref(&self) -> &str {
 		match self {
-			Self::Catalog => "catalog",
+			Self::Manifest => "manifest",
 			Self::SourceLanguage => "source-language",
 			Self::DefaultLanguage => "default-language",
 			Self::TranslationsDirectory => "translations-directory",
@@ -112,6 +112,8 @@ pub enum ConfigError {
 	},
 	/// Cargo metadata has no localization table.
 	MissingLocalizationTable,
+	/// The removed Cargo key would make the manifest selection ambiguous.
+	RemovedCatalog,
 	/// A known field is absent, empty, or has the wrong TOML type.
 	InvalidField {
 		/// Recognized field.
@@ -139,7 +141,8 @@ impl fmt::Display for ConfigError {
 		match self {
 			#[cfg(any(feature = "build", feature = "manifest"))]
 			Self::Toml { source } => source.fmt(f),
-			Self::MissingLocalizationTable => {
+			Self::RemovedCatalog => f.write_str("remove `catalog` and use only `manifest` in [package.metadata.localization]"),
+            Self::MissingLocalizationTable => {
 				f.write_str("missing [package.metadata.localization] in Cargo.toml")
 			}
 			Self::InvalidField {

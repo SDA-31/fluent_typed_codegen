@@ -2,15 +2,15 @@
 
 The standard `build.rs` remains unchanged: return `fluent_typed_codegen::build()`
 from `main() -> std::process::ExitCode`. It prints readable diagnostics and returns
-failure without a panic. Use `from_cargo()` when the caller needs to handle failures.
+failure without a panic. Use `try_build()` when the caller needs to handle failures.
 
 ```no_run
 fn main() -> Result<(), fluent_typed_codegen::BuildError> {
-    fluent_typed_codegen::from_cargo()
+    fluent_typed_codegen::try_build()
 }
 ```
 
-`from_cargo`, `from_cargo_with`, `generate` and `generate_with` return `BuildError`.
+`try_build`, `from_cargo_with`, `generate` and `generate_with` return `BuildError`.
 Match variants to distinguish missing Cargo environment, configuration failures,
 I/O, catalog/module mismatches, schema/reference problems and generation failures.
 I/O errors retain the operation, native filesystem path and `std::io::Error`.

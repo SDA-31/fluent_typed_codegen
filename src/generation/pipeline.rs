@@ -1,6 +1,6 @@
 //! Generate accessors and metadata in Cargo OUT_DIR or an explicit output directory.
 use crate::{
-	BuildError, Extension, build_io, diagnostics,
+	BuildError, CatalogBuildOptions, Extension, build_io, diagnostics,
 	discovery::{CatalogSources, discover},
 	message_types, metadata, render,
 	settings::Settings,
@@ -16,7 +16,7 @@ use std::{
 
 /// Check translations and generate the Rust API from `build.rs`.
 ///
-/// Enable `build` on the build dependency. Set `package.metadata.localization.catalog`
+/// Enable `build` on the build dependency. Set `package.metadata.localization.manifest`
 /// in the application's `Cargo.toml` to the path of `localization.toml`.
 ///
 /// ```no_run
@@ -27,11 +27,11 @@ use std::{
 ///
 /// Cargo runs this script when the configuration or translation files change.
 /// It writes generated files to `OUT_DIR`. Return the exit code so Cargo stops
-/// on failure. Diagnostics go to stderr. Use [`from_cargo`] to handle
+/// on failure. Diagnostics go to stderr. Use [`try_build`] to handle
 /// [`BuildError`] directly or [`generate`] to choose an output directory.
 #[must_use = "return this exit code from build.rs main so generation failures stop the build"]
 pub fn build() -> ExitCode {
-	diagnostics::build_outcome(from_cargo(), &mut std::io::stderr().lock())
+	diagnostics::build_outcome(try_build(), &mut std::io::stderr().lock())
 }
 
 /// Run [`build`] with an [`Extension`] that generates an additional Rust file.
@@ -47,7 +47,7 @@ pub fn build_with(extension: &dyn Extension) -> ExitCode {
 ///
 /// ```no_run
 /// fn main() -> Result<(), fluent_typed_codegen::BuildError> {
-///     fluent_typed_codegen::from_cargo()
+///     fluent_typed_codegen::try_build()
 /// }
 /// ```
 ///
@@ -58,20 +58,40 @@ pub fn build_with(extension: &dyn Extension) -> ExitCode {
 ///
 /// Generation can fail if Cargo's environment variables are missing, an input
 /// is invalid or a file cannot be read or written. Discard partial output.
-pub fn from_cargo() -> Result<(), BuildError> {
-	cargo_generation(None)
+pub fn try_build() -> Result<(), BuildError> {
+	try_build_with_options(CatalogBuildOptions::default())
 }
 
-/// Run [`from_cargo`] with an [`Extension`] and return any [`BuildError`].
+/// Run [`try_build`] with an [`Extension`] and return any [`BuildError`].
 ///
 /// # Errors
 /// Returns configuration, catalog, extension-name, unsupported extension-syntax
 /// or I/O diagnostics. Extension-hook panics propagate to the caller.
 pub fn from_cargo_with(extension: &dyn Extension) -> Result<(), BuildError> {
-	cargo_generation(Some(extension))
+	cargo_generation(&CatalogBuildOptions::default(), Some(extension))
 }
 
-fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError> {
+/// Generate with overrides, printing any error once and returning a process exit code.
+#[must_use = "return this exit code from build.rs main"]
+pub fn build_with_options(options: CatalogBuildOptions) -> ExitCode {
+	diagnostics::build_outcome(
+		try_build_with_options(options),
+		&mut std::io::stderr().lock(),
+	)
+}
+
+/// Generate with per-build overrides and return errors to the caller.
+///
+/// # Errors
+/// Returns the same diagnostics as [`try_build`], including invalid overrides.
+pub fn try_build_with_options(options: CatalogBuildOptions) -> Result<(), BuildError> {
+	cargo_generation(&options, None)
+}
+
+fn cargo_generation(
+	options: &CatalogBuildOptions,
+	extension: Option<&dyn Extension>,
+) -> Result<(), BuildError> {
 	let package = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or(
 		BuildError::Environment {
 			variable: "CARGO_MANIFEST_DIR",
@@ -81,7 +101,7 @@ fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError>
 		variable: "OUT_DIR",
 	})?);
 	let settings = read_settings(&package)?;
-	generate_inner(&package, &output, &settings, extension)
+	generate_inner(&package, &output, &settings, options, extension)
 }
 
 fn read_settings(package: &Path) -> Result<Settings, BuildError> {
@@ -143,7 +163,13 @@ fn read_settings(package: &Path) -> Result<Settings, BuildError> {
 /// must stay within one FTL file. A failed run can leave partial output.
 /// Only use the files after the call succeeds.
 pub fn generate(package: &Path, output: &Path, settings: &Settings) -> Result<(), BuildError> {
-	generate_inner(package, output, settings, None)
+	generate_inner(
+		package,
+		output,
+		settings,
+		&CatalogBuildOptions::default(),
+		None,
+	)
 }
 
 /// Run [`generate`] with an [`Extension`] for a framework integration.
@@ -157,7 +183,13 @@ pub fn generate_with(
 	settings: &Settings,
 	extension: &dyn Extension,
 ) -> Result<(), BuildError> {
-	generate_inner(package, output, settings, Some(extension))
+	generate_inner(
+		package,
+		output,
+		settings,
+		&CatalogBuildOptions::default(),
+		Some(extension),
+	)
 }
 
 /// Track real translator inputs, including directory membership and deleted files.
@@ -184,10 +216,11 @@ struct Generation {
 fn prepare(
 	package: &Path,
 	settings: &Settings,
+	options: &CatalogBuildOptions,
 	extension: Option<&dyn Extension>,
 ) -> Result<Generation, BuildError> {
 	let package = build_io::canonicalize(package)?;
-	let sources = discover(&package, settings)?;
+	let sources = discover(&package, settings, options)?;
 	let paths = sources.paths();
 	let tree = Node::build(&paths)?;
 	render::validate_extension(&tree, extension)?;
@@ -196,14 +229,15 @@ fn prepare(
 		sources,
 		paths,
 		tree,
-		config_path: settings.catalog_path(&package),
+		config_path: settings.manifest_path(&package),
 	})
 }
 
-fn generate_inner(
+pub(super) fn generate_inner(
 	package: &Path,
 	output: &Path,
 	settings: &Settings,
+	options: &CatalogBuildOptions,
 	extension: Option<&dyn Extension>,
 ) -> Result<(), BuildError> {
 	if let Some(extension) = extension {
@@ -228,7 +262,7 @@ fn generate_inner(
 		paths,
 		tree,
 		config_path,
-	} = prepare(package, settings, extension)?;
+	} = prepare(package, settings, options, extension)?;
 
 	println!("cargo::rerun-if-changed={}", config_path.display());
 	track_inputs(&sources, &mut std::io::stdout().lock())

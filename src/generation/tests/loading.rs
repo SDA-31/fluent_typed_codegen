@@ -55,7 +55,7 @@ segment-sample = { $segments } { $icon } tail
 	let consumer = fixture.0.join("consumer");
 	fs::create_dir(&consumer).unwrap();
 	let settings = crate::Settings {
-		catalog: PathBuf::from("../data/strings/localization.toml"),
+		manifest: PathBuf::from("../data/strings/localization.toml"),
 	};
 	generate(&consumer, &output, &settings).unwrap();
 	let upstream = fs::read_to_string(output.join("modules/ui/options/translations.rs")).unwrap();
@@ -337,3 +337,82 @@ fn cargo(fixture: &Fixture, args: &[&str]) {
 
 #[path = "regional.rs"]
 mod regional;
+
+#[test]
+fn one_manifest_builds_two_editions_without_changing_sources() {
+	let fixture = Fixture::new();
+	let manifest = "translations-directory='standard'\nsource-language='en'\n";
+	fixture.write("localization.toml", manifest);
+
+	for folder in ["standard", "extended"] {
+		fixture.write(
+			&format!("{folder}/en/ui.ftl"),
+			"# $name (String) - Player\ngreeting = Hello { $name }!\n",
+		);
+		fixture.write(
+			&format!("{folder}/es/ui.ftl"),
+			"greeting = Hola { $name }!\n",
+		);
+	}
+	fixture.write("extended/es-419/ui.ftl", "greeting = Buenas { $name }!\n");
+	let generator = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
+	fixture.write("Cargo.toml",&format!(r#"[package]
+name="editions"
+version="0.0.0"
+edition="2024"
+[package.metadata.localization]
+manifest="localization.toml"
+[workspace]
+[dependencies]
+l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,features=["runtime"]}}
+[build-dependencies]
+l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,features=["build"]}}
+"#));
+	fixture.write("build.rs",r#"
+fn main() -> std::process::ExitCode {
+    println!("cargo::rerun-if-env-changed=EDITION");
+    let options=l10n::CatalogBuildOptions::default();
+    match std::env::var("EDITION").unwrap().as_str() {
+        "a"=>l10n::build_with_options(options.with_startup_language("es-419").with_translations_directory("extended").without_bidi_isolation()),
+        "b"=>l10n::build_with_options(options.with_translations_directory("extended").with_startup_language("es-419").without_bidi_isolation()),
+        _=>l10n::build(),
+    }
+}"#);
+	fixture.write("src/main.rs",r#"
+l10n::translations!(mod texts);
+fn main(){
+    let extended=std::env::var("EDITION").unwrap()!="base";
+    let locale=texts::Locale::default();
+    let embedded=texts::embed_manifest!();
+    let config=embedded.config();
+    let file=l10n::LocalizationManifest::from_package(config.clone(),texts::MANIFEST_PATH).unwrap();
+    assert_eq!(texts::MANIFEST_CONFIG,include_str!("../localization.toml"));
+    assert_eq!(texts::DEFAULT_LANGUAGE,if extended {"es-419"} else {"en"});
+    assert_eq!(config.default_language,texts::DEFAULT_LANGUAGE);
+    assert_eq!(texts::SOURCE_LANGUAGE,"en");
+    assert_eq!(texts::TRANSLATIONS_DIRECTORY,if extended {"extended"} else {"standard"});
+    assert_eq!(config.translations_directory,std::path::Path::new(texts::TRANSLATIONS_DIRECTORY));
+    for manifest in [&file,&embedded] {
+        let ui=texts::Ui::from_manifest(locale,manifest).unwrap();
+        assert_eq!(ui.msg_greeting("Ada"),if extended {"Buenas Ada!"} else {"Hello \u{2068}Ada\u{2069}!"});
+    }
+}"#);
+	for edition in ["base", "a", "b", "base"] {
+		let result = Command::new(env!("CARGO"))
+			.current_dir(&fixture.0)
+			.args(["run", "--offline", "--quiet"])
+			.env("CARGO_TARGET_DIR", fixture.0.join("target"))
+			.env("EDITION", edition)
+			.output()
+			.unwrap();
+		assert!(
+			result.status.success(),
+			"{edition}: {}",
+			String::from_utf8_lossy(&result.stderr)
+		);
+		assert_eq!(
+			fs::read_to_string(fixture.0.join("localization.toml")).unwrap(),
+			manifest
+		);
+	}
+}

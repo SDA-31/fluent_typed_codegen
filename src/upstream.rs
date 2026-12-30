@@ -1,6 +1,6 @@
 //! Invoke the public upstream generator once per module, without rewriting Fluent.
 use crate::{BuildError, IoOperation, UpstreamShapeError, build_io, discovery::CatalogSources};
-use fluent_typed::{BuildOptions, FtlOutputOptions, LintLevel, try_build_from_locales_folder};
+use fluent_typed::{BuildOptions, FtlOutputOptions, try_build_from_locales_folder};
 use std::{
 	collections::hash_map::DefaultHasher,
 	hash::{Hash, Hasher},
@@ -47,6 +47,7 @@ pub(super) fn generate(
 			&sources.configuration.source_language,
 			&module_input,
 			output,
+			&sources.options,
 		)?;
 		build_io::write(module_output.join("translations.rs"), rust)?;
 		build_io::write(module_output.join("translations.ftl"), ftl)?;
@@ -63,6 +64,7 @@ pub(crate) fn source_contract(
 	source_language: &str,
 	source: &str,
 	output: &Path,
+	options: &crate::CatalogBuildOptions,
 ) -> Result<String, BuildError> {
 	let input = build_io::output_path(
 		output,
@@ -72,7 +74,7 @@ pub(crate) fn source_contract(
 	build_io::create_dir_all(&directory)?;
 	build_io::write(directory.join("module.ftl"), source)?;
 
-	let (rust, _) = generate_module(module_path, source_language, &input, output)?;
+	let (rust, _) = generate_module(module_path, source_language, &input, output, options)?;
 	Ok(rust)
 }
 
@@ -81,6 +83,7 @@ fn generate_module(
 	source_language: &str,
 	module_input: &Path,
 	output: &Path,
+	settings: &crate::CatalogBuildOptions,
 ) -> Result<(String, Vec<u8>), BuildError> {
 	// Upstream's raw Rust contains its storage policy. Keep this transient
 	// version out of the final file even when upstream itself skips equal writes.
@@ -94,10 +97,17 @@ fn generate_module(
 		.with_locales_folder(BuildError::utf8(module_input)?)
 		// Upstream's default owns API annotations, not the app's startup language.
 		.with_default_language(source_language)
-		.with_lint_level(LintLevel::Strict)
+		.with_lint_level(settings.lint_level)
+		.with_prefix(&settings.prefix)
 		.with_output_file_path(BuildError::utf8(&raw)?)
 		.with_ftl_output(FtlOutputOptions::single_file(BuildError::utf8(&ftl)?))
 		.without_format();
+
+	let options = if settings.bidi_isolation {
+		options
+	} else {
+		options.without_bidi_isolation()
+	};
 
 	try_build_from_locales_folder(options).map_err(|source| BuildError::Upstream {
 		module: module_path.to_owned(),
@@ -109,7 +119,7 @@ fn generate_module(
 
 /// Remove upstream's storage policy while preserving typed message accessors.
 /// Reject an unfamiliar generator shape instead of silently shipping FTL payloads.
-fn remove_embedded(output: &Path) -> Result<String, BuildError> {
+pub(crate) fn remove_embedded(output: &Path) -> Result<String, BuildError> {
 	use syn::{ImplItem, Item, Type, parse_quote};
 
 	let text = build_io::read_to_string(output)?;

@@ -163,7 +163,7 @@ impl fmt::Display for ModuleMismatch {
 
 /// An error while reading, validating or generating a catalog.
 ///
-/// Use [`from_cargo`](crate::from_cargo) to handle failures in your build script.
+/// Use [`try_build`](crate::try_build) to handle failures in your build script.
 /// For [`Self::Validation`], the report groups related diagnostics.
 /// Call [`CatalogReport::causes`](crate::CatalogReport::causes) to inspect the
 /// original input errors. Other variants identify the affected path, module

@@ -70,7 +70,7 @@ name = "element-consumer"
 version = "0.0.0"
 edition = "2024"
 [package.metadata.localization]
-catalog = "localization.toml"
+manifest = "localization.toml"
 [workspace]
 [features]
 indirect = []
@@ -83,7 +83,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 		"build.rs",
 		r#"
 fn main() -> std::process::ExitCode {
-    match l10n::from_cargo() {
+    match l10n::try_build() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("preparation failed: {error}");

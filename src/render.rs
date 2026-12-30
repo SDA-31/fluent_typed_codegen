@@ -65,8 +65,8 @@ pub(super) fn render(
 
 		#[allow(unused_imports)]
 		pub use __catalog_metadata::{
-			CATALOG_PATH, DEFAULT_LANGUAGE, SOURCE_LANGUAGE,
-			LANGUAGES_DIRECTORY, CATALOG_CONFIG, MODULES,
+			MANIFEST_PATH, DEFAULT_LANGUAGE, SOURCE_LANGUAGE,
+			TRANSLATIONS_DIRECTORY, MANIFEST_CONFIG, MODULES,
 		};
 
 		mod __validation {

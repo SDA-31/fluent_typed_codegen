@@ -44,7 +44,7 @@ The generator supports at most one variant subtag per locale.
 | `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](locale-inheritance.md#choose-a-parent). Also accepts `"root"` and `"explicit"`. |
 | `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
 
-In `Cargo.toml`, the `catalog` field under `[package.metadata.localization]`
+In `Cargo.toml`, the `manifest` field under `[package.metadata.localization]`
 points to `localization.toml` relative to the package directory. This path
 can use `..` to reach shared sources. Inside `localization.toml`,
 `translations-directory` must be relative and cannot contain `..` components,

@@ -169,10 +169,10 @@ fn stale_outputs_cannot_follow_redirected_directories_or_symlinks() {
 
 fn catalog(root: &Path) -> Settings {
 	let settings = Settings {
-		catalog: "catalog.toml".into(),
+		manifest: "catalog.toml".into(),
 	};
 	fs::write(
-		root.join(&settings.catalog),
+		root.join(&settings.manifest),
 		"source-language = 'en'\ndefault-language = 'en'\ntranslations-directory = 'ftl'\n",
 	)
 	.unwrap();
@@ -204,7 +204,7 @@ fn failed_extension_does_not_advance_the_parent_map() {
 	let root = temp.path().canonicalize().unwrap();
 	let settings = catalog(&root);
 	let output = root.join("output");
-	let manifest = root.join(&settings.catalog);
+	let manifest = root.join(&settings.manifest);
 	generate(&root, &output, &settings).unwrap();
 	let state = output.join(STATE);
 	let first = fs::read(&state).unwrap();
@@ -232,7 +232,7 @@ fn repeated_generation_preserves_final_bytes_and_comment_edits_reach_rustdoc() {
 	let settings = catalog(&root);
 	let output = root.join("output");
 	generate(&root, &output, &settings).unwrap();
-	let (_, files) = previous(&output.join(STATE), &root.join(&settings.catalog))
+	let (_, files) = previous(&output.join(STATE), &root.join(&settings.manifest))
 		.unwrap()
 		.unwrap();
 	let fixed = SystemTime::UNIX_EPOCH + Duration::from_secs(86400);
@@ -310,7 +310,10 @@ fn source_contract_probe_keeps_its_cargo_input_and_never_replaces_module_outputs
 
 	let source = "# $icon (Element) - Inline icon.\nnotice = Press { $icon }\n";
 	let input = output.join("contract-inputs/en/menu.ftl/en/module.ftl");
-	let probe = || crate::upstream::source_contract("menu.ftl", "en", source, &output).unwrap();
+	let probe = || {
+		crate::upstream::source_contract("menu.ftl", "en", source, &output, &Default::default())
+			.unwrap()
+	};
 
 	let rust = probe();
 	assert!(rust.contains("MESSAGE_CONTRACTS") && rust.contains("msg_notice"));

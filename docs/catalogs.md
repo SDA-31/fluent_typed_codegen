@@ -185,7 +185,7 @@ its relative directory layout. With an existing `CatalogConfig`, use
 `from_config` to load the same FTL files without shipping the TOML.
 
 `MODULES` records `(locale, relative module path)` without translation data.
-`CATALOG_PATH` and `LANGUAGES_DIRECTORY` describe the build-time layout.
+`MANIFEST_PATH` and `TRANSLATIONS_DIRECTORY` describe the build-time layout.
 Runtime storage addresses and loader roots belong to the application.
 Use [a verifier compiled with the deployed build](../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
 to check a new translation pack against its consumer.
