@@ -1,5 +1,5 @@
 //! Package metadata locating translation sources for generation.
-use crate::{ConfigError, ConfigField, PathError, configuration::string_field, paths};
+use crate::{ConfigError, ConfigField, configuration::string_field, paths};
 use std::path::{Path, PathBuf};
 use toml_edit::DocumentMut;
 
@@ -51,21 +51,7 @@ impl Settings {
 	}
 
 	pub(super) fn validate(&self) -> Result<(), ConfigError> {
-		paths::validate_catalog(&self.catalog)?;
-
-		if self
-			.catalog
-			.extension()
-			.is_none_or(|extension| extension != "toml")
-		{
-			return Err(ConfigError::InvalidPath {
-				field: ConfigField::Catalog,
-				path: self.catalog.clone(),
-				reason: PathError::ExpectedToml,
-			});
-		}
-
-		Ok(())
+		paths::validate_catalog(&self.catalog)
 	}
 
 	pub(super) fn catalog_path(&self, package: &Path) -> PathBuf {

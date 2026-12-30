@@ -53,9 +53,13 @@ Unknown top-level settings are ignored. During preparation,
 `locales.<tag>` accepts only `inheritance` and `parent`. Invalid TOML retains the
 original parser error and span. No filesystem access occurs in these parsers.
 
-`LocalizationManifest` reports `ManifestError::Config { source }` for configuration
-and logical-path failures, `RequiresLoader { origin }` for virtual addresses,
-`Io` for filesystem failures, and `MissingModule` for absent embedded entries.
+`LocalizationManifest::from_package` checks the package-relative `.toml`
+path and returns `ConfigError` directly if the path is invalid.
+
+`LocalizationManifest::parse`, `from_file` and module reads report configuration
+and logical-path failures as `ManifestError::Config { source }`. Reads can also
+return `RequiresLoader { origin }` for virtual addresses, `Io` for filesystem
+failures and `MissingModule` for absent embedded entries.
 The error types implement `Display` and `std::error::Error`; `source()` exposes
 underlying parser, configuration, I/O and upstream errors where available.
 

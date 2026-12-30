@@ -132,8 +132,8 @@ impl LocalizationManifest {
 	/// to its asset root. Use [`Self::from_config`] for an application-supplied address.
 	///
 	/// # Errors
-	/// Rejects paths that cannot be used as a Cargo catalog path, including
-	/// absolute paths. A shared catalog may use `..`.
+	/// The path must be a portable, package-relative path ending in `.toml`,
+	/// as in Cargo metadata. A shared catalog may use `..`.
 	///
 	/// ```
 	/// use fluent_typed_codegen::{CatalogConfig, LocalizationManifest, PathOrigin};

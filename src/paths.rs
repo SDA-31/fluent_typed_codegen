@@ -49,5 +49,15 @@ fn validate(path: &Path, field: ConfigField, parents: bool, hash: bool) -> Resul
 /// Validate a package-relative filesystem input, independently of engine asset syntax.
 /// Parent components may locate shared sources; `#` is an ordinary filename character.
 pub(super) fn validate_catalog(path: &Path) -> Result<(), ConfigError> {
-	validate(path, ConfigField::Catalog, true, false)
+	validate(path, ConfigField::Catalog, true, false)?;
+
+	if path.extension().is_none_or(|extension| extension != "toml") {
+		return Err(ConfigError::InvalidPath {
+			field: ConfigField::Catalog,
+			path: path.into(),
+			reason: PathError::ExpectedToml,
+		});
+	}
+
+	Ok(())
 }

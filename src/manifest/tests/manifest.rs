@@ -106,6 +106,26 @@ fn identical_file_paths_keep_their_origin_when_cloned() {
 }
 
 #[test]
+fn package_origin_requires_a_toml_filename_without_the_parser() {
+	let config = CatalogConfig {
+		languages_directory: ".".into(),
+		source_language: "en".into(),
+		default_language: "en".into(),
+	};
+
+	for path in ["assets", "assets/menu.ftl"] {
+		assert!(matches!(
+			LocalizationManifest::from_package(config.clone(), path),
+			Err(crate::ConfigError::InvalidPath {
+				field: crate::ConfigField::Catalog,
+				reason: crate::PathError::ExpectedToml,
+				..
+			})
+		));
+	}
+}
+
+#[test]
 fn constant_manifest_shares_metadata_and_borrows_sorted_entries_without_an_index() {
 	use std::sync::{
 		LazyLock,
