@@ -86,3 +86,124 @@ fn hidden_symlinks_still_fail_before_directory_filtering() {
 
 #[path = "elements.rs"]
 mod elements;
+
+pub(super) const SAMPLE: &str = "\
+# $enabled (Bool) - State
+# $player-name (String) - Player
+title = { $enabled ->
+    [true] Hello { $player-name }
+   *[false] Offline
+    }
+    .tooltip = { $player-name }
+group =
+    .count = { $count ->
+        [one] One
+       *[other] Many
+    }
+# $icon (Element) - Icon
+# -policy (Element) - Link
+notice = { $icon } See { -policy }.
+-policy = Rules
+";
+
+fn sample() -> syn::File {
+	let fixture = Fixture::new();
+	let rust = crate::upstream::source_contract("ui/main.ftl", "en", SAMPLE, &fixture.0).unwrap();
+
+	syn::parse_file(&rust).unwrap()
+}
+
+fn copies<T: Clone>(items: &mut Vec<T>, find: impl Fn(&T) -> bool, count: usize) {
+	let index = items.iter().position(find).unwrap();
+	let item = items[index].clone();
+	items.splice(index..=index, std::iter::repeat_n(item, count));
+}
+
+fn alter(file: &mut syn::File, contracts: usize, methods: usize) {
+	use syn::{Expr, ImplItem, Item, Member, Type, parse_quote};
+
+	let array = file
+		.items
+		.iter_mut()
+		.find_map(|item| {
+			let Item::Static(item) = item else {
+				return None;
+			};
+			if item.ident != "MESSAGE_CONTRACTS" {
+				return None;
+			}
+
+			let Expr::Reference(reference) = item.expr.as_mut() else {
+				panic!()
+			};
+			let Expr::Array(array) = reference.expr.as_mut() else {
+				panic!()
+			};
+
+			Some(array)
+		})
+		.unwrap();
+
+	let mut entries: Vec<_> = std::mem::take(&mut array.elems).into_iter().collect();
+
+	copies(
+		&mut entries,
+		|expr| {
+			let Expr::Struct(entry) = expr else { panic!() };
+			let has = |name: &str, value: Expr| {
+				entry.fields.iter().any(|f| {
+					matches!(&f.member, Member::Named(id) if id == name) && f.expr == value
+				})
+			};
+
+			has("message", parse_quote!("title")) && has("attribute", parse_quote!(Some("tooltip")))
+		},
+		contracts,
+	);
+
+	array.elems = entries.into_iter().collect();
+
+	let items = file
+		.items
+		.iter_mut()
+		.find_map(|item| match item {
+			Item::Impl(item)
+				if item.trait_.is_none()
+					&& matches!(&*item.self_ty, Type::Path(t) if t.path.is_ident("L10nLanguage"))
+					&& item.items.iter().any(
+						|item| matches!(item, ImplItem::Fn(f) if f.sig.ident == "msg_title_tooltip"),
+					) =>
+			{
+				Some(&mut item.items)
+			}
+			_ => None,
+		})
+		.unwrap();
+
+	copies(
+		items,
+		|item| {
+			matches!(item, ImplItem::Fn(f)
+        if f.sig.ident == "msg_title_tooltip")
+		},
+		methods,
+	);
+}
+
+#[test]
+fn contract_and_accessor_can_be_lost_independently() {
+	let original = sample();
+
+	for (contracts, methods) in [(0, 0), (0, 1), (1, 0), (2, 1), (1, 2)] {
+		let mut file = original.clone();
+		alter(&mut file, contracts, methods);
+		let output = prettyplease::unparse(&file);
+		assert_eq!(
+			output.matches("attribute: Some(\"tooltip\")").count(),
+			contracts
+		);
+		assert_eq!(output.matches("fn msg_title_tooltip").count(), methods);
+		assert!(output.contains("fn msg_group_count"));
+		assert!(output.contains("fn msg_notice"));
+	}
+}

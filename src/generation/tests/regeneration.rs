@@ -154,7 +154,12 @@ fn snapshot(root: &Path) -> Snapshot {
 
 	while let Some(directory) = todo.pop() {
 		for entry in fs::read_dir(directory).unwrap() {
-			let path = entry.unwrap().path();
+			let entry = entry.unwrap();
+			let path = entry.path();
+			assert!(
+				!entry.file_type().unwrap().is_symlink(),
+				"unexpected link: {path:?}"
+			);
 
 			if path.is_dir() {
 				todo.push(path);
@@ -234,4 +239,83 @@ fn verify(fixture: &Fixture, settings: &Settings, step: &str, changed_menus: &[&
 	}
 
 	writes
+}
+
+const HISTORY: &str = ".fluent-typed-codegen.json";
+
+fn service(path: &Path) -> bool {
+	path.starts_with("inputs") || path.starts_with("contract-inputs")
+}
+
+fn results(root: &Path) -> Snapshot {
+	if !root.try_exists().unwrap() {
+		return Snapshot::new();
+	}
+
+	snapshot(root)
+		.into_iter()
+		.filter(|(path, _)| !service(path))
+		.collect()
+}
+
+/// Count only actual replacements in this thread and output directory.
+fn fail_after<T>(root: &Path, mut remaining: usize, run: impl FnOnce() -> T) -> T {
+	use crate::build_io::BEFORE_REPLACE;
+
+	struct Reset;
+
+	impl Drop for Reset {
+		fn drop(&mut self) {
+			BEFORE_REPLACE.set(None);
+		}
+	}
+
+	fs::create_dir_all(root).unwrap();
+	let root = root.canonicalize().unwrap();
+	let _reset = Reset;
+
+	BEFORE_REPLACE.set(Some(Box::new(move |path| {
+		let Ok(relative) = path.strip_prefix(&root) else {
+			return Ok(());
+		};
+
+		if service(relative) || relative == Path::new(HISTORY) {
+			return Ok(());
+		}
+
+		if remaining == 0 {
+			return Err(std::io::Error::other("injected replacement failure"));
+		}
+
+		remaining -= 1;
+		Ok(())
+	})));
+
+	run()
+}
+
+#[test]
+fn no_replacement_on_repeat_and_failure_keeps_the_first_file_intact() {
+	let fixture = Fixture::new();
+	let settings = fixture.regional();
+	let output = fixture.0.join("generated");
+	let build = || generate(&fixture.0, &output, &settings);
+	build().unwrap();
+	let original = results(&output);
+	assert!(original.contains_key(Path::new(HISTORY)));
+	fail_after(&output, 0, build).unwrap();
+	fixture.write(
+		RU,
+		&fs::read_to_string(fixture.0.join(RU))
+			.unwrap()
+			.replace("Выход", "Выйти"),
+	);
+	let error = fail_after(&output, 0, build).unwrap_err();
+	assert!(
+		error.to_string().contains("injected replacement failure"),
+		"{error}"
+	);
+	assert_eq!(results(&output), original);
+	build().unwrap();
+	assert_ne!(results(&output), original);
 }

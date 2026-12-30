@@ -80,14 +80,18 @@ fn cargo_generation(extension: Option<&dyn Extension>) -> Result<(), BuildError>
 	let output = PathBuf::from(env::var_os("OUT_DIR").ok_or(BuildError::Environment {
 		variable: "OUT_DIR",
 	})?);
+	let settings = read_settings(&package)?;
+	generate_inner(&package, &output, &settings, extension)
+}
+
+fn read_settings(package: &Path) -> Result<Settings, BuildError> {
 	let manifest_path = package.join("Cargo.toml");
 	println!("cargo::rerun-if-changed={}", manifest_path.display());
 	let manifest = build_io::read_to_string(&manifest_path)?;
-	let settings = Settings::from_manifest(&manifest).map_err(|source| BuildError::Config {
+	Settings::from_manifest(&manifest).map_err(|source| BuildError::Config {
 		path: Some(manifest_path),
 		source,
-	})?;
-	generate_inner(&package, &output, &settings, extension)
+	})
 }
 
 /// Generate Rust code and complete translations in a directory you choose.
@@ -170,6 +174,32 @@ pub(super) fn track_inputs(
 	Ok(())
 }
 
+struct Generation {
+	sources: CatalogSources,
+	paths: Vec<String>,
+	tree: Node,
+	config_path: PathBuf,
+}
+
+fn prepare(
+	package: &Path,
+	settings: &Settings,
+	extension: Option<&dyn Extension>,
+) -> Result<Generation, BuildError> {
+	let package = build_io::canonicalize(package)?;
+	let sources = discover(&package, settings)?;
+	let paths = sources.paths();
+	let tree = Node::build(&paths)?;
+	render::validate_extension(&tree, extension)?;
+
+	Ok(Generation {
+		sources,
+		paths,
+		tree,
+		config_path: settings.catalog_path(&package),
+	})
+}
+
 fn generate_inner(
 	package: &Path,
 	output: &Path,
@@ -193,12 +223,13 @@ fn generate_inner(
 		}
 	}
 
-	let package = build_io::canonicalize(package)?;
-	let mut sources = discover(&package, settings)?;
-	let paths = sources.paths();
-	let tree = Node::build(&paths)?;
-	render::validate_extension(&tree, extension)?;
-	let config_path = settings.catalog_path(&package);
+	let Generation {
+		mut sources,
+		paths,
+		tree,
+		config_path,
+	} = prepare(package, settings, extension)?;
+
 	println!("cargo::rerun-if-changed={}", config_path.display());
 	track_inputs(&sources, &mut std::io::stdout().lock())
 		.map_err(|source| BuildError::io(crate::IoOperation::Write, &config_path, source))?;

@@ -74,6 +74,15 @@ pub(super) fn read_output(path: &Path) -> Result<Option<Vec<u8>>, BuildError> {
 	read(path).map(Some)
 }
 
+#[cfg(test)]
+type BeforeReplace = Box<dyn FnMut(&Path) -> io::Result<()>>;
+
+#[cfg(test)]
+thread_local! {
+	pub(crate) static BEFORE_REPLACE: std::cell::RefCell<Option<BeforeReplace>> =
+		const { std::cell::RefCell::new(None) };
+}
+
 /// Keep unchanged files intact. Persist a complete replacement in one rename,
 /// including the history of the most recent successful generation.
 pub(super) fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> Result<(), BuildError> {
@@ -88,6 +97,14 @@ pub(super) fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> Resul
 	let failure = |source| BuildError::io(IoOperation::Write, path, source);
 	let mut file = tempfile::NamedTempFile::new_in(parent).map_err(failure)?;
 	file.write_all(contents).map_err(failure)?;
+	#[cfg(test)]
+	BEFORE_REPLACE
+		.with_borrow_mut(|hook| match hook {
+			Some(check) => check(path),
+			None => Ok(()),
+		})
+		.map_err(failure)?;
+
 	file.persist(path).map_err(|error| failure(error.error))?;
 
 	Ok(())

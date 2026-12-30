@@ -33,29 +33,32 @@ pub(super) struct CatalogSources {
 
 pub(super) fn discover(package: &Path, settings: &Settings) -> Result<CatalogSources, BuildError> {
 	settings.validate()?;
-	let mut sources = inspect(&settings.catalog_path(package), None, None)?;
-
-	if sources.report.causes.len() == 1
-		&& sources.report.errors.len() == 1
-		&& sources.report.unknown.is_empty()
-	{
-		return Err(sources.report.causes.pop().unwrap());
-	}
-
-	if !sources.report.is_valid() {
-		return Err(BuildError::Validation {
-			report: Box::new(sources.report),
-		});
-	}
-
-	for warning in &sources.report.warnings {
-		println!("cargo::warning={warning}");
-	}
-
-	Ok(sources)
+	let sources = inspect(&settings.catalog_path(package), None, None)?;
+	sources.into_validated()
 }
 
 impl CatalogSources {
+	fn into_validated(mut self) -> Result<Self, BuildError> {
+		if self.report.causes.len() == 1
+			&& self.report.errors.len() == 1
+			&& self.report.unknown.is_empty()
+		{
+			return Err(self.report.causes.pop().unwrap());
+		}
+
+		if !self.report.is_valid() {
+			return Err(BuildError::Validation {
+				report: Box::new(self.report),
+			});
+		}
+
+		for warning in &self.report.warnings {
+			println!("cargo::warning={warning}");
+		}
+
+		Ok(self)
+	}
+
 	pub fn paths(&self) -> Vec<String> {
 		self.modules
 			.iter()
