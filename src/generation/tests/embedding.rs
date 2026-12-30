@@ -370,3 +370,20 @@ fn cargo(fixture: &Fixture, operation: &str) -> std::process::Output {
 		.output()
 		.unwrap()
 }
+
+#[test]
+fn generated_embedding_uses_the_effective_configuration_without_parsing() {
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let out = fixture.0.join("build");
+	let options = crate::CatalogBuildOptions::default().with_startup_language("pt-BR");
+	super::super::pipeline::generate_inner(&fixture.0, &out, &settings, &options, None).unwrap();
+	let source = fs::read_to_string(out.join("translations.rs")).unwrap();
+	assert!(!source.contains("CatalogConfig::parse"));
+	assert!(source.contains("\"pt-BR\""));
+	assert!(
+		fs::read_to_string(out.join("locale_modules.rs"))
+			.unwrap()
+			.contains("DEFAULT_LANGUAGE: &str = \"pt-BR\"")
+	);
+}

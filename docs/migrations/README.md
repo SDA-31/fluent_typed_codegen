@@ -1,5 +1,32 @@
 # Migration Guide
 
+## Update a generated catalog
+
+1. In `[package.metadata.localization]`, rename `catalog` to `manifest`.
+   Keep the path relative to the package. The old key fails the build, even
+   when both keys point to the same file. In a custom tool, rename
+   `Settings::catalog` to `Settings::manifest`. Keep `Settings::from_manifest`.
+2. In `build.rs`, keep `build()` for an exit code or replace `from_cargo()`
+   with `try_build()` for a result. For per-build overrides, see the
+   [build guide](../build.md).
+3. Rename `CATALOG_PATH` and `CATALOG_CONFIG` to `MANIFEST_PATH` and
+   `MANIFEST_CONFIG`. Rename `LANGUAGES_DIRECTORY` and
+   `CatalogConfig::languages_directory` to `TRANSLATIONS_DIRECTORY` and
+   `CatalogConfig::translations_directory`. The manifest text is the
+   original input. The generated constants reflect the build overrides.
+4. Keep `runtime` on your application dependency and `build` on the
+   build dependency. Enable `manifest` in the application only to parse TOML.
+   Load external modules with `LocalizationManifest::from_config` and
+   `Translations::from_manifest`, or use `texts::embed_manifest!()` for
+   embedded modules. Rebuild before packaging the complete translations.
+5. For a framework extension, replace `build_with(&adapter)` with
+   `build_with_extension(CatalogBuildOptions::default(), &adapter)`.
+   Replace `from_cargo_with` with `try_build_with_extension` in the same way.
+   Rename `generate_with` to `generate_with_extension` and keep its arguments.
+   Plain `generate` still works.
+
+## Earlier releases
+
 These guides upgrade an existing application to **fluent_typed_codegen 0.4.0**
 and fluent-typed 0.10.1. You do not need to install intermediate generator
 releases. To test the upgrade from source, follow

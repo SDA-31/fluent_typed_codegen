@@ -408,3 +408,26 @@ fn file_factory_reads_only_toml_then_requests_one_module() {
 	assert_eq!(manifest.read_modules("en", &["ui.ftl"]).unwrap().len(), 1);
 	fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+#[cfg(feature = "build")]
+fn a_shared_package_manifest_resolves_only_the_prepared_module() {
+	let tmp = tempfile::tempdir().unwrap();
+	let folder = tmp.path().join("es");
+	std::fs::create_dir(&folder).unwrap();
+	std::fs::write(folder.join("menu.ftl"), "title = Menú\n").unwrap();
+	let config = CatalogConfig {
+		translations_directory: ".".into(),
+		source_language: "en".into(),
+		default_language: "es".into(),
+	};
+	let shared =
+		LocalizationManifest::from_package(config.clone(), "../shared/localization.toml").unwrap();
+	assert_eq!(shared.clone().path_origin(), Some(PathOrigin::Package));
+	let deployed = LocalizationManifest::from_config(config, tmp.path().join("absent.toml"));
+	assert_eq!(deployed.path_origin(), Some(PathOrigin::Explicit));
+	assert_eq!(
+		deployed.read("es", "menu.ftl").unwrap().as_ref(),
+		"title = Menú\n".as_bytes()
+	);
+}
