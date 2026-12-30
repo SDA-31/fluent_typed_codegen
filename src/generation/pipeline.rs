@@ -246,22 +246,13 @@ pub(super) fn generate_inner(
 	options: &CatalogBuildOptions,
 	extension: Option<&dyn Extension>,
 ) -> Result<(), BuildError> {
-	if let Some(extension) = extension {
-		let filename = extension.filename();
-		let path = Path::new(filename);
-
-		if path.file_name().and_then(|name| name.to_str()) != Some(filename)
-			|| filename.len() <= 3
-			|| !filename.ends_with(".rs")
-			|| filename.contains(['\\', '#', ':'])
-			|| matches!(
-				filename,
-				"translations.rs" | "locale_modules.rs" | "validation.rs"
-			) {
-			return Err(BuildError::InvalidExtensionFilename {
-				filename: filename.into(),
-			});
-		}
+	let filename = extension.map(Extension::filename);
+	if let Some(filename) = filename
+		&& !super::history::valid_extension(filename)
+	{
+		return Err(BuildError::InvalidExtensionFilename {
+			filename: filename.into(),
+		});
 	}
 
 	let Generation {
@@ -279,7 +270,9 @@ pub(super) fn generate_inner(
 	let output = build_io::canonicalize(output)?;
 
 	sources.plan_paths(&output)?;
-	let modules = upstream::generate(&sources, &paths, &output)?;
+	let mut plan = super::history::Plan::prepare(&output, &sources, filename)?;
+	let (modules, written) = upstream::generate(&sources, &paths, &output)?;
+	plan.record_inputs(written);
 	message_types::verify_structured(&sources, &modules, &output)?;
 	let types = message_types::discover(&modules)?;
 	message_types::validate(&tree, &types)?;
@@ -302,33 +295,30 @@ pub(super) fn generate_inner(
 		),
 	];
 
-	if let Some(extension) = extension {
-		let filename = extension.filename();
+	if let (Some(extension), Some(filename)) = (extension, filename) {
 		let items = render::render(&tree, &sources, &types, &schema, Some(extension))?;
 		roots.push((filename, source::format(items, filename)?));
 	}
 
 	for module in &sources.modules {
-		build_io::create_dir_all(module.absolute.parent().unwrap())?;
-		build_io::write(&module.absolute, module.text.as_bytes())?;
-	}
-
-	for (path, module) in modules {
-		let directory = build_io::output_path(
-			&output,
-			format!("modules/{}", path.strip_suffix(".ftl").unwrap()),
+		plan.write(
+			&format!("prepared/{}/{}", module.language, module.path),
+			module.text.as_bytes(),
 		)?;
-		build_io::create_dir_all(&directory)?;
-		build_io::write(directory.join("translations.rs"), module.rust)?;
-		build_io::write(
-			directory.join("translations.ftl"),
+	}
+	for (path, module) in modules {
+		let stem = path.strip_suffix(".ftl").unwrap();
+		plan.write(&format!("modules/{stem}/translations.rs"), module.rust)?;
+		plan.write(
+			&format!("modules/{stem}/translations.ftl"),
 			build_io::read(&module.scratch.path().join("translations.ftl"))?,
 		)?;
 	}
-
 	for (path, text) in roots {
-		build_io::write(output.join(path), text)?;
+		plan.write(path, text)?;
 	}
-
-	super::history::finish(&output, &sources)
+	for warning in plan.finish()? {
+		println!("cargo::warning={warning}");
+	}
+	Ok(())
 }

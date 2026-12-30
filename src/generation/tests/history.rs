@@ -69,7 +69,8 @@ fn unknown_or_corrupt_history_cannot_claim_files() {
 		damaged.insert(path.to_owned(), fingerprint(path, bytes));
 		fs::write(
 			&state,
-			serde_json::to_vec(&(VERSION, &catalog, &parents, damaged)).unwrap(),
+			serde_json::to_vec(&(VERSION, &catalog, &parents, damaged, None::<(String, u64)>))
+				.unwrap(),
 		)
 		.unwrap();
 		assert!(previous(&state, &catalog).unwrap().is_none());
@@ -82,7 +83,7 @@ fn unknown_or_corrupt_history_cannot_claim_files() {
 	let other = output.join("different.toml");
 	fs::write(
 		&state,
-		serde_json::to_vec(&(VERSION, other, &parents, owned)).unwrap(),
+		serde_json::to_vec(&(VERSION, other, &parents, owned, None::<(String, u64)>)).unwrap(),
 	)
 	.unwrap();
 	update(output, &catalog, &parents, BTreeSet::new()).unwrap();
@@ -328,4 +329,97 @@ fn source_contract_probe_keeps_its_cargo_input_and_never_replaces_module_outputs
 	assert_eq!(rust, probe());
 	assert_eq!(fs::metadata(input).unwrap().modified().unwrap(), fixed);
 	assert_eq!(fs::read(published).unwrap(), previous);
+}
+
+struct Adapter(&'static str);
+impl Extension for Adapter {
+	fn filename(&self) -> &str {
+		self.0
+	}
+}
+
+#[test]
+fn renamed_or_disabled_extensions_need_a_record_of_an_actual_write() {
+	let temp = tempfile::tempdir().unwrap();
+	let root = temp.path().canonicalize().unwrap();
+	let settings = catalog(&root);
+	let out = root.join("target");
+	let build = |name| generate_with_extension(&root, &out, &settings, &Adapter(name)).unwrap();
+	let off = || generate(&root, &out, &settings).unwrap();
+	let ui = out.join("ui.rs");
+	let screens = out.join("screens.rs");
+	build("ui.rs");
+	build("ui.rs");
+	build("screens.rs");
+	assert!(!ui.exists() && screens.exists());
+	fs::write(&screens, "edited by hand").unwrap();
+	off();
+	assert_eq!(fs::read_to_string(&screens).unwrap(), "edited by hand");
+	build("ui.rs");
+	let original = fs::read(&ui).unwrap();
+	off();
+	assert!(!ui.exists());
+	fs::write(&ui, &original).unwrap();
+	build("ui.rs");
+	off();
+	assert_eq!(fs::read(&ui).unwrap(), original);
+	fs::write(&ui, "old").unwrap();
+	build("ui.rs");
+	build("UI.rs");
+	assert!(out.join("UI.rs").is_file());
+	off();
+	assert!(!out.join("UI.rs").exists());
+}
+
+#[test]
+fn v1_history_can_prove_module_ownership_but_cannot_claim_a_rust_extension() {
+	let temp = tempfile::tempdir().unwrap();
+	let root = temp.path().canonicalize().unwrap();
+	let settings = catalog(&root);
+	let out = root.join("target");
+	fs::create_dir_all(out.join("prepared/en")).unwrap();
+	let path = "prepared/en/old.ftl";
+	fs::write(out.join(path), b"old").unwrap();
+	fs::write(out.join("legacy.rs"), b"old").unwrap();
+	let parents = Parents::from([("en".into(), None)]);
+	let files = Files::from([(path.to_owned(), fingerprint(path, b"old"))]);
+	let state = out.join(STATE);
+	fs::write(
+		&state,
+		serde_json::to_vec(&(1, root.join(&settings.manifest), parents, files)).unwrap(),
+	)
+	.unwrap();
+	generate(&root, &out, &settings).unwrap();
+	assert!(!out.join(path).exists());
+	assert!(out.join("legacy.rs").exists());
+	let saved: serde_json::Value = serde_json::from_slice(&fs::read(state).unwrap()).unwrap();
+	assert_eq!(saved[0], 2);
+}
+
+#[test]
+fn identical_foreign_module_and_unknown_extension_survive_cleanup() {
+	let temp = tempfile::tempdir().unwrap();
+	let root = temp.path().canonicalize().unwrap();
+	let settings = catalog(&root);
+	let out = root.join("output");
+	for lang in ["en", "en-GB"] {
+		fs::write(
+			root.join(format!("ftl/{lang}/extra.ftl")),
+			"extra = Extra\n",
+		)
+		.unwrap();
+	}
+	let build = || generate_with_extension(&root, &out, &settings, &Adapter("ui.rs")).unwrap();
+	build();
+	let state = out.join(STATE);
+	let extra = out.join("modules/extra/translations.rs");
+	let expected = fs::read(&extra).unwrap();
+	fs::remove_file(&state).unwrap();
+	build();
+	for lang in ["en", "en-GB"] {
+		fs::remove_file(root.join(format!("ftl/{lang}/extra.ftl"))).unwrap();
+	}
+	generate(&root, &out, &settings).unwrap();
+	assert!(out.join("ui.rs").exists());
+	assert_eq!(fs::read(extra).unwrap(), expected);
 }

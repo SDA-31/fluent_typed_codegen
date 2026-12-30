@@ -31,7 +31,8 @@ pub(super) fn generate(
 	sources: &CatalogSources,
 	paths: &[String],
 	output: &Path,
-) -> Result<Modules, BuildError> {
+) -> Result<(Modules, std::collections::BTreeSet<String>), BuildError> {
+	let mut writes = std::collections::BTreeSet::new();
 	let mut modules = Modules::new();
 	let inputs = input_root(sources);
 
@@ -40,9 +41,10 @@ pub(super) fn generate(
 		let module_input = build_io::output_path(output, format!("{inputs}/{stem}"))?;
 
 		for module in sources.modules.iter().filter(|module| &module.path == path) {
-			let directory = build_io::output_path(&module_input, &module.language)?;
-			build_io::create_dir_all(&directory)?;
-			build_io::write(directory.join("module.ftl"), module.text.as_bytes())?;
+			let file = format!("{inputs}/{stem}/{}/module.ftl", module.language);
+			if build_io::replace(output, &file, module.text.as_bytes())? {
+				writes.insert(file);
+			}
 		}
 
 		let generated = generate_module(
@@ -55,7 +57,7 @@ pub(super) fn generate(
 		modules.insert(path.clone(), generated);
 	}
 
-	Ok(modules)
+	Ok((modules, writes))
 }
 
 /// Recheck a suspected missing method against only its source language.

@@ -183,3 +183,26 @@ fn invoke(fixture: &Fixture) -> std::process::Output {
 
 #[path = "regeneration.rs"]
 mod regeneration;
+
+#[test]
+fn invalid_destinations_are_rejected_before_any_final_file() {
+	let fixture = Fixture::new();
+	let settings = fixture.regional();
+	let output = fixture.0.join("out");
+	assert!(crate::build_io::output_path(&output, "../outside").is_err());
+	for target in ["modules/menu/translations.rs", ".fluent-typed-codegen.json"] {
+		let out = output.join(target.replace('/', "-"));
+		fs::create_dir_all(out.join(target)).unwrap();
+		assert!(crate::generate(&fixture.0, &out, &settings).is_err());
+		assert!(!out.join("prepared/en/menu.ftl").exists());
+	}
+	#[cfg(unix)]
+	{
+		let out = output.join("links");
+		fs::create_dir_all(&out).unwrap();
+		std::os::unix::fs::symlink(&fixture.0, out.join("modules")).unwrap();
+		assert!(crate::generate(&fixture.0, &out, &settings).is_err());
+		assert!(!out.join("prepared/en/menu.ftl").exists());
+		assert!(!fixture.0.join("menu").exists());
+	}
+}

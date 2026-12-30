@@ -97,7 +97,7 @@ fn validate(
 	let output = build_io::canonicalize(scratch.path())?;
 	let paths = sources.paths();
 	let tree = Node::build(&paths)?;
-	let modules = upstream::generate(&sources, &paths, &output)?;
+	let (modules, _) = upstream::generate(&sources, &paths, &output)?;
 	message_types::verify_structured(&sources, &modules, &output)?;
 	let types = message_types::discover(&modules)?;
 	message_types::validate(&tree, &types)?;

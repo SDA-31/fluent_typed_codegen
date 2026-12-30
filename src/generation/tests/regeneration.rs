@@ -340,8 +340,7 @@ fn last_module_failure_preserves_outputs_before_extension_hooks() {
 	let output = fixture.0.join("generated");
 	fixture.write(OTHER, "# @translate=no\nwelcome = Hello\n");
 	generate(&fixture.0, &output, &settings).unwrap();
-	let results = || results(&output);
-	let original = results();
+	let original = results(&output);
 	let source = fs::read_to_string(fixture.0.join(EN)).unwrap();
 	fixture.write(EN, &source.replace("Orbit", "Eclipse"));
 	fixture.write(OTHER, "# @translate=no\n# $name (String) - Player.\ngreeting = Hello, { $name }!\n# @translate=no\nwelcome = { greeting }\n");
@@ -357,6 +356,93 @@ fn last_module_failure_preserves_outputs_before_extension_hooks() {
 			reason.contains("other.ftl") && reason.contains("welcome"),
 			"{reason}"
 		);
-		assert!(results() == original);
+		assert!(results(&output) == original);
+		let empty = fixture.0.join("clean");
+		generate_inner(&fixture.0, &empty, &settings, &options, Some(&Unreachable)).unwrap_err();
+		assert!(results(&empty).is_empty());
+	}
+}
+
+#[test]
+fn failed_preflight_and_failed_hooks_leave_all_previous_results_alone() {
+	struct Reject(bool);
+	impl crate::Extension for Reject {
+		fn filename(&self) -> &str {
+			"screens.rs"
+		}
+
+		fn schema_items(
+			&self,
+			_: &crate::CatalogSchema<'_>,
+		) -> Result<Vec<syn::Item>, Box<dyn std::error::Error>> {
+			if self.0 {
+				return Err("not ready".into());
+			}
+			Ok(vec![syn::Item::Verbatim(quote::quote!(
+				struct Invalid;
+			))])
+		}
+	}
+
+	for existing in [false, true] {
+		let f = Fixture::new();
+		let settings = f.regional();
+		let out = f.0.join("generated");
+		if existing {
+			generate(&f.0, &out, &settings).unwrap();
+		}
+		let original = results(&out);
+		let text = fs::read_to_string(f.0.join(EN))
+			.unwrap()
+			.replace("Orbit", "Eclipse");
+		f.write(EN, &text);
+		for reject in [false, true] {
+			assert!(
+				crate::generate_with_extension(&f.0, &out, &settings, &Reject(reject)).is_err()
+			);
+			assert!(results(&out) == original);
+		}
+		let root = out.join("translations.rs");
+		if existing {
+			fs::rename(&root, f.0.join("old.rs")).unwrap();
+		}
+		fs::create_dir_all(&root).unwrap();
+		let before = results(&out);
+		assert!(generate(&f.0, &out, &settings).is_err());
+		assert!(results(&out) == before);
+	}
+}
+
+#[test]
+fn one_retry_recovers_every_current_file_after_one_complete_replacement() {
+	let fixture = Fixture::new();
+	let settings = fixture.regional();
+	let output = fixture.0.join("generated");
+	let run = || generate(&fixture.0, &output, &settings);
+	run().unwrap();
+	let before = results(&output);
+	let original = fs::read_to_string(fixture.0.join(EN)).unwrap();
+	fixture.write(EN, &original.replace("Orbit", "Eclipse"));
+	let failure = fail_after(&output, 1, run).unwrap_err();
+	assert!(failure.to_string().contains("injected replacement failure"));
+	assert!(
+		matches!(failure,crate::BuildError::Io{operation:crate::IoOperation::Write,ref path,..} if path.starts_with(&output))
+	);
+	let partial = results(&output);
+	let changed: Vec<_> = partial
+		.keys()
+		.filter(|k| partial[*k] != before[*k])
+		.collect();
+	assert_eq!(changed.len(), 1);
+	assert_eq!(partial[Path::new(HISTORY)], before[Path::new(HISTORY)]);
+	run().unwrap();
+	let recovered = results(&output);
+	assert_eq!(partial[changed[0]], recovered[changed[0]]);
+	fs::rename(&output, fixture.0.join("recovered")).unwrap();
+	run().unwrap();
+	for (path, (bytes, _)) in results(&output) {
+		if path != Path::new(HISTORY) {
+			assert!(bytes == recovered[&path].0, "{path:?}");
+		}
 	}
 }
