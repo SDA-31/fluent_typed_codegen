@@ -33,3 +33,12 @@ mod tests {
 		}
 	}
 }
+
+/// Format the tooltip attached to the inventory title.
+///
+/// The descriptor borrows the inventory, so the tooltip can outlive
+/// the temporary title descriptor.
+pub fn inventory_hint(inventory: &texts::Inventory) -> String {
+	let hint = inventory.dsc_title().tooltip;
+	hint.format()
+}

@@ -42,6 +42,7 @@ impl<'a> CatalogSchema<'a> {
 		generated: &Modules,
 		types: &MessageTypes,
 	) -> Result<Self, BuildError> {
+		validate_names(sources)?;
 		let mut scopes = Vec::new();
 		crate::render::collect_scopes(tree, &[], &[], &mut scopes);
 		let mut modules = BTreeMap::new();
@@ -57,6 +58,7 @@ impl<'a> CatalogSchema<'a> {
 			let methods =
 				message_types::methods(path, &sources.schemas[&scope.logical_path], &syntax)?;
 			let module = Module::new(scope, methods, types, &sources.options.descriptor_prefix)?;
+			module.check_methods()?;
 			modules.insert(scope.logical_path.clone(), module);
 		}
 		Ok(Self {
@@ -356,6 +358,39 @@ impl CatalogSchema<'_> {
 			if block.trait_.is_some() {
 				continue;
 			}
+			let target_path = path(&target.path);
+			if target_path.len() > 1 {
+				for module in self
+					.modules()
+					.filter(|m| m.accessors().len() + 1 == target_path.len())
+				{
+					for message in module.messages() {
+						let same = |p: &Path| path(p) == target_path;
+						if !same(message.type_path())
+							&& !message.attributes().any(|a| same(a.type_path()))
+						{
+							continue;
+						}
+						for method in &block.items {
+							if let syn::ImplItem::Fn(function) = method {
+								let name = function.sig.ident.to_string();
+								if matches!(
+									name.trim_start_matches("r#"),
+									"owner" | "new" | "format"
+								) {
+									return Err(BuildError::Catalog {
+										path: module.path().into(),
+										message: format!(
+											"{}: extension duplicates method {name}",
+											message.key()
+										),
+									});
+								}
+							}
+						}
+					}
+				}
+			}
 			let Some(module) = self
 				.modules()
 				.find(|m| path(m.type_path()) == path(&target.path))
@@ -379,7 +414,9 @@ impl CatalogSchema<'_> {
 							.find(|m| same(m.getter()))
 							.map(|m| m.key())
 					});
-				if let Some(key) = existing {
+				if let Some(key) =
+					existing.or_else(|| LEAF_METHODS.contains(&name).then_some("catalog"))
+				{
 					return Err(BuildError::Catalog {
 						path: module.path().into(),
 						message: format!("{key}: extension duplicates method {name}"),
@@ -388,6 +425,112 @@ impl CatalogSchema<'_> {
 			}
 		}
 
+		Ok(())
+	}
+}
+
+const LEAF_METHODS: &[&str] = &[
+	"new",
+	"new_unchecked",
+	"new_external",
+	"locale",
+	"validate",
+	"from_manifest",
+	"__validate_for_locale",
+	"__from_buffers",
+	"__external",
+	"__validate",
+];
+
+/// Check additional descriptor names after retaining upstream collision diagnostics.
+fn validate_names(sources: &CatalogSources) -> Result<(), BuildError> {
+	let mut declarations = BTreeMap::new();
+	for item in &sources.definitions {
+		if item.locale == sources.configuration.source_language && !item.key.starts_with('-') {
+			declarations
+				.entry(&item.module)
+				.or_insert_with(Vec::new)
+				.push(item);
+		}
+	}
+
+	for (module, items) in declarations {
+		let space = module
+			.trim_end_matches(".ftl")
+			.split('/')
+			.map(|stem| names(stem).map(|n| n.0))
+			.collect::<Result<Vec<_>, _>>()?
+			.join("::");
+		let mut seen = BTreeMap::new();
+		for item in items {
+			let (_, ty) = parts(&item.key)?;
+			let mut insert = |name: String, suffix: &str| {
+				let location = format!(
+					"{}{} ({}:{})",
+					item.key,
+					suffix,
+					item.path.display(),
+					item.line
+				);
+				if let Some(previous) = seen.insert(name.clone(), location.clone()) {
+					return Err(BuildError::Catalog {
+						path: item.path.clone(),
+						message: format!(
+							"{space}::{name} conflicts between {previous} and {location}"
+						),
+					});
+				}
+				Ok(())
+			};
+			insert(ty.clone(), "")?;
+			for attr in &item.attributes {
+				let (_, attr_ty) = parts(attr)?;
+				insert(format!("{ty}{attr_ty}"), &format!(".{attr}"))?;
+			}
+		}
+	}
+	Ok(())
+}
+
+impl Module {
+	fn check_methods(&self) -> Result<(), BuildError> {
+		let mut names = BTreeMap::new();
+		let mut reserve = |ident: &Ident, key: &str| {
+			let name = ident.to_string();
+			let name = name.trim_start_matches("r#");
+			let previous = if LEAF_METHODS.contains(&name) {
+				Some("catalog API".to_owned())
+			} else {
+				names.insert(name.to_owned(), key.to_owned())
+			};
+			if let Some(previous) = previous {
+				return Err(BuildError::Catalog {
+					path: self.path().into(),
+					message: format!("{key}: method {name} conflicts with {previous}"),
+				});
+			}
+			Ok(())
+		};
+		for method in self.methods() {
+			reserve(method.ident(), method.key())?;
+		}
+		for msg in self.messages() {
+			reserve(msg.getter(), msg.key())?;
+			let mut fields = BTreeMap::new();
+			for attr in msg.attributes() {
+				if let Some(first) = fields.insert(attr.field(), attr.name()) {
+					return Err(BuildError::Catalog {
+						path: self.path().into(),
+						message: format!(
+							"{}: field {} conflicts between .{first} and .{}",
+							msg.key(),
+							attr.field(),
+							attr.name()
+						),
+					});
+				}
+			}
+		}
 		Ok(())
 	}
 }

@@ -78,7 +78,7 @@ fn file_contracts_load_the_same_hud_without_opening_a_toml_file() {
 }
 
 #[test]
-fn structured_results_are_nameable_without_exposing_leaf_modules() {
+fn structured_results_keep_their_original_public_path() {
 	for (locale, prefix) in [
 		(texts::Locale::En, "Press"),
 		(texts::Locale::Es, "Pulsa"),
@@ -350,4 +350,53 @@ fn assembled_groups_share_ready_leaf_resources_and_reject_mixed_locales() {
 	let group = texts::Presentation::__from_parts(texts::Locale::En, hud.clone()).unwrap();
 	assert!(std::ptr::eq(&**group.hud(), &*hud));
 	assert!(texts::Presentation::__from_parts(texts::Locale::Es, hud).is_err());
+}
+
+#[test]
+fn descriptors_belong_to_the_instance_and_preserve_typed_calls() {
+	use l10n::ArgumentKind;
+
+	for locale in [texts::Locale::En, texts::Locale::Es] {
+		let catalog = load(locale).unwrap();
+		let hud = catalog.presentation().hud();
+		let tooltip = hud.dsc_title().tooltip;
+		assert!(std::ptr::eq(hud, tooltip.owner()));
+		assert_eq!(tooltip.info.key, "title");
+		assert_eq!(tooltip.info.attribute, Some("tooltip"));
+		assert!(tooltip.info.has_value());
+		assert_eq!(tooltip.format(), hud.msg_title_tooltip());
+		let title = hud.dsc_title();
+		assert!(std::ptr::eq(hud, title.owner()));
+		assert_eq!(title.format(), hud.msg_title());
+		let debug = format!("{title:?}");
+		assert!(debug.contains("presentation/hud.ftl") && debug.contains("title"));
+		assert!(!debug.contains(&title.format()));
+
+		let group = hud.dsc_action();
+		assert!(!group.info.has_value());
+		assert!(group.info.attribute.is_none());
+		assert!(group.info.arguments.is_empty() && group.info.elements.is_empty());
+		assert_eq!(group.clone.format(), hud.msg_action_clone());
+		assert_eq!(group._format.format(), hud.msg_action_format());
+		assert_eq!(group.r#type.format(), hud.msg_action_type());
+		let greeting = catalog.ui().dsc_greeting();
+		assert_eq!(greeting.info.arguments.len(), 1);
+		let arg = greeting.info.arguments[0];
+		assert_eq!(
+			(arg.name, arg.parameter, arg.kind),
+			("name", "name", ArgumentKind::String)
+		);
+		assert_eq!(greeting.format("Ada"), catalog.ui().msg_greeting("Ada"));
+		assert_eq!(
+			greeting.format(String::from("Lin")),
+			catalog.ui().msg_greeting("Lin")
+		);
+		let prompt = hud.dsc_prompt();
+		assert_eq!(prompt.info.elements.len(), 1);
+		assert_eq!(prompt.info.elements[0].name, "icon");
+		assert!(!prompt.info.elements[0].is_term);
+		let value: texts::presentation::HudPrompt = prompt.format();
+		let direct = hud.msg_prompt();
+		assert_eq!((value.s0, value.s1), (direct.s0, direct.s1));
+	}
 }

@@ -177,7 +177,7 @@ mod macros;
 #[cfg(feature = "runtime")]
 mod message_info;
 #[cfg(feature = "runtime")]
-pub use message_info::ArgumentKind;
+pub use message_info::{ArgumentInfo, ArgumentKind, ElementInfo, MessageInfo};
 mod manifest;
 
 pub use manifest::{LocalizationManifest, PathOrigin};
@@ -188,6 +188,8 @@ mod build_io;
 mod build_options;
 #[cfg(feature = "build")]
 mod catalog_schema;
+#[cfg(feature = "build")]
+mod descriptors;
 #[cfg(feature = "build")]
 pub use build_options::CatalogBuildOptions;
 #[cfg(feature = "build")]

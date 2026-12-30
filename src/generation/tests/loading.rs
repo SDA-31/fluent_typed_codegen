@@ -317,7 +317,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 	}
 }
 
-fn run_cargo(fixture: &Fixture, args: &[&str]) -> std::process::Output {
+pub(super) fn run_cargo(fixture: &Fixture, args: &[&str]) -> std::process::Output {
 	Command::new(env!("CARGO"))
 		.current_dir(&fixture.0)
 		.args(args)

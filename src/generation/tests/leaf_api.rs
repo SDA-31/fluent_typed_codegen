@@ -4,7 +4,7 @@ use std::fs;
 use syn::{Item, UseTree, Visibility};
 
 #[test]
-fn leaves_export_types_not_modules_and_helpers_cannot_shadow_catalogs() {
+fn leaves_expose_only_descriptor_modules_and_keep_private_helpers() {
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let output = fixture.0.join("target/generated");
@@ -30,7 +30,8 @@ fn leaves_export_types_not_modules_and_helpers_cannot_shadow_catalogs() {
 	let tree = syn::parse_file(&source).unwrap();
 	let public_modules: Vec<_> = tree.items.iter().filter_map(public_module_name).collect();
 
-	assert_eq!(public_modules, ["ui"]);
+	assert!(public_modules.contains(&"ui".into()));
+	assert!(public_modules.contains(&"world".into()));
 	assert!(
 		tree.items
 			.iter()
@@ -41,8 +42,8 @@ fn leaves_export_types_not_modules_and_helpers_cannot_shadow_catalogs() {
 	assert!(source.contains("mod __leaf_type"));
 	assert!(source.contains("mod __leaf_fluent_runtime"));
 	assert!(source.contains("mod __leaf_fluent_bridge"));
-	assert!(!source.contains("pub mod main"));
-	assert!(!source.contains("pub mod world"));
+	assert!(source.contains("pub mod main"));
+	assert!(source.contains("pub mod world"));
 }
 
 #[test]
@@ -89,7 +90,12 @@ fn structured_outputs_have_leaf_prefixed_public_type_names() {
 			.collect();
 
 	assert_eq!(aliases, ["FirstPrompt", "SecondPrompt"]);
-	assert!(!ui.1.iter().any(|item| public_module_name(item).is_some()));
+	assert_eq!(
+		ui.1.iter()
+			.filter_map(public_module_name)
+			.collect::<Vec<_>>(),
+		["first", "main", "second"]
+	);
 }
 
 #[test]
@@ -149,4 +155,195 @@ fn public_module_name(item: &Item) -> Option<String> {
 	};
 
 	matches!(module.vis, Visibility::Public(_)).then(|| module.ident.to_string())
+}
+
+#[test]
+fn descriptor_calls_enforce_lifetimes_access_and_types() {
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let output = fixture.0.join("generated");
+	let attrs = [
+		"clone",
+		"clone-from",
+		"into",
+		"try-into",
+		"to-owned",
+		"clone-into",
+		"info",
+		"owner",
+		"format",
+		"type",
+		"gen",
+		"self",
+	];
+	let mut ftl = "# $name (String) - Player.\ngreeting = Hello { $name }\naction =\n".to_owned();
+	for field in attrs {
+		ftl.push_str(&format!("    .{field} = Details\n"));
+	}
+	for language in ["de", "fr", "pt-BR"] {
+		fixture.write(
+			&format!("data/strings/languages/{language}/ui/main.ftl"),
+			&ftl,
+		);
+	}
+	generate(&fixture.0, &output, &settings).unwrap();
+	let path = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
+	fixture.write(
+		"Cargo.toml",
+		&format!(
+			r#"[package]
+name = "descriptor-probe"
+version = "0.1.0"
+edition = "2024"
+[workspace]
+[dependencies]
+l10n = {{package="fluent_typed_codegen",path={path:?},default-features=false,features=["runtime"]}}
+"#
+		),
+	);
+	let probe = |code: &str| {
+		fixture.write(
+			"src/lib.rs",
+			&format!(
+				r#"
+pub mod texts {{
+    use l10n as __fluent_codegen;
+    use l10n::{{fluent_typed, fluent_syntax}};
+    include!("../generated/translations.rs");
+}}
+pub fn check(hud:&texts::ui::Main) {{
+    let mut d = hud.dsc_action();
+    {code}
+}}"#
+			),
+		);
+		super::loading::run_cargo(&fixture, &["check", "--quiet", "--offline"])
+	};
+	let valid = probe(
+		r#"
+let copy = d.clone();
+d.clone_from(&copy);
+let _: texts::ui::main::Action<'_> = d.into();
+let _: texts::ui::main::Action<'_> = d.try_into().unwrap();
+d.to_owned().clone_into(&mut d);
+let hint = hud.dsc_action().clone;
+let _ = (hint.format(), d.clone_from.format(), d.into.format(), d.try_into.format(),
+    d.to_owned.format(), d.clone_into.format(), d._info.format(), d._owner.format(),
+    d._format.format(), d.r#type.format(), d.r#gen.format(), d._self.format());
+"#,
+	);
+	assert!(
+		valid.status.success(),
+		"{}",
+		String::from_utf8_lossy(&valid.stderr)
+	);
+	for (code, reason) in [
+		("d.format();", "E0599"),
+		("d.clone = hud.dsc_action().clone;", "E0594"),
+		("d.info = hud.dsc_greeting().info;", "E0594"),
+		("hud.dsc_greeting().format(42);", "E0277"),
+		(
+			"let hint = { let tmp = hud.clone(); tmp.dsc_action().clone }; hint.format();",
+			"E0597",
+		),
+	] {
+		let result = probe(code);
+		let err = String::from_utf8_lossy(&result.stderr);
+		assert!(
+			!result.status.success() && err.contains(reason),
+			"{code}: {err}"
+		);
+	}
+}
+
+#[test]
+fn descriptor_format_matches_upstream_under_all_build_options() {
+	use crate::{CatalogBuildOptions, generation::pipeline::generate_inner};
+
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let out = fixture.0.join("generated");
+	let path = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
+	fixture.write(
+		"Cargo.toml",
+		&format!(
+			r#"[package]
+name = "descriptor-parity"
+version = "0.1.0"
+edition = "2024"
+[workspace]
+[dependencies]
+l10n = {{package="fluent_typed_codegen",path={path:?},default-features=false,features=["runtime"]}}
+"#
+		),
+	);
+
+	for relaxed in [false, true] {
+		let mut source = super::upstream::SAMPLE.to_owned();
+		if relaxed {
+			source.push_str("unknown = { $value }\n");
+		}
+		for lang in ["de", "fr", "pt-BR"] {
+			fixture.write(
+				&format!("data/strings/languages/{lang}/ui/main.ftl"),
+				&source,
+			);
+		}
+		for (direct, desc) in [("msg_", "dsc_"), ("tr_", "inspect_")] {
+			for isolate in [true, false] {
+				let mut options = CatalogBuildOptions::default()
+					.with_prefix(direct)
+					.with_descriptor_prefix(desc);
+				if !isolate {
+					options = options.without_bidi_isolation();
+				}
+				if relaxed {
+					options = options.allow_untyped_arguments();
+				}
+				generate_inner(&fixture.0, &out, &settings, &options, None).unwrap();
+				let unknown = if relaxed {
+					r#"
+let d=h.dsc_unknown();
+{
+    let word=String::from("Ada");
+    assert_eq!(d.format(word.as_str()),h.msg_unknown(word.as_str()));
+}
+assert_eq!(d.format(32),h.msg_unknown(32));
+"#
+				} else {
+					""
+				};
+				let app = r#"
+pub mod texts {
+    use l10n as __fluent_codegen;
+    use l10n::{fluent_typed, fluent_syntax};
+    include!("../generated/translations.rs");
+}
+fn main() {
+    for &locale in texts::Locale::iter() {
+        let h=texts::ui::Main::from_manifest(locale,&texts::embed_manifest!()).unwrap();
+        let d=h.dsc_title();
+        assert_eq!(d.format(true,"Ada"),h.msg_title(true,"Ada"));
+        assert_eq!(d.format(false,String::from("Ada")),h.msg_title(false,"Ada"));
+        let c=h.dsc_group().count;
+        assert_eq!(c.format(2),h.msg_group_count(2));
+        assert_eq!(c.format(0.5),h.msg_group_count(0.5));
+        let markers=h.dsc_notice().info.elements;
+        assert!(!markers[0].is_term && markers[1].is_term);
+        @UNKNOWN@
+    }
+}"#
+				.replace("@UNKNOWN@", unknown)
+				.replace("dsc_", desc)
+				.replace("msg_", direct);
+				fixture.write("src/main.rs", &app);
+				let run = super::loading::run_cargo(&fixture, &["run", "--offline", "--quiet"]);
+				assert!(
+					run.status.success(),
+					"{options:?}: {}",
+					String::from_utf8_lossy(&run.stderr)
+				);
+			}
+		}
+	}
 }

@@ -68,3 +68,51 @@ fn copy_rules_require_one_valid_definition() {
 		assert!(!equivalent(invalid, invalid), "{invalid}");
 	}
 }
+
+#[test]
+fn descriptor_prefixes_and_type_names_are_checked_per_leaf() {
+	use crate::{CatalogBuildOptions, Settings, generation::pipeline::generate_inner};
+	use std::fs;
+	let fixture = tempfile::tempdir().unwrap();
+	let base = fixture.path();
+	let settings = Settings {
+		manifest: "localization.toml".into(),
+	};
+	fs::write(
+		base.join(&settings.manifest),
+		"translations-directory='.'\nsource-language='en'\n",
+	)
+	.unwrap();
+	fs::create_dir(base.join("en")).unwrap();
+	let output = tempfile::tempdir().unwrap();
+	for name in ["messages", "iter", "message-info"] {
+		fs::write(base.join(format!("en/{name}.ftl")), "key = Example\n").unwrap();
+	}
+	let run = |prefix: &str, descriptor: &str| {
+		generate_inner(
+			base,
+			output.path(),
+			&settings,
+			&CatalogBuildOptions::default()
+				.with_prefix(prefix)
+				.with_descriptor_prefix(descriptor),
+			None,
+		)
+	};
+	for direct in ["msg_", "tr_"] {
+		for descriptor in ["dsc_", "describe_"] {
+			run(direct, descriptor).unwrap();
+			let code = fs::read_to_string(output.path().join("translations.rs")).unwrap();
+			assert!(code.contains(&format!("fn {descriptor}key(")));
+		}
+	}
+	assert!(run("tr_", "tr_").is_err());
+	for keys in [
+		"key2 = First\nkey-2 = Second\n",
+		"key = First\n    .hint = Hint\nkey-hint = Second\n",
+	] {
+		fs::write(base.join("en/messages.ftl"), keys).unwrap();
+		let err = run("msg_", "dsc_").unwrap_err().to_string();
+		assert!(err.contains("messages.ftl") && err.contains("key"), "{err}");
+	}
+}

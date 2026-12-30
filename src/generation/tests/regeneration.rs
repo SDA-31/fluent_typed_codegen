@@ -340,11 +340,7 @@ fn last_module_failure_preserves_outputs_before_extension_hooks() {
 	let output = fixture.0.join("generated");
 	fixture.write(OTHER, "# @translate=no\nwelcome = Hello\n");
 	generate(&fixture.0, &output, &settings).unwrap();
-	let results = || {
-		let mut files = snapshot(&output);
-		files.retain(|path, _| !service(path));
-		files
-	};
+	let results = || results(&output);
 	let original = results();
 	let source = fs::read_to_string(fixture.0.join(EN)).unwrap();
 	fixture.write(EN, &source.replace("Orbit", "Eclipse"));

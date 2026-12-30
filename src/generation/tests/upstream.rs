@@ -284,6 +284,9 @@ fn options_match_the_dependency_in_both_generation_paths() {
 				);
 				super::super::pipeline::generate_inner(&fixture.0, &out, &manifest, &options, None)
 					.unwrap();
+				let root = fs::read_to_string(out.join("translations.rs")).unwrap();
+				assert!(root.contains("fn dsc_title("));
+				assert!(root.contains(&format!("self.owner().{prefix}title(")));
 				let actual =
 					fs::read_to_string(out.join("modules/ui/main/translations.rs")).unwrap();
 				assert_eq!(
