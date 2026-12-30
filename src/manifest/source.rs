@@ -35,6 +35,8 @@ pub enum PathOrigin {
 /// - **On disk.** Enable `manifest` to use `from_file` or `parse`. If you
 ///   already have the configuration, use [`Self::from_config`].
 ///   Provide complete FTL files for the locale you want to load.
+/// - **Framework adapters.** Use [`Self::from_package`] for a path relative to
+///   the Cargo package. Inspect [`Self::path_origin`] before mapping the path.
 /// - **Custom storage.** Use [`Self::config`] and [`Self::file_path`] to
 ///   locate resources, then supply [your own bytes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
 ///

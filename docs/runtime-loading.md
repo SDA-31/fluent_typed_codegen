@@ -66,16 +66,16 @@ println!("{}", translations.presentation().hud().msg_greeting("Ada"));
 ```
 
 `CATALOG_PATH` retains the package-relative build setting. This recipe runs from
-the consuming package directory. Paths passed to `from_file` are relative to the
-process's current directory,
-not the executable. Ship the TOML and translation tree together and pass their
-installed location in a packaged application. The runtime directory may differ
-from the build-time `catalog` location; module paths and compiled contracts must
-still match. File reads here are synchronous. Your application owns any async I/O.
+the consuming package directory. `from_file` resolves relative paths from the
+process's working directory. Ship the TOML alongside the translation tree
+and pass its installed path. File reads are synchronous.
 
-If you already have the TOML text, `LocalizationManifest::parse(text, origin)`
-creates the same contract without I/O. `origin` is the manifest's file path,
-including its filename, so relative translation paths resolve beside it.
+If the application already has the configuration, you can ship just the FTL
+files. Use `LocalizationManifest::parse(text, origin)` for TOML text or
+`LocalizationManifest::from_config(config, origin)` for a `CatalogConfig`.
+Only the first of these two calls needs the `manifest` feature. Both use the
+parent of `origin` to locate translations. Include the filename in `origin`
+even when the TOML file is absent.
 
 ## Load one module from bytes
 
@@ -282,8 +282,9 @@ If your application deliberately skips contract checks, use `new_unchecked`,
 `from_modules_unchecked` or `load_all_unchecked`. These are safe Rust methods;
 they still parse Fluent, and whole-language methods still require the exact
 module inventory. Incompatible messages may later fail to format or cause an
-accessor to panic. Manifest constructors always validate; to skip those checks,
-use `manifest.read(...)` and the corresponding unchecked byte constructor.
+accessor to panic. The generated `from_manifest` always validates FTL.
+To skip those checks, use `manifest.read(...)` and the corresponding
+unchecked byte constructor.
 
 ## Choose storage separately from the schema
 
@@ -292,7 +293,9 @@ translation bytes. `Hud::PATH` is the logical path of that generated leaf.
 These values help your own loader find entries in a cache, archive or service.
 
 `LocalizationManifest::config()`, `file_path()` and `embedded_modules()` expose
-the source contract. `read(locale, path)` returns readable bytes;
+the source contract. Framework adapters can use
+[`path_origin()`](build.md#file-paths-in-generated-adapters) to identify package paths.
+`read(locale, path)` returns readable bytes and
 `read_modules(locale, paths)` reads exactly the paths requested. They do not parse
 FTL. Use your own transport for encrypted, compressed or remote content; there
 is no decompressor callback or built-in archive/network protocol.

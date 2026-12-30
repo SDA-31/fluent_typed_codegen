@@ -62,6 +62,22 @@ fn loads_every_language_with_named_scopes_and_typed_arguments() {
 }
 
 #[test]
+fn file_contracts_load_the_same_hud_without_opening_a_toml_file() {
+	let config = EMBEDDED.config().clone();
+	let origin = "assets/localizations/absent.toml";
+	assert!(!std::path::Path::new(origin).exists());
+
+	for manifest in [
+		l10n::LocalizationManifest::from_package(config.clone(), origin).unwrap(),
+		l10n::LocalizationManifest::from_config(config, origin),
+	] {
+		let hud = texts::presentation::Hud::from_manifest(texts::Locale::Es, &manifest).unwrap();
+
+		assert_eq!(hud.msg_title(), "Estado");
+	}
+}
+
+#[test]
 fn structured_results_are_nameable_without_exposing_leaf_modules() {
 	for (locale, prefix) in [
 		(texts::Locale::En, "Press"),

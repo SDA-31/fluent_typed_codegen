@@ -151,6 +151,7 @@ imports. Compile a consumer of each extension's emitted API.
 Use `LocalizationManifest::from_package(config, CATALOG_PATH)` when your
 loader maps package paths to a runtime asset root. Check `path_origin()`
 before mapping. Only `Some(PathOrigin::Package)` needs that conversion.
+Both `from_package` and `path_origin` work without the `manifest` feature.
 
 `from_config`, `parse` and `from_file` preserve the caller's address as
 `Some(PathOrigin::Explicit)`. Embedded manifests return `None`.

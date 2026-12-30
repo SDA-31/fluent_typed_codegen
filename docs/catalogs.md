@@ -180,7 +180,9 @@ individually compatible revisions. The application owns publication and UI updat
 Run the [export step](cli.md#export-complete-files) and package
 the resulting complete FTL files. The generator reads source files at build
 time. Runtime loading assumes inheritance and filtering have already run.
-A file manifest also needs the TOML with the correct relative directory layout.
+If you call `LocalizationManifest::from_file`, also ship the TOML and preserve
+its relative directory layout. With an existing `CatalogConfig`, use
+`from_config` to load the same FTL files without shipping the TOML.
 
 `MODULES` records `(locale, relative module path)` without translation data.
 `CATALOG_PATH` and `LANGUAGES_DIRECTORY` describe the build-time layout.
