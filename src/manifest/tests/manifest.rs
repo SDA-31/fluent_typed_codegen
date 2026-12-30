@@ -113,7 +113,12 @@ fn package_origin_requires_a_toml_filename_without_the_parser() {
 		default_language: "en".into(),
 	};
 
-	for path in ["assets", "assets/menu.ftl"] {
+	for path in [
+		"assets",
+		"assets/menu.ftl",
+		"assets/menu.toml/",
+		"assets/menu.toml/.",
+	] {
 		assert!(matches!(
 			LocalizationManifest::from_package(config.clone(), path),
 			Err(crate::ConfigError::InvalidPath {

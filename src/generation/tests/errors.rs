@@ -69,6 +69,22 @@ fn path_failure_retains_field_input_and_reason() {
 	));
 }
 
+#[test]
+fn cargo_catalog_must_name_a_file() {
+	for path in ["assets/menu.toml/", "assets/menu.toml/."] {
+		let input = format!("[package.metadata.localization]\ncatalog = '{path}'");
+
+		assert!(matches!(
+			Settings::from_manifest(&input),
+			Err(ConfigError::InvalidPath {
+				field: ConfigField::Catalog,
+				reason: PathError::ExpectedToml,
+				..
+			})
+		));
+	}
+}
+
 #[cfg(unix)]
 #[test]
 fn non_utf8_paths_are_retained_without_lossy_conversion() {

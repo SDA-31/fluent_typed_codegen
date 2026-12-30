@@ -51,7 +51,13 @@ fn validate(path: &Path, field: ConfigField, parents: bool, hash: bool) -> Resul
 pub(super) fn validate_catalog(path: &Path) -> Result<(), ConfigError> {
 	validate(path, ConfigField::Catalog, true, false)?;
 
-	if path.extension().is_none_or(|extension| extension != "toml") {
+	// Path::extension ignores trailing separators and a final `/.`.
+	let raw = path.as_os_str().as_encoded_bytes();
+
+	if raw.ends_with(b"/")
+		|| raw.ends_with(b"/.")
+		|| path.extension().is_none_or(|ext| ext != "toml")
+	{
 		return Err(ConfigError::InvalidPath {
 			field: ConfigField::Catalog,
 			path: path.into(),
