@@ -1,6 +1,6 @@
 mod source;
 
-pub use source::LocalizationManifest;
+pub use source::{LocalizationManifest, PathOrigin};
 
 #[cfg(test)]
 #[path = "tests/manifest.rs"]

@@ -1,4 +1,4 @@
-use crate::{CatalogConfig, LocalizationManifest, ManifestError};
+use crate::{CatalogConfig, LocalizationManifest, ManifestError, PathOrigin};
 use std::{borrow::Cow, path::Path};
 
 #[cfg(any(feature = "build", feature = "manifest"))]
@@ -85,6 +85,52 @@ fn catalog_configuration_ignores_extra_fields_and_validates_known_fields() {
 }
 
 #[test]
+fn identical_file_paths_keep_their_origin_when_cloned() {
+	let config = CatalogConfig {
+		languages_directory: ".".into(),
+		source_language: "en".into(),
+		default_language: "en".into(),
+	};
+	let path = "../shared/localization.toml";
+	let package = LocalizationManifest::from_package(config.clone(), path).unwrap();
+	let explicit = LocalizationManifest::from_config(config.clone(), path);
+
+	assert_eq!(package.file_path(), Some(Path::new(path)));
+	assert_eq!(package.file_path(), explicit.file_path());
+	assert_eq!(package.clone().path_origin(), Some(PathOrigin::Package));
+	assert_eq!(explicit.clone().path_origin(), Some(PathOrigin::Explicit));
+
+	for invalid in ["", "/absolute/catalog.toml", "pack://catalog.toml"] {
+		assert!(LocalizationManifest::from_package(config.clone(), invalid).is_err());
+	}
+}
+
+#[test]
+fn package_origin_requires_a_toml_filename_without_the_parser() {
+	let config = CatalogConfig {
+		languages_directory: ".".into(),
+		source_language: "en".into(),
+		default_language: "en".into(),
+	};
+
+	for path in [
+		"assets",
+		"assets/menu.ftl",
+		"assets/menu.toml/",
+		"assets/menu.toml/.",
+	] {
+		assert!(matches!(
+			LocalizationManifest::from_package(config.clone(), path),
+			Err(crate::ConfigError::InvalidPath {
+				field: crate::ConfigField::Catalog,
+				reason: crate::PathError::ExpectedToml,
+				..
+			})
+		));
+	}
+}
+
+#[test]
 fn constant_manifest_shares_metadata_and_borrows_sorted_entries_without_an_index() {
 	use std::sync::{
 		LazyLock,
@@ -112,6 +158,7 @@ fn constant_manifest_shares_metadata_and_borrows_sorted_entries_without_an_index
 	let manifest = MANIFEST;
 	let cloned = manifest.clone();
 	assert!(manifest.file_path().is_none());
+	assert_eq!(manifest.path_origin(), None);
 	assert_eq!(manifest.embedded_modules().unwrap().len(), 3);
 	assert!(matches!(
 		manifest.read("en", "a.ftl").unwrap(),
@@ -205,6 +252,7 @@ fn embedded_contract_borrows_only_explicit_bytes() {
 		&[("en", "ui/menu.ftl", b"title = Menu\n")],
 	));
 	assert!(manifest.file_path().is_none());
+	assert_eq!(manifest.path_origin(), None);
 	assert_eq!(manifest.config().source_language, "en");
 	assert_eq!(manifest.embedded_modules().unwrap().len(), 1);
 	assert!(matches!(
@@ -308,6 +356,7 @@ fn parsing_contract_performs_no_io_and_preserves_host_origin() {
 	let source = "translations-directory = '.'\nsource-language = 'en'\ndefault-language = 'fr'\n";
 	let manifest = LocalizationManifest::parse(source, "memory://pack/catalog.toml").unwrap();
 
+	assert_eq!(manifest.path_origin(), Some(PathOrigin::Explicit));
 	assert_eq!(manifest.config().languages_directory, Path::new("."));
 	assert_eq!(
 		manifest.file_path(),
@@ -342,6 +391,7 @@ fn file_factory_reads_only_toml_then_requests_one_module() {
 	)
 	.unwrap();
 	let manifest = LocalizationManifest::from_file(&path).unwrap();
+	assert_eq!(manifest.path_origin(), Some(PathOrigin::Explicit));
 
 	assert_eq!(manifest.config().default_language, "en");
 	assert!(matches!(

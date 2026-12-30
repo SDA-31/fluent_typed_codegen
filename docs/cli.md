@@ -123,9 +123,10 @@ key filters are unavailable for export.
 
 The output contains only complete FTL files at `<locale>/<module>.ftl`.
 For example, `delivery/es-MX/menu.ftl` contains the inherited messages
-and can be loaded alone. When using a file manifest, ship a copy of the
-TOML with the correct relative layout. With `translations-directory = "."`,
-place it in `delivery/` beside the language folders.
+and can be loaded alone. If the application calls `LocalizationManifest::from_file`,
+also ship the TOML. With `translations-directory = "."`, place it in
+`delivery/` beside the language folders. Applications that already have the
+[configuration](runtime-loading.md#read-files-through-a-manifest) can use the FTL files alone.
 
 Validation failure writes no modules. A later I/O error can leave a partial
 export. Discard it and retry in a fresh directory. After a parent changes,

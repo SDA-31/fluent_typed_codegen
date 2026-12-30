@@ -176,7 +176,7 @@ and [build configuration](https://github.com/SDA-31/fluent_typed_codegen/blob/ma
 mod macros;
 mod manifest;
 
-pub use manifest::LocalizationManifest;
+pub use manifest::{LocalizationManifest, PathOrigin};
 
 #[cfg(feature = "build")]
 mod build_io;
