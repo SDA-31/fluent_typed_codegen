@@ -278,6 +278,15 @@ the module inventory. Ordinary `new`, `from_modules`, `load_all` and
 `from_manifest` already validate; do not add a separate validation call before
 them unless you need that separate result. It would parse the input again.
 
+Validation checks the message contracts compiled into your application. A translation
+file may give no indication that an older build passed a different type.
+For example, changing `$count` from a number to a formatted string can make
+an old plural selector choose `other` for `"1"`. Validation can succeed and
+[`try_format`](catalogs.md#handle-a-formatting-error) can return `Ok` with the wrong plural.
+Test existing translations when you change an argument type. If you need
+to track which releases a translation supports, your application decides
+how to record that information. No version file is required.
+
 If your application deliberately skips contract checks, use `new_unchecked`,
 `from_modules_unchecked` or `load_all_unchecked`. These are safe Rust methods;
 they still parse Fluent, and whole-language methods still require the exact
