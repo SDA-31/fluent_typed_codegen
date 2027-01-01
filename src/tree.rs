@@ -46,6 +46,9 @@ impl Node {
 						| "new_unchecked"
 						| "validate"
 						| "from_manifest"
+						| "from_modules"
+						| "from_modules_unchecked"
+						| "validate_modules"
 				) {
 					return Err(BuildError::ReservedName {
 						path: path.clone(),
@@ -56,15 +59,10 @@ impl Node {
 				}
 
 				if depth == 0
-					&& (ty == "Translations"
+					&& (matches!(ty.as_str(), "Translations" | "CustomLocale")
 						|| matches!(
 							name.as_str(),
-							"from_modules"
-								| "from_modules_unchecked"
-								| "validate_modules"
-								| "load_all"
-								| "load_all_unchecked"
-								| "embed_manifest"
+							"load_all" | "load_all_unchecked" | "embed_manifest"
 						)) {
 					return Err(BuildError::ReservedName {
 						path: path.clone(),

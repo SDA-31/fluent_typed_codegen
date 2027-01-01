@@ -87,9 +87,28 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 	let generated = output.join("translations.rs");
 	let source = format!(
 		r#"#![deny(warnings)]
+// Count checks at the generated API boundary without touching the library's runtime.
+pub mod probe {{
+    pub use l10n::*;
+
+    std::thread_local! {{
+        pub static CHECKS: std::cell::Cell<usize> = const {{ std::cell::Cell::new(0) }};
+    }}
+
+    pub fn __validate_module(
+        bytes: &[u8],
+        expected: &[(&str, &[&str])],
+        messages: &'static [MessageInfo],
+        contracts: &[fluent_typed::MessageContract],
+    ) -> Result<(), ModuleLoadError> {{
+        CHECKS.set(CHECKS.get() + 1);
+        l10n::__validate_module(bytes, expected, messages, contracts)
+    }}
+}}
+
 #[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 pub mod texts {{
-    use l10n as __fluent_codegen;
+    use crate::probe as __fluent_codegen;
     use l10n::fluent_typed;
     include!({generated:?});
 }}
@@ -167,6 +186,52 @@ fn causes_survive_construction_and_manifest_reading() {
     let bad=texts::Translations::from_manifest(De,&files).unwrap_err();
     assert_eq!(bad.utf8_error().unwrap().valid_up_to(),8);
     assert!(matches!(bad,LoadError::Module{locale:Some(De),ref path,..} if path=="ui/options.ftl"));
+}
+
+#[test]
+fn external_replacement_checks_the_new_bytes_and_keeps_the_previous_snapshot() {
+    use texts::{LoadError, Translations, Ui, ui::{Main, Options}};
+
+    let locale = "es-ar".parse().unwrap();
+    let embedded = texts::embed_manifest!();
+    let bytes = embedded.read("de", Options::PATH).unwrap();
+    let options = std::str::from_utf8(&bytes).unwrap();
+    let greeting = "greeting = Buenas, { $name }";
+    let good = [(Main::PATH, greeting), (Options::PATH, options)];
+
+    probe::CHECKS.set(0);
+    Translations::validate_modules(&good).unwrap();
+    Ui::validate_modules(&good).unwrap();
+    assert_eq!(probe::CHECKS.replace(0), 4);
+
+    let snapshot = Translations::from_modules(locale, &good).unwrap();
+    assert_eq!(probe::CHECKS.replace(0), 2);
+
+    let incompatible = "different = Text";
+    let bad = [(Main::PATH, incompatible), (Options::PATH, options)];
+    assert!(matches!(Translations::validate_modules(&bad),
+        Err(LoadError::Module { locale: None, path, .. }) if path == Main::PATH));
+    assert!(matches!(Translations::from_modules(locale, &bad),
+        Err(LoadError::Module { locale: Some(id), path, .. }) if id == locale && path == Main::PATH));
+    assert!(Ui::from_modules(locale, &bad).is_err());
+    assert!(Main::new(locale, incompatible).is_err());
+    assert_eq!(probe::CHECKS.replace(0), 4);
+
+    assert!(Main::new_unchecked(locale, incompatible).is_ok());
+    assert!(Ui::from_modules_unchecked(locale, &bad).is_ok());
+    assert!(Translations::from_modules_unchecked(locale, &bad).is_ok());
+    assert!(Translations::from_modules_unchecked(locale, &bad[..1]).is_err());
+
+    let shared = snapshot.clone();
+    assert!(std::ptr::eq(&**snapshot.ui().main(), &**shared.ui().main()));
+
+    for name in ["Ada", "Kim"] {
+        let leaf = shared.ui().main();
+        assert!(leaf.msg_greeting(name).contains(name));
+        assert_eq!(leaf.msg_greeting(name), leaf.dsc_greeting().try_format(name).unwrap());
+    }
+
+    assert_eq!(probe::CHECKS.get(), 0);
 }
 
 #[test]
@@ -529,5 +594,23 @@ fn main(){
 		cargo(&fixture, &["run", "--offline", "--quiet"]);
 		generate(&fixture.0, &output, &settings).unwrap();
 		assert!(!output.join("validation.rs").exists());
+	}
+}
+
+#[test]
+fn scoped_constructors_cannot_shadow_child_accessors() {
+	for path in [
+		"custom-locale.ftl",
+		"ui/from-modules.ftl",
+		"ui/screens/from-modules-unchecked.ftl",
+		"ui/validate-modules.ftl",
+	] {
+		assert!(
+			matches!(
+				crate::tree::Node::build(&[path.to_owned()]),
+				Err(crate::BuildError::ReservedName { .. })
+			),
+			"{path}"
+		);
 	}
 }

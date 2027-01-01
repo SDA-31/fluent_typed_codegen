@@ -128,12 +128,14 @@ impl LoadError {
 				..
 			} => ::std::option::Option::Some(*error),
 			Self::Module {
-				source:
-					__fluent_codegen::ModuleLoadError::Upstream(fluent_typed::L10nError::InvalidUtf8(
-						error,
-					)),
+				source: __fluent_codegen::ModuleLoadError::Upstream(error),
 				..
-			} => ::std::option::Option::Some(error.utf8_error()),
+			} => match error.as_ref() {
+				fluent_typed::L10nError::InvalidUtf8(bytes) => {
+					::std::option::Option::Some(bytes.utf8_error())
+				}
+				_ => ::std::option::Option::None,
+			},
 			_ => ::std::option::Option::None,
 		}
 	}

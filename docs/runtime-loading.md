@@ -16,6 +16,7 @@ first. Message accessors never open files or load another module.
 | Small application with no runtime files | [Explicit embedding](#embed-one-module) or the README's whole-language example |
 | A runtime directory described by TOML | [File manifest](#read-files-through-a-manifest) |
 | Bytes from your own file/archive/network code | [One module from bytes](#load-one-module-from-bytes) |
+| A language installed after the build | [External language packs](#install-a-language-after-the-build) |
 | A complete language from your own source | [Logical path/text pairs](#load-a-complete-language-from-pairs) |
 | Every compiled language in memory | [All-language loading](#load-every-language) |
 | Large data set, modules loaded only when needed | [Explicit lazy loading](#load-and-release-a-module-on-demand) |
@@ -99,6 +100,60 @@ full-source copy. Validation and parsing still allocate; this is not allocation-
 parsing. Use `new(locale, bytes.as_slice())` when retaining a buffer; the slice is copied.
 Other FTL modules remain unloaded.
 
+## Install a language after the build
+
+Keep the English and Spanish catalogs from Get Started. Build this program
+with `cargo build`. It reads a new `es-AR` package without a runtime TOML file,
+parent translations or a rebuild.
+
+```rust
+fluent_typed_codegen::translations!(pub mod texts);
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use texts::{Locale, Translations, presentation::Hud};
+
+    let locale = "es-ar".parse::<Locale>()?;
+
+    match locale {
+        Locale::En | Locale::Es => println!("Built in: {locale}"),
+        Locale::Custom(tag) => println!("External: {}", tag.as_ref()),
+    }
+
+    let source = std::fs::read_to_string(format!("packs/{locale}/{}", Hud::PATH))?;
+    let modules = [(Hud::PATH, source.as_str())];
+    let catalog = Translations::from_modules(locale, &modules)?;
+    println!("{}", catalog.presentation().hud().msg_greeting("Ada"));
+    Ok(())
+}
+```
+
+After the build, create `packs/es-AR/presentation/hud.ftl` with these contents.
+
+```ftl
+title = Inicio
+greeting = ¡Buenas, { $name }!
+```
+
+Run the built executable from the package directory. It prints the normalized
+tag `es-AR` and the greeting from that file.
+
+Include the `Custom` arm when matching every variant of `Locale`. Parsing
+normalizes the tag with ICU4X before checking the compiled list. For example,
+`EN` resolves to `Locale::En`, while `es-ar` keeps its full spelling
+`es-AR` as a `CustomLocale`. Invalid identifiers and external tags over
+35 ASCII bytes after normalization return an error. This fixed capacity
+keeps `Locale` copyable.
+
+Parsing does not read files. Your application tracks installed languages.
+`Locale::iter()` still lists only the compiled languages and
+`Locale::default()` still selects the configured startup language.
+An embedded manifest lacks the new files and reports the missing locale and
+path. Supply them through a file manifest or as bytes.
+
+For an independent package check, call `Translations::validate_modules(&modules)?`.
+Ordinary loading checks the same contracts on every replacement. Keep the
+previous catalog until the replacement succeeds.
+
 ## Load a complete language from pairs
 
 This recipe also needs no `manifest` feature. The setup has one FTL file per
@@ -123,11 +178,18 @@ For a larger schema, add one `(logical_path, FTL_text)` pair for each module of
 that language. Keys look like `presentation/hud.ftl`, without an `en/` prefix.
 Missing, duplicate and unknown modules produce errors. Input order does not matter.
 
+A group such as `texts::Presentation` also accepts `from_modules`,
+`validate_modules` and `from_manifest`. Supply exactly its own subtree
+using complete paths such as `presentation/hud.ftl`, even for a nested
+group. A group loaded from a manifest only reads those paths.
+
 ## Load every language
 
 `load_all` accepts `(locale, logical_path, FTL_text)` triples and returns a
 `HashMap<Locale, Translations>`. Supply the complete module set for **every
-compiled locale**. For the README's English/Spanish setup:
+compiled locale**. Each external language included in the input also needs one
+complete set and gets its own entry in the result. This rule applies to
+`load_all_unchecked` as well. For the README's English/Spanish setup:
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);

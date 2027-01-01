@@ -523,3 +523,54 @@ fn loading_uses_the_correct_descriptor_before_the_first_success() {
 			.any(|d| d.key == "title.tooltip" && d.missing_key && d.unexpected.is_empty())
 	);
 }
+
+#[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
+mod external {
+	use l10n as __fluent_codegen;
+	use l10n::fluent_typed;
+
+	include!(concat!(env!("OUT_DIR"), "/external/translations.rs"));
+
+	mod package;
+}
+
+#[test]
+fn external_locale_recognition_preserves_the_compiled_inventory() {
+	use external::Locale;
+	use std::collections::HashSet;
+
+	fn copied<T: Copy>(value: T) -> T {
+		value
+	}
+
+	let region = "es-ar".parse::<Locale>().unwrap();
+	let normalized = "ES-AR".parse::<Locale>().unwrap();
+	assert!(matches!(
+		region, Locale::Custom(tag) if tag.as_ref() == "es-AR" && tag.to_string() == "es-AR"
+	));
+	assert_eq!(region, normalized);
+	assert_eq!(copied(region).as_ref(), "es-AR");
+	assert_eq!(region.to_string(), "es-AR");
+	assert_eq!("EN".parse::<Locale>().unwrap(), Locale::En);
+	assert_eq!(HashSet::from([region, normalized, Locale::Es]).len(), 2);
+	assert_eq!(Locale::default(), Locale::Es);
+	assert_eq!(Locale::iter().as_slice(), &[Locale::En, Locale::Es]);
+
+	for invalid in ["", "es--AR", "../es", "es/AR", "é"] {
+		assert!(invalid.parse::<Locale>().is_err(), "{invalid}");
+	}
+
+	let boundary = "en-Latn-US-aaaaa-bbbbb-cccccc-ddddd";
+	let longer = format!("{boundary}d");
+	assert_eq!(boundary.len(), 35);
+	assert_eq!(longer.len(), 36);
+	assert_eq!(
+		longer
+			.parse::<l10n::fluent_typed::prelude::LanguageIdentifier>()
+			.unwrap()
+			.to_string(),
+		longer
+	);
+	assert_eq!(boundary.parse::<Locale>().unwrap().as_ref(), boundary);
+	assert!(longer.parse::<Locale>().is_err());
+}

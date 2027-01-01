@@ -267,6 +267,15 @@ pub use settings::Settings;
 #[cfg(feature = "runtime")]
 pub use fluent_typed;
 
+// RFC 5646 §4.4.1 recommends at least 35 ASCII characters for fixed-size
+// tags. Longer external identifiers are rejected, never truncated.
+#[cfg(feature = "runtime")]
+const CUSTOM_LOCALE_BYTES: usize = 35;
+
+#[cfg(feature = "runtime")]
+#[doc(hidden)]
+pub type __LocaleTag = tinystr::TinyAsciiStr<CUSTOM_LOCALE_BYTES>;
+
 /// Fluent syntax types used by generated validation, pinned to version 0.12.0.
 /// Enabled by `runtime` or `build`; applications need no direct dependency.
 #[cfg(feature = "runtime")]

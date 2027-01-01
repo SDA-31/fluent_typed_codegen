@@ -12,7 +12,9 @@ pub enum ModuleLoadError {
 	/// The module's syntax, references or public contract changed.
 	Schema(SchemaError),
 	/// Fluent rejected the bytes during validation or construction.
-	Upstream(L10nError),
+	/// Box the large diagnostic so a generated load error can also carry
+	/// the complete external locale inline.
+	Upstream(Box<L10nError>),
 }
 
 impl fmt::Display for ModuleLoadError {
@@ -30,7 +32,7 @@ impl Error for ModuleLoadError {
 		Some(match self {
 			Self::Utf8(e) => e,
 			Self::Schema(e) => e,
-			Self::Upstream(e) => e,
+			Self::Upstream(e) => e.as_ref(),
 		})
 	}
 }

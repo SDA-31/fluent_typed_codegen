@@ -20,12 +20,19 @@ pub(super) fn render(
 		.unwrap_or_default();
 	let locale = locale::render(sources)?;
 	let embedding = crate::embedding::Recipes::new(sources)?.manifest(root);
+	let group = syn::parse_str::<syn::ItemImpl>(include_str!("../templates/group.rs")).map_err(
+		|source| BuildError::Syntax {
+			file: "templates/group.rs".into(),
+			source,
+		},
+	)?;
 	let tree = render_node(
 		root,
 		true,
 		message_types,
 		&sources.schemas,
 		catalog,
+		&group.items,
 		extension,
 	);
 	let errors = syn::parse_file(include_str!("../templates/error.rs")).map_err(|source| {
@@ -89,6 +96,7 @@ fn render_node(
 	message_types: &MessageTypes,
 	schemas: &BTreeMap<String, schema::Schema>,
 	catalog: &crate::CatalogSchema<'_>,
+	group_methods: &[syn::ImplItem],
 	extension: Option<&dyn Extension>,
 ) -> TokenStream {
 	let ty = identifier(&node.ty);
@@ -167,6 +175,16 @@ fn render_node(
 			},
 		)
 	} else {
+		// Resolve the inventory from the schema once, even for a language
+		// that did not exist when the application was built.
+		let prefix = format!("{}/", node.path);
+		let mut paths: Vec<_> = catalog
+			.modules()
+			.map(crate::Module::path)
+			.filter(|path| root || path.starts_with(&prefix))
+			.collect();
+		paths.sort_unstable();
+
 		(
 			quote! {
 				pub struct #ty {
@@ -175,6 +193,10 @@ fn render_node(
 				}
 			},
 			quote! {
+				const __PATHS: &'static [&'static str] = &[#(#paths,)*];
+
+				#(#group_methods)*
+
 				/// Language represented by this complete, immutable scope.
 				pub fn locale(&self) -> Locale {
 					self.locale
@@ -331,10 +353,17 @@ fn render_node(
 		};
 	}
 
-	let children = node
-		.children
-		.values()
-		.map(|child| render_node(child, false, message_types, schemas, catalog, extension));
+	let children = node.children.values().map(|child| {
+		render_node(
+			child,
+			false,
+			message_types,
+			schemas,
+			catalog,
+			group_methods,
+			extension,
+		)
+	});
 
 	if root {
 		return quote! {

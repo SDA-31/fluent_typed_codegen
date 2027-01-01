@@ -43,7 +43,9 @@ pub(super) fn render(
 			#implementation::L10nLanguage::new(locale, bytes)
 				.map(|catalog| Self(::std::sync::Arc::new(catalog), locale))
 				.map_err(|error| LoadError::Module {
-					locale: ::std::option::Option::Some(locale), path: Self::PATH.into(), source: __fluent_codegen::ModuleLoadError::Upstream(error),
+					locale: ::std::option::Option::Some(locale),
+					path: Self::PATH.into(),
+					source: __fluent_codegen::ModuleLoadError::Upstream(::std::boxed::Box::new(error)),
 				})
 		}
 

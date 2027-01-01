@@ -12,5 +12,6 @@ pub fn validate_module(
 	let source = std::str::from_utf8(bytes).map_err(ModuleLoadError::Utf8)?;
 	super::validation::validate_schema(source, expected, messages)
 		.map_err(ModuleLoadError::Schema)?;
-	fluent_typed::validate_ftl(bytes, contracts).map_err(ModuleLoadError::Upstream)
+	fluent_typed::validate_ftl(bytes, contracts)
+		.map_err(|error| ModuleLoadError::Upstream(Box::new(error)))
 }
