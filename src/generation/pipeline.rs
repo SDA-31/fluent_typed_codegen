@@ -276,26 +276,27 @@ pub(super) fn generate_inner(
 	message_types::verify_structured(&sources, &modules, &output)?;
 	let types = message_types::discover(&modules)?;
 	message_types::validate(&tree, &types)?;
-	let schema = crate::CatalogSchema::prepare(&sources, &tree, &modules, &types)?;
+	let schema = crate::CatalogSchema::prepare(&mut sources, &tree, &modules, &types)?;
+	let sources = schema.sources();
 	let mut roots = vec![
 		(
 			"locale_modules.rs",
 			source::format(
-				metadata::render(settings, &sources, &config_path)?,
+				metadata::render(settings, sources, &config_path)?,
 				"locale_modules.rs",
 			)?,
 		),
 		(
 			"translations.rs",
 			source::format(
-				render::render(&tree, &sources, &types, &schema, None)?,
+				render::render(&tree, sources, &types, &schema, None)?,
 				"translations.rs",
 			)?,
 		),
 	];
 
 	if let (Some(extension), Some(filename)) = (extension, filename) {
-		let items = render::render(&tree, &sources, &types, &schema, Some(extension))?;
+		let items = render::render(&tree, sources, &types, &schema, Some(extension))?;
 		roots.push((filename, source::format(items, filename)?));
 	}
 

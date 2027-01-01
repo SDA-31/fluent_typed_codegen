@@ -37,7 +37,7 @@ pub struct CatalogSchema<'a> {
 
 impl<'a> CatalogSchema<'a> {
 	pub(crate) fn prepare(
-		sources: &'a CatalogSources,
+		sources: &'a mut CatalogSources,
 		tree: &Node,
 		generated: &Modules,
 		types: &MessageTypes,
@@ -61,11 +61,17 @@ impl<'a> CatalogSchema<'a> {
 			module.check_methods()?;
 			modules.insert(scope.logical_path.clone(), module);
 		}
+		crate::generation::delivery::prepare(sources, &modules)?;
+
 		Ok(Self {
 			sources,
 			scopes,
 			modules,
 		})
+	}
+
+	pub(crate) fn sources(&self) -> &CatalogSources {
+		self.sources
 	}
 
 	/// Effective configuration after applying the build overrides.

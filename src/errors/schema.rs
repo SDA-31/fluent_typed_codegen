@@ -34,6 +34,13 @@ pub struct SchemaMismatch {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SchemaError {
+	/// An explicit delivery annotation conflicts with the compiled arguments.
+	Argument {
+		/// One-based line of the attached comment.
+		line: usize,
+		/// Original argument, expected type and supplied type or duplicate.
+		problem: String,
+	},
 	/// Original parser failures with source byte ranges.
 	Parse(Vec<ParserError>),
 	/// The protected Fluent parser rejected a potentially deeply nested file.
@@ -63,6 +70,7 @@ pub enum SchemaError {
 impl fmt::Display for SchemaError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
+			Self::Argument { line, problem } => write!(f, "line {line}: {problem}"),
 			Self::Parse(errors) => write!(f, "{errors:?}"),
 			Self::GuardedParse(errors) => write!(f, "{}", errors.join(", ")),
 			Self::DuplicateKey(key) => write!(f, "duplicate Fluent key: {key}"),

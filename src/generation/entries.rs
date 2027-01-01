@@ -11,6 +11,7 @@ use std::{
 
 /// A Fluent declaration is the smallest unit of inheritance. Its attributes travel with it.
 pub(crate) struct Definition {
+	pub annotations: Vec<super::delivery::Annotation>,
 	pub line: usize,
 	pub rule_line: Option<usize>,
 	pub rule: Rule,
@@ -62,6 +63,23 @@ impl Document {
 			locale: language.into(),
 			source,
 		})?;
+		let mut annotations = BTreeMap::<_, Vec<_>>::new();
+
+		if text.contains("@arg") {
+			for mark in crate::schema::arguments::marks(text) {
+				annotations
+					.entry(mark.key)
+					.or_default()
+					.push(super::delivery::Annotation {
+						attribute: mark.attribute.map(str::to_owned),
+						name: mark.name.into(),
+						kind: mark.kind.map(str::to_owned),
+						line: mark.line,
+						range: mark.range,
+					});
+			}
+		}
+
 		let mut doc = Self {
 			path: path.to_owned(),
 			schema,
@@ -122,9 +140,11 @@ impl Document {
 				body.push_str(tail);
 			}
 			doc.order.push(id.clone());
+			let annotations = annotations.remove(id.as_str()).unwrap_or_default();
 			doc.definitions.insert(
 				id,
 				Definition {
+					annotations,
 					line: index + 1,
 					rule_line: rule.line(),
 					text: body.trim_end_matches(['\r', '\n']).to_owned(),

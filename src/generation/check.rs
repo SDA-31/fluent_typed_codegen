@@ -77,7 +77,7 @@ pub(super) fn verified(
 	locale: Option<&str>,
 	module: Option<&str>,
 ) -> Result<CatalogSources, BuildError> {
-	validate(catalog, locale, module, &Default::default(), false)
+	validate(catalog, locale, module, &Default::default(), true)
 }
 
 fn validate(
@@ -87,7 +87,7 @@ fn validate(
 	options: &crate::CatalogBuildOptions,
 	require_methods: bool,
 ) -> Result<CatalogSources, BuildError> {
-	let sources = inspect(catalog, locale, module, options)?;
+	let mut sources = inspect(catalog, locale, module, options)?;
 	if !sources.report.is_valid() {
 		return Ok(sources);
 	}
@@ -102,7 +102,7 @@ fn validate(
 	let types = message_types::discover(&modules)?;
 	message_types::validate(&tree, &types)?;
 	if require_methods {
-		crate::CatalogSchema::prepare(&sources, &tree, &modules, &types)?;
+		crate::CatalogSchema::prepare(&mut sources, &tree, &modules, &types)?;
 	}
 
 	Ok(sources)

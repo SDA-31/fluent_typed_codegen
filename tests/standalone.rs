@@ -253,3 +253,53 @@ fn only_check_can_allow_untyped_arguments() {
 		assert!(String::from_utf8_lossy(&result.stderr).contains(flag));
 	}
 }
+
+#[test]
+fn delivery_marks_are_stable_and_invalid_input_never_creates_a_destination() {
+	use fluent_typed_codegen::export;
+
+	let dir = tempfile::tempdir().unwrap();
+	let root = dir.path();
+	let config = "translations-directory = 'ftl'\nsource-language = 'en'\n";
+	let manifest = root.join("localization.toml");
+	let source = root.join("ftl/en/menu.ftl");
+	fs::create_dir_all(source.parent().unwrap()).unwrap();
+	fs::write(&manifest, config).unwrap();
+
+	let original = "# Mention @arg $user (Bool)\n# @arg $user — player name\n# $user (String) - A name.\nhello = Hi { $user }\ncaption = { hello }\n";
+	fs::write(&source, original).unwrap();
+	let first = root.join("first");
+	let report = export(&manifest, &first).unwrap();
+	assert!(report.is_valid());
+	let rendered = report.render("check", None);
+	assert!(
+		rendered.contains("menu.ftl:2") && rendered.contains("@arg"),
+		"{rendered}"
+	);
+	let delivery = fs::read_to_string(first.join("en/menu.ftl")).unwrap();
+	assert_eq!(delivery.matches("# @arg $user (String)").count(), 2);
+	assert!(delivery.contains("player name"));
+	assert_eq!(fs::read_to_string(&source).unwrap(), original);
+
+	let second = root.join("second");
+	fs::write(&source, &delivery).unwrap();
+	assert!(export(&manifest, &second).unwrap().is_valid());
+	assert_eq!(
+		fs::read_to_string(second.join("en/menu.ftl")).unwrap(),
+		delivery
+	);
+
+	for problem in [
+		"# @arg $user (Number)",
+		"# @arg $user (Numbr)",
+		"# @arg .tooltip $user (String)",
+		"# @arg $unknown (String)",
+		"# @arg $user (String)\n# @arg $user (String)",
+	] {
+		fs::write(&source, format!("{problem}\n{original}")).unwrap();
+		let destination = root.join("invalid");
+		assert!(!run(root, &[]).status.success(), "{problem}");
+		assert!(!export(&manifest, &destination).is_ok_and(|report| report.is_valid()));
+		assert!(!destination.exists());
+	}
+}

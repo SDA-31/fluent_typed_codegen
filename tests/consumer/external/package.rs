@@ -58,6 +58,10 @@ fn package_paths_are_relative_to_the_language_even_in_a_nested_group() {
 		Translations::from_modules(locale, &[PACKAGE[0], PACKAGE[0]]),
 		Err(LoadError::DuplicateModule { path, .. }) if path == Hud::PATH
 	));
+	let selected = Ui::__from_selected_parts(Locale::Es, screens.clone());
+	assert_eq!(selected.locale(), Locale::Es);
+	assert_eq!(selected.screens().hud().locale(), locale);
+
 	assert!(matches!(
 		Ui::__from_parts(Locale::Es, screens),
 		Err(LoadError::LocaleMismatch)
@@ -175,5 +179,51 @@ fn load_all_includes_external_deliveries_and_still_requires_compiled_locales() {
 			load(&triples),
 			Err(LoadError::MissingLocales(missing)) if missing == [Locale::Es]
 		));
+	}
+}
+
+#[test]
+fn typed_delivery_conflicts_exclude_dependents_but_keep_independent_messages() {
+	let input = |mark: &str| MENU.replace("welcome =", &format!("{mark}\nwelcome ="));
+
+	for valid in [
+		"# @arg $name (String)",
+		"# @arg $name - description",
+		"# Note @arg $name (Number)",
+		"# @arg $name (Number)\n",
+	] {
+		let marked = input(valid);
+		Menu::new(region(), marked.clone()).unwrap();
+		assert!(
+			Menu::new_partial(region(), marked)
+				.unwrap()
+				.report()
+				.is_empty()
+		);
+	}
+
+	for mark in [
+		"# @arg $name (Number)",
+		"# @arg $name (Numbr)",
+		"# @arg $name (String)\n# @arg $name (String)",
+		"# @arg .other $name (String)",
+		"# @arg $unknown (String)",
+	] {
+		let marked = input(mark);
+		let failure = Menu::new(region(), marked.clone()).unwrap_err();
+		let cause = failure.schema_error().unwrap().to_string();
+		assert!(
+			cause.contains("welcome") && cause.contains("@arg"),
+			"{cause}"
+		);
+
+		let menu = Menu::new_partial(region(), marked.clone()).unwrap();
+
+		assert_eq!(menu.dsc_play().try_format().unwrap(), "Empezar");
+		assert!(menu.dsc_welcome().try_format("Ada").is_err());
+		assert!(menu.dsc_status().try_format("Ada").is_err());
+		let issue = &menu.report().issues()[0];
+		assert!(marked[issue.range.clone().unwrap()].starts_with("# @arg"));
+		assert_eq!(issue.cause.to_string(), cause);
 	}
 }

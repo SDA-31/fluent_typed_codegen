@@ -174,6 +174,10 @@ fn skipped_accessors_block_only_the_checked_modules() {
 	}
 
 	let delivery = fixture.root.path().join("delivery");
-	assert!(export(&fixture.catalog, &delivery).unwrap().is_valid());
-	assert!(delivery.join("ru-KZ").join(module).is_file());
+	let error = export(&fixture.catalog, &delivery).unwrap_err().to_string();
+	assert!(
+		error.contains(module) && error.contains("welcome"),
+		"{error}"
+	);
+	assert!(!delivery.exists());
 }

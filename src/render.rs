@@ -221,7 +221,14 @@ fn render_node(
 						return ::std::result::Result::Err(LoadError::LocaleMismatch);
 					}
 
-					::std::result::Result::Ok(Self { locale, #(#fields,)* })
+					::std::result::Result::Ok(Self::__from_selected_parts(locale, #(#fields,)*))
+				}
+
+				/// Assemble a complete group whose children were independently selected.
+				/// The group keeps the base language. Each child keeps its actual language.
+				#[doc(hidden)]
+				pub fn __from_selected_parts(locale: Locale, #(#fields: #types,)*) -> Self {
+					Self { locale, #(#fields,)* }
 				}
 			},
 			quote! {
