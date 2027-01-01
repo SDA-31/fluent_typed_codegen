@@ -2,6 +2,8 @@
 #[cfg(feature = "build")]
 mod build;
 mod config;
+#[cfg(feature = "runtime")]
+mod format;
 mod manifest;
 #[cfg(feature = "runtime")]
 mod module;
@@ -13,6 +15,8 @@ pub use build::{
 	BuildError, IoOperation, ModuleMismatch, NameError, NameOwner, SyntaxNode, UpstreamShapeError,
 };
 pub use config::{ConfigError, ConfigField, FieldError, PathError};
+#[cfg(feature = "runtime")]
+pub use format::{ExcludedMessage, Exclusion, FormatError, PartialReport};
 pub use manifest::ManifestError;
 #[cfg(feature = "runtime")]
 pub use module::ModuleLoadError;

@@ -270,3 +270,35 @@ fn diagnostics_only_walk_the_module_again_on_failure() {
 	assert_eq!(actual.line, 2);
 	assert_eq!(actual.column, 24);
 }
+
+#[test]
+fn nesting_guard_precedes_the_parser_without_limiting_shallow_files() {
+	let nested = |count| format!("title = {}1{}\n", "{ ".repeat(count), " }".repeat(count));
+	schema::schema(&nested(100)).unwrap();
+	assert!(matches!(
+		schema::schema(&nested(101)),
+		Err(crate::SchemaError::GuardedParse(_))
+	));
+
+	let wide: String = (0..180)
+		.map(|i| format!("key-{i} = {{ $arg }}\n"))
+		.collect();
+	assert_eq!(schema::schema(&wide).unwrap().len(), 180);
+}
+
+#[test]
+fn invalid_utf8_and_malformed_deep_inputs_fail_before_schema_traversal() {
+	let invalid = b"title = \xff\n";
+	assert!(matches!(
+		super::validate_module(invalid, &[], &[], &[]),
+		Err(crate::ModuleLoadError::Utf8(_))
+	));
+	assert!(matches!(
+		super::accept_module("menu.ftl", invalid, &[], &[], &[]),
+		Err(crate::ModuleLoadError::Utf8(_))
+	));
+
+	let malformed = format!("title = {{ {}1\n", "NUMBER(".repeat(5000));
+	let result = schema::schema_with_references(&malformed, |_, _, _| panic!("unsafe walk"));
+	assert!(matches!(result, Err(crate::SchemaError::GuardedParse(_))));
+}

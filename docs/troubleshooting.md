@@ -27,3 +27,23 @@ Changes to language folders, module paths or typed message contracts require a
 rebuild. Compatible edits to external FTL can be loaded again without rebuilding.
 Runtime loading has no automatic watcher, fallback or cross-file term import.
 Your application decides when to replace or release each loaded module.
+
+## A replacement file works for only some messages
+
+Use `Menu::new(locale, bytes)` when the entire module must match. For an
+external source that may lag behind the application, opt in per file with
+`Menu::new_partial(locale, bytes)`. Its `texts::Partial<texts::Menu>` result
+keeps the expected metadata available through descriptors. Inspect
+`menu.report().issues()` for every incompatibility, including obsolete keys.
+
+| Outcome | How to investigate |
+| --- | --- |
+| Loading returns `LoadError::Module` | Check encoding, syntax, nesting, duplicate definitions, cycles and unresolved references throughout the file. A nonempty schema needs at least one surviving message, and all survivors must pass a second check on the original bytes. Keep the previous version if loading failed. |
+| `menu.dsc_settings().try_format()` returns `FormatError::Excluded` | Check the [original issue and affected messages](errors.md#inspect-an-excluded-message). A missing argument or attribute excludes the whole message and its callers, even through a term or an unselected branch. |
+| A checked call returns `FormatError::Fluent` | Inspect the original formatting error with `l10n_error()`. Keep [structured markers at the top level](errors.md#a-structured-message-panics-after-successful-validation), including in updates. |
+
+Test the rendered output of external files too. In `fluent-typed` 0.11.0,
+moving a string argument into `NUMBER($name)` can leave the same set of
+variables and functions and yield a successful string containing literal
+`NUMBER()`. Use `NUMBER` for numeric arguments. Pass preformatted display
+strings directly as `{ $name }`.

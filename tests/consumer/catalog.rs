@@ -532,6 +532,7 @@ mod external {
 	include!(concat!(env!("OUT_DIR"), "/external/translations.rs"));
 
 	mod package;
+	mod partial;
 }
 
 #[test]

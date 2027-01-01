@@ -82,6 +82,17 @@ pub(super) fn render(
 		pub use __fluent_codegen::{LocalizationManifest, ManifestError};
 
 		#locale
+
+		/// A view with metadata and checked calls for each message in a scope.
+		pub type Partial<T> = <T as __PartialScope>::View;
+
+		/// Maps each generated scope to its restricted counterpart.
+		#[doc(hidden)]
+		pub trait __PartialScope {
+			/// The checked projection of this scope.
+			type View: ::std::clone::Clone;
+		}
+
 		#errors
 		#embedding
 		#tree
@@ -353,6 +364,8 @@ fn render_node(
 		};
 	}
 
+	let storage = identifier(&format!("__partial_{}", node.name.trim_start_matches("r#")));
+	let partial = crate::descriptors::group(&ty, &storage, &fields, &types);
 	let children = node.children.values().map(|child| {
 		render_node(
 			child,
@@ -368,6 +381,7 @@ fn render_node(
 	if root {
 		return quote! {
 			#declarations
+			#partial
 			#(#children)*
 		};
 	}
@@ -379,10 +393,11 @@ fn render_node(
 
 	quote! {
 		#declarations
+		#partial
 
 		#[doc = #description]
 		pub mod #name {
-			use super::{__fluent_codegen, fluent_typed, Locale, LoadError, LocalizationManifest};
+			use super::{__fluent_codegen, __PartialScope, fluent_typed, Locale, LoadError, LocalizationManifest, Partial};
 			#(#imports)*
 			#(#children)*
 		}

@@ -235,10 +235,13 @@ mod render;
 #[cfg(feature = "runtime")]
 mod schema;
 #[cfg(feature = "runtime")]
-pub use errors::{ModuleLoadError, SchemaError, SchemaMismatch, UnexpectedReference};
+pub use errors::{
+	ExcludedMessage, Exclusion, FormatError, ModuleLoadError, PartialReport, SchemaError,
+	SchemaMismatch, UnexpectedReference,
+};
 #[cfg(feature = "runtime")]
 #[doc(hidden)]
-pub use schema::validate_module as __validate_module;
+pub use schema::{accept_module as __accept_module, validate_module as __validate_module};
 #[cfg(feature = "build")]
 mod settings;
 #[cfg(feature = "build")]

@@ -1,5 +1,8 @@
 //! Project checked Fluent calls onto read-only, instance-bound descriptors.
 mod fallible;
+mod partial;
+
+pub(super) use partial::group;
 
 use crate::{ArgumentKind, Attribute, Message, Method, Module};
 use proc_macro2::TokenStream;
@@ -32,11 +35,9 @@ fn metadata(key: &str, method: Option<&Method>) -> TokenStream {
 }
 
 // Only signatures verified against the selected upstream version reach this point.
-fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
+fn signature(method: &Method, namespace: TokenStream) -> (syn::Signature, Type) {
 	let mut signature = method.signature().clone();
 	signature.ident = format_ident!("format");
-	let direct = method.ident();
-	let parameters = method.arguments().map(|(_, id, _)| id);
 	let mut generics = signature.generics.type_params_mut();
 	for (_, _, kind) in method.arguments() {
 		let bound = match kind {
@@ -59,9 +60,16 @@ fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
 			unreachable!()
 		};
 		let ty = last(&ty.path);
-		parse_quote!(super::#ty)
+		parse_quote!(#namespace::#ty)
 	};
 	signature.output = parse_quote!(-> #result);
+	(signature, result)
+}
+
+fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
+	let (signature, result) = signature(method, quote!(super));
+	let direct = method.ident();
+	let parameters = method.arguments().map(|(_, id, _)| id);
 	let mut checked = signature.clone();
 	checked.ident = format_ident!("try_format");
 	checked.output =
@@ -230,7 +238,13 @@ pub(crate) fn render(module: &Module, implementation: &Ident) -> TokenStream {
 		getters,
 	} = out;
 	let docs = format!("Message descriptors for [`{owner}`].");
+	let limited = partial::leaf(module);
+
 	quote! {
+		impl __PartialScope for #owner {
+			type View = #space::__partial::__View;
+		}
+
 		impl #owner {
 			#(#getters)*
 		}
@@ -247,6 +261,8 @@ pub(crate) fn render(module: &Module, implementation: &Ident) -> TokenStream {
 				#(#views)*
 			}
 			#(#descriptors)*
+
+			#limited
 		}
 	}
 }

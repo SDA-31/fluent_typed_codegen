@@ -35,7 +35,7 @@ impl Node {
 
 				if matches!(
 					ty.as_str(),
-					"Locale" | "LoadError" | "LocalizationManifest" | "ManifestError"
+					"Locale" | "Partial" | "LoadError" | "LocalizationManifest" | "ManifestError"
 				) || matches!(
 					name.as_str(),
 					"fluent_typed"

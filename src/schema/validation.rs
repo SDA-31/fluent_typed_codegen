@@ -23,9 +23,35 @@ pub fn schema(source: &str) -> Result<Schema, SchemaError> {
 /// attribute, but excluding surrounding braces and call arguments.
 pub fn schema_with_references(
 	source: &str,
-	mut report: impl FnMut(&str, &str, Range<usize>),
+	report: impl FnMut(&str, &str, Range<usize>),
 ) -> Result<Schema, SchemaError> {
+	index(source, report, |_, _| {})
+}
+
+// fluent-typed 0.11.0 checks nesting before invoking the recursive parser.
+// Counting delimiters only selects the protected path; a wide file is legal.
+const MAX_NESTING: usize = 100;
+
+pub(super) fn index(
+	source: &str,
+	mut report: impl FnMut(&str, &str, Range<usize>),
+	mut declaration: impl FnMut(&str, Range<usize>),
+) -> Result<Schema, SchemaError> {
+	if source
+		.bytes()
+		.filter(|byte| matches!(byte, b'{' | b'('))
+		.nth(MAX_NESTING)
+		.is_some()
+		&& let Err(error) = fluent_typed::validate_ftl(source.as_bytes(), &[])
+	{
+		return Err(SchemaError::GuardedParse(match error {
+			fluent_typed::L10nError::ResourceParse(errors) => errors,
+			other => vec![other.to_string()],
+		}));
+	}
+
 	let resource = parser::parse(source).map_err(|(_, errors)| SchemaError::Parse(errors))?;
+	let offset = |name: &str| name.as_ptr().addr() - source.as_ptr().addr();
 	let mut result = Schema::new();
 	let mut declarations = BTreeMap::new();
 
@@ -46,11 +72,12 @@ pub fn schema_with_references(
 	};
 
 	for entry in resource.body {
-		let (key, value, attributes) = match entry {
+		let (key, start, value, attributes) = match entry {
 			ast::Entry::Message(message) => {
 				declare(&mut declarations, message.id.name, Kind::Message)?;
 				(
 					message.id.name.to_owned(),
+					offset(message.id.name),
 					message.value,
 					message.attributes,
 				)
@@ -59,6 +86,7 @@ pub fn schema_with_references(
 				declare(&mut declarations, term.id.name, Kind::Term)?;
 				(
 					format!("-{}", term.id.name),
+					offset(term.id.name) - 1,
 					Some(term.value),
 					term.attributes,
 				)
@@ -66,12 +94,18 @@ pub fn schema_with_references(
 			_ => continue,
 		};
 
+		declaration(&key, start..start + key.len());
+
 		if let Some(pattern) = value {
 			insert(key.clone(), &pattern)?;
 		}
 
 		for attribute in attributes {
-			insert(format!("{key}.{}", attribute.id.name), &attribute.value)?;
+			let name = attribute.id.name;
+			let key = format!("{key}.{name}");
+			let start = offset(name);
+			declaration(&key, start..start + name.len());
+			insert(key, &attribute.value)?;
 		}
 	}
 
@@ -213,8 +247,7 @@ pub fn validate_explicit(candidate: &Schema, expected: &Schema) -> Result<(), Sc
 	})
 }
 
-#[cfg(feature = "build")]
-fn message_name(key: &str) -> &str {
+pub(super) fn message_name(key: &str) -> &str {
 	key.split_once('.').map_or(key, |(name, _)| name)
 }
 
@@ -289,6 +322,15 @@ pub(super) fn validate_schema(
 	messages: &'static [crate::MessageInfo],
 ) -> Result<(), SchemaError> {
 	let candidate = schema(source)?;
+	check_candidate(source, &candidate, expected, messages)
+}
+
+pub(super) fn check_candidate(
+	source: &str,
+	candidate: &Schema,
+	expected: &[(&str, &[&str])],
+	messages: &'static [crate::MessageInfo],
+) -> Result<(), SchemaError> {
 	let expected: Schema = expected
 		.iter()
 		.map(|(key, refs)| {
@@ -298,7 +340,7 @@ pub(super) fn validate_schema(
 			)
 		})
 		.collect();
-	let result = validate_complete(&candidate, &expected);
+	let result = validate_complete(candidate, &expected);
 	let Err(SchemaError::ChangedKeys(keys)) = result else {
 		return result;
 	};

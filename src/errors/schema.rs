@@ -36,6 +36,8 @@ pub struct SchemaMismatch {
 pub enum SchemaError {
 	/// Original parser failures with source byte ranges.
 	Parse(Vec<ParserError>),
+	/// The protected Fluent parser rejected a potentially deeply nested file.
+	GuardedParse(Vec<String>),
 	/// A message, term or attribute occurs more than once.
 	DuplicateKey(String),
 	/// A message and a term share the same Fluent bundle identifier.
@@ -62,6 +64,7 @@ impl fmt::Display for SchemaError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			Self::Parse(errors) => write!(f, "{errors:?}"),
+			Self::GuardedParse(errors) => write!(f, "{}", errors.join(", ")),
 			Self::DuplicateKey(key) => write!(f, "duplicate Fluent key: {key}"),
 			Self::NameCollision(name) => write!(
 				f,
