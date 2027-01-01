@@ -1,7 +1,11 @@
 # Migrate from fluent_typed_codegen 0.2.2 to 0.4.0
 
-This upgrade uses fluent-typed 0.11.0. The minimum Rust version remains 1.95;
-keep Cargo resolver 2 or 3 and explicit generation in build.rs.
+This upgrade uses fluent-typed 0.11.0. The minimum Rust version remains 1.95.
+Keep Cargo resolver 2 or 3 and explicit generation in `build.rs`.
+Follow the [common changes](README.md#update-a-generated-catalog) including
+`catalog` to `manifest` and `from_cargo()` to `try_build()`. In patterns
+matching `LoadError::Module`, [replace `message` with `source`](README.md#update-error-handling).
+Handle [`Locale::Custom` and external packs](README.md#handle-external-languages-and-older-files).
 
 ## Update the consumer graph
 
@@ -13,8 +17,8 @@ fluent_typed_codegen = { version = "0.4.0", default-features = false, features =
 fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["build"] }
 ```
 
-Keep the existing `build.rs` call and `translations!` declaration. Retain the
-optional `manifest` feature when using file-manifest factories.
+Keep the standard `build()` call and use `fluent_typed_codegen::translations!(pub mod texts);`
+to include the generated API. Enable `manifest` when parsing TOML at runtime.
 Remove direct `fluent-typed` and `fluent-syntax` dependencies used only by generated
 translations. The `runtime` feature supplies both through version-pinned re-exports,
 including language negotiation. For direct upstream calls, use
@@ -40,8 +44,9 @@ code rather than editing files under target/.
 
 Upstream checks every reachable message, attribute, term, term attribute and
 function, including cycles and variables in referenced patterns. NUMBER is the
-registered Fluent function. A message invalid in any locale may lose its accessor
-with a build warning; fix that locale's FTL instead of removing the Rust call.
+registered Fluent function. If a translation prevents generation of a typed
+method, the build, `cargo fluent-codegen check` and `export` fail.
+Fix the FTL for the module and key in the diagnostic.
 For conflicting argument types in message references and structured messages, review the
 [known upstream limitations](../errors.md#known-issues).
 Unchecked constructors still skip generated-contract checks.

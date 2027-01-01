@@ -22,6 +22,7 @@ Choose your version in the [Migration Guide](migrations/README.md).
 - [Find the source of a message](cli.md#find-the-source-of-a-message) explains why a translation appears.
 - [Check a translator's copy](cli.md#check-without-cargo) works without Rust or Cargo.
 - [Export complete files](cli.md#export-complete-files) for an application that loads external translations.
+- [Read argument types in exported files](cli.md#argument-types-in-exported-files) and resolve incompatible `@arg` comments.
 - [Troubleshooting](troubleshooting.md) covers setup errors, warnings and rejected files.
 
 ## Use translations in Rust
@@ -31,6 +32,8 @@ Choose your version in the [Migration Guide](migrations/README.md).
 - [Handle a formatting error](catalogs.md#handle-a-formatting-error) with `try_format` when previewing a draft.
 - [Inspect a module error](errors.md#inspect-a-module-error) explains how to identify a rejected translation.
 - [Runtime loading](runtime-loading.md) covers embedding, files, bytes and loading one module on demand.
+- [Install a language after the build](runtime-loading.md#install-a-language-after-the-build) or
+  [use compatible messages from an older translation](runtime-loading.md#use-an-older-translation).
 - [Numbers, plurals and RTL](formatting.md) explains how to keep displayed numbers and grammar in sync.
 - [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and conflicting argument types in message references.
 - [Typed errors](errors.md#typed-errors) and [catalog checks in Rust](errors.md#check-a-catalog-from-rust) cover custom error handling.
@@ -43,6 +46,7 @@ Choose your version in the [Migration Guide](migrations/README.md).
 - [Minimal greeting](../examples/minimal/README.md) loads one language and calls a typed method.
 - [Format numbers and choose plural forms](../examples/icu/README.md) with ICU4X.
 - [Place a key inside a prompt](../examples/elements/README.md) with an inline element.
+- [Generate a shared screen title API](../examples/extension/README.md) with a build extension.
 - [Regional menu](../examples/regional-menu/README.md) shows how five messages come from three files. Try
   [repairing a translation](../examples/regional-menu/README.md#repair-a-broken-translation),
   [returning one file](../examples/regional-menu/README.md#return-one-source-file)

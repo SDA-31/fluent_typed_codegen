@@ -1,5 +1,7 @@
 # Migration Guide
 
+Apply the common changes below, then check the [steps for your current version](#earlier-releases).
+
 ## Update a generated catalog
 
 1. In `[package.metadata.localization]`, rename `catalog` to `manifest`.
@@ -18,7 +20,7 @@
    build dependency. Enable `manifest` in the application only to parse TOML.
    Load external modules with `LocalizationManifest::from_config` and
    `Translations::from_manifest`, or use `texts::embed_manifest!()` for
-   embedded modules. Rebuild before packaging the complete translations.
+   embedded modules. Regenerate the Rust API when upgrading the generator.
 5. For a framework extension, replace `build_with(&adapter)` with
    `build_with_extension(CatalogBuildOptions::default(), &adapter)`.
    Replace `from_cargo_with` with `try_build_with_extension` in the same way.
@@ -33,6 +35,27 @@ unchanged. Use `eprintln!("{error}")` to log the full error or inspect
 `source` as a `ModuleLoadError`. For example, `error.utf8_error()` returns
 the encoding diagnostic. Its `valid_up_to()` gives the byte offset without
 parsing the log. See [typed causes](../errors.md#inspect-a-module-error) for schema and Fluent failures.
+
+## Handle external languages and older files
+
+Add a `Locale::Custom(tag)` arm to exhaustive matches. Parsing `"EN"`
+selects `Locale::En` when English was compiled in. Parsing `"es-ar"` can
+now succeed even when the application has no Argentinian Spanish files.
+Use `Locale::iter()` for the compiled list and track installed packs in
+the application. See the [complete match and loading example](../runtime-loading.md#install-a-language-after-the-build).
+
+Rebuild to change embedded bytes, generated methods or the compiled language
+list. An external pack for a new locale can use the existing executable
+when its modules match the compiled API. [Export complete files](../cli.md#export-complete-files)
+and check them against that executable. New exports record argument types
+in [`@arg` comments](../cli.md#argument-types-in-exported-files).
+
+Ordinary constructors still require a complete translation. For an older
+file, [`new_partial`](../runtime-loading.md#use-an-older-translation) returns a
+restricted view. Its descriptors return `FormatError` from `try_format`.
+Full descriptors retain `fluent_typed::L10nError`. A function returning
+`Result<_, fluent_typed_codegen::FormatError>` can propagate either error
+with `?`.
 
 ## Earlier releases
 

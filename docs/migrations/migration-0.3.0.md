@@ -1,8 +1,13 @@
 # Migrate from fluent_typed_codegen 0.3.0 to 0.4.0
 
-Keep your `build.rs` call, `translations!` declaration, generated accessors
-and checked constructors. Review the startup language, catalog layout,
-missing translations and the files you deliver to the application.
+Keep `translations!` and the standard `build()` call. In
+`[package.metadata.localization]`, rename `catalog` to `manifest`.
+Custom build scripts that call `from_cargo()` should use `try_build()`.
+See the [full list of renames](README.md#update-a-generated-catalog).
+
+When matching `LoadError::Module`, [replace `message` with `source`](README.md#update-error-handling).
+Add `Locale::Custom(tag)` to exhaustive matches and
+[check which packs are installed](README.md#handle-external-languages-and-older-files).
 
 ## Update both dependencies
 
@@ -115,7 +120,9 @@ interpret directives or consult parents. Keep edited sources separate
 from the exported tree.
 
 Use the [deployed executable](../../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
-to test a wording change and an incompatible argument change. If the compiled schema
-or locale inventory changes, rebuild and distribute the matching consumer.
+to test a wording change and an incompatible argument change. Rebuild to change
+the compiled schema, embedded files or named locale variants. A compatible
+[external language](../runtime-loading.md#install-a-language-after-the-build)
+can ship separately.
 
 [All migration paths](README.md) · [Changelog](../../CHANGELOG.md)

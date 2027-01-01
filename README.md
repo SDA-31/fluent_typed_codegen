@@ -51,7 +51,8 @@ cargo new localization-demo --edition 2024
 cd localization-demo
 ```
 
-Add these entries to `Cargo.toml`.
+In `Cargo.toml`, keep the `[package]` section and replace the empty
+`[dependencies]` section with this block.
 
 ```toml
 [package.metadata.localization]
@@ -174,17 +175,19 @@ to apply it everywhere else instead.
 
 The optional [`cargo fluent-codegen` command](docs/cli.md) checks catalogs,
 traces a message to its source file and exports complete translations.
-Translators can [check files without Cargo](docs/cli.md#check-without-cargo).
+Translators can [check files without Cargo](docs/cli.md#check-without-cargo)
+and [return one source file](examples/regional-menu/README.md#return-one-source-file).
 
 ## Loading translations
 
-The [Get Started](#get-started) application embeds every language and
-parses only the one you select.
-You can also [embed one module](docs/runtime-loading.md#embed-one-module),
-[read files at runtime](docs/runtime-loading.md#read-files-through-a-manifest) or
-[load a translation pack](docs/catalogs.md#external-storage-and-translation-packs).
-For regional updates, [export complete files](docs/cli.md#export-complete-files)
-before delivery. Calling a message method never starts a file read.
+The [Get Started](#get-started) application embeds every compiled language
+and parses only the one you select. You can also [embed one module](docs/runtime-loading.md#embed-one-module)
+or [read files at runtime](docs/runtime-loading.md#read-files-through-a-manifest).
+
+To [install a language after the build](docs/runtime-loading.md#install-a-language-after-the-build),
+ship [complete files](docs/cli.md#export-complete-files) matching the compiled
+messages. Loading checks the whole module by default. To keep compatible
+messages from an older file, [opt in to partial loading](docs/runtime-loading.md#use-an-older-translation).
 
 <a name="icu-example"></a>
 <a name="selector-and-rendering-boundaries"></a>
@@ -211,8 +214,8 @@ See [Troubleshooting](docs/troubleshooting.md) for setup problems or
 ## Framework extensions
 
 Use [framework extensions](docs/build.md#framework-extensions) to generate
-registration code or attach framework traits to catalog types. The application
-can still use the [generated catalog API](docs/catalogs.md) directly.
+registration code or attach traits to catalog types. The [screen title example](examples/extension/README.md)
+finds every title that takes no arguments and generates a shared trait.
 
 ## License
 

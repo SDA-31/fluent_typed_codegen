@@ -18,8 +18,10 @@ Use `check --allow-untyped-arguments` if the application calls
 `CatalogBuildOptions::allow_untyped_arguments()`. The CLI reads the manifest
 and FTL files directly. It never runs the application's build script.
 This flag applies only to `check`. An invalid type annotation still fails
-the check. If the generator cannot produce a typed method, both `check` and
-the application build fail. See [missing methods](errors.md#a-message-has-no-generated-method).
+the check. If the generator cannot identify exactly one typed method for a
+message value or attribute, `check`, `export` and the application build fail.
+Use `origins` to trace the definition even when the method is unavailable.
+See [missing methods](errors.md#a-message-has-no-generated-method).
 
 ## Build the command
 
@@ -64,6 +66,8 @@ status. Checking reads the source files without running `build.rs`.
 Choose one input method. Packages sharing a catalog share a check.
 A group selection lists skipped packages without localization metadata.
 An explicitly named unconfigured package or a selection with no catalogs fails.
+In `Cargo.toml`, `[package.metadata.localization]` uses the key `manifest`.
+The standalone command still takes `--catalog` followed by the TOML path.
 
 By default the command checks the whole catalog. `--locale TAG` limits the
 check to one locale and its dependencies. Add `--module PATH` to narrow
@@ -135,17 +139,58 @@ also ship the TOML. With `translations-directory = "."`, place it in
 `delivery/` beside the language folders. Applications that already have the
 [configuration](runtime-loading.md#read-files-through-a-manifest) can use the FTL files alone.
 
-Validation failure writes no modules. A later I/O error can leave a partial
-export. Discard it and retry in a fresh directory. After a parent changes,
-export again and ship the affected regional files together.
+Before writing files, the CLI checks every method and its argument types.
+A validation failure leaves the destination untouched. A later I/O error
+can leave a partial export. Discard it and retry in a fresh directory.
+After a parent changes, export again and ship the affected regional files together.
 [Check the new translations against an existing build](../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
 before distribution.
+
+## Argument types in exported files
+
+Keep source annotations such as `# $name (String)` in the original FTL.
+The generator adds `@arg` comments to prepared files only. The following
+export records two arguments, one for the value and one for its tooltip.
+
+```ftl
+# @arg $name (String)
+# @arg .tooltip $count (Number)
+title = Welcome, { $name }!
+    .tooltip = { $count ->
+        [one] One notification
+       *[other] Several notifications
+    }
+```
+
+The names come from Fluent. The types are `String`, `Number`, `Bool` and
+`Value`. Inferred arguments and arguments received through a message
+reference also appear. An [`Element` marker](../examples/elements/README.md)
+creates a slot in the result, so it has no argument comment.
+
+When you check or export files that already contain `@arg`, the generator
+reads lines starting with `@arg` in the `#` comment attached to a message.
+A blank line detaches a comment. A group comment (`##`) or a mention of
+`@arg` inside a sentence has no effect.
+
+| Existing comment | Result |
+| --- | --- |
+| One matching type | The export keeps one copy. |
+| `# @arg $name — player name` | The command warns with the file and line. The export keeps the explanation and adds the missing typed comment. |
+| Duplicate mark for one argument, unknown argument or attribute, or wrong type | Validation fails. Check the named message and its signature before exporting again. |
+
+With the same settings and inputs, the export, embedded modules and
+`CatalogSchema::bytes` supply identical bytes. Export leaves the sources
+unchanged. [Checked loading](runtime-loading.md#validate-without-keeping-a-catalog)
+also verifies the types in a replacement file and accepts older files
+without these comments if they pass the other checks.
 
 ## Check without Cargo
 
 Give the translator the matching `cargo-fluent-codegen` executable and
 a copy of the TOML and locale directories. From the folder containing
 `localization.toml` they can run the binary directly, without Cargo or Rust.
+These commands assume the executable is on `PATH`. If it is in the same
+folder as the TOML, use `./cargo-fluent-codegen` in a POSIX shell.
 
 ```sh
 cargo-fluent-codegen --version

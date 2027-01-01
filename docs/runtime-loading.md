@@ -1,9 +1,11 @@
 # Loading translations in a Rust application
 
-Choose how your Rust application reads **complete** translation files.
+Choose how your Rust application loads translations. Ordinary constructors
+require complete files. For an older pack, you can explicitly request
+[partial loading](#use-an-older-translation) for one module.
 Each recipe uses the [Get Started](../README.md#get-started) catalogs
-and replaces `src/main.rs`. Keep `build.rs` and Cargo metadata, then run
-`cargo run` in the application directory.
+and replaces `src/main.rs`. Keep `build.rs` and Cargo metadata. Run
+`cargo run` in the application directory unless a recipe specifies a different command.
 
 The build resolves [locale inheritance](locale-inheritance.md) and
 [translation rules](translation-rules.md) before your application starts.
@@ -17,6 +19,7 @@ first. Message accessors never open files or load another module.
 | A runtime directory described by TOML | [File manifest](#read-files-through-a-manifest) |
 | Bytes from your own file/archive/network code | [One module from bytes](#load-one-module-from-bytes) |
 | A language installed after the build | [External language packs](#install-a-language-after-the-build) |
+| Compatible messages in an older file | [Partial loading](#use-an-older-translation) |
 | A complete language from your own source | [Logical path/text pairs](#load-a-complete-language-from-pairs) |
 | Every compiled language in memory | [All-language loading](#load-every-language) |
 | Large data set, modules loaded only when needed | [Explicit lazy loading](#load-and-release-a-module-on-demand) |
@@ -134,8 +137,9 @@ title = Inicio
 greeting = ¡Buenas, { $name }!
 ```
 
-Run the built executable from the package directory. It prints the normalized
-tag `es-AR` and the greeting from that file.
+Run the built executable from the package directory. With the default Cargo
+target directory, the Get Started example uses `./target/debug/localization-demo`
+on Linux and macOS. It prints `External: es-AR` and `¡Buenas, Ada!`.
 
 Include the `Custom` arm when matching every variant of `Locale`. Parsing
 normalizes the tag with ICU4X before checking the compiled list. For example,
@@ -150,9 +154,66 @@ Parsing does not read files. Your application tracks installed languages.
 An embedded manifest lacks the new files and reports the missing locale and
 path. Supply them through a file manifest or as bytes.
 
-For an independent package check, call `Translations::validate_modules(&modules)?`.
+For an independent package check, replace the `let catalog` and `println!`
+lines after `let modules` with the following call.
+
+```rust
+Translations::validate_modules(&modules)?;
+```
+
 Ordinary loading checks the same contracts on every replacement. Keep the
 previous catalog until the replacement succeeds.
+
+## Use an older translation
+
+Suppose an older Spanish HUD contains only `title`. The current application
+also expects `greeting`. `Hud::new` rejects that file. To keep the title
+and handle the missing greeting in your application, load that file with
+`Hud::new_partial`.
+
+```rust
+use fluent_typed_codegen::FormatError;
+use texts::{Locale, Partial, presentation::Hud};
+
+fluent_typed_codegen::translations!(pub mod texts);
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let hud: Partial<Hud> = Hud::new_partial(Locale::Es, "title = Panel\n")?;
+
+    println!("{}", hud.dsc_title().try_format()?);
+
+    match hud.dsc_greeting().try_format("Ada") {
+        Ok(text) => println!("{text}"),
+        Err(FormatError::Excluded(request)) => {
+            eprintln!("{} in {} is unavailable", request.key, request.path);
+
+            for issue in request.issues() {
+                eprintln!("{}: {}", issue.key, issue.cause);
+            }
+        }
+        Err(error) => return Err(error.into()),
+    }
+
+    Ok(())
+}
+```
+
+The program prints `Panel`. The diagnostic names `greeting` in
+`presentation/hud.ftl`. Use `hud.report().issues()` for all issues,
+including obsolete keys with no descriptor. Each issue can identify the
+original key, a byte range and messages that depend on it.
+
+An incompatible attribute excludes its whole message. References through
+terms and unselected branches also count. The loader checks the surviving
+messages again against the original bytes. Invalid syntax, duplicate
+definitions, missing reference targets and cycles reject the entire file.
+The file also fails when the schema expects messages and none remain usable.
+
+Even when the report is empty, `Partial<Hud>` exposes checked descriptors
+only. A call to `try_format` returns `FormatError::Excluded` before
+converting arguments for an unavailable message. A failure inside Fluent
+returns `FormatError::Fluent`. Use `error.l10n_error()` to borrow the
+underlying Fluent error when available.
 
 ## Load a complete language from pairs
 
@@ -340,14 +401,15 @@ the module inventory. Ordinary `new`, `from_modules`, `load_all` and
 `from_manifest` already validate; do not add a separate validation call before
 them unless you need that separate result. It would parse the input again.
 
-Validation checks the message contracts compiled into your application. A translation
-file may give no indication that an older build passed a different type.
-For example, changing `$count` from a number to a formatted string can make
-an old plural selector choose `other` for `"1"`. Validation can succeed and
-[`try_format`](catalogs.md#handle-a-formatting-error) can return `Ok` with the wrong plural.
-Test existing translations when you change an argument type. If you need
-to track which releases a translation supports, your application decides
-how to record that information. No version file is required.
+Checked loading compares [`@arg` comments](cli.md#argument-types-in-exported-files)
+with the compiled signatures. If a pack declares `$count (Number)` and the
+current method expects `String`, the module fails validation.
+[Partial loading](#use-an-older-translation) can keep independent messages.
+
+Older files without `@arg` still receive the ordinary checks. An unmarked
+file can hide a type change. For example, an old numeric selector may
+choose `other` for the string `"1"` even when [`try_format`](catalogs.md#handle-a-formatting-error)
+succeeds. Test the visible result when you change an argument type.
 
 If your application deliberately skips contract checks, use `new_unchecked`,
 `from_modules_unchecked` or `load_all_unchecked`. These are safe Rust methods;
