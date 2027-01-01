@@ -200,7 +200,15 @@ pub(crate) fn group(
 					return ::std::result::Result::Err(LoadError::LocaleMismatch);
 				}
 
-				::std::result::Result::Ok(#storage::View { locale, #(#fields,)* })
+				::std::result::Result::Ok(Self::__from_selected_partial_parts(locale, #(#fields,)*))
+			}
+
+			/// Assemble checked children whose languages the integration selected separately.
+			#[doc(hidden)]
+			pub fn __from_selected_partial_parts(
+				locale: Locale, #(#fields: Partial<#types>,)*
+			) -> Partial<Self> {
+				#storage::View { locale, #(#fields,)* }
 			}
 		}
 	}
