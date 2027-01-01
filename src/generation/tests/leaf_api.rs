@@ -214,6 +214,8 @@ pub mod texts {{
 }}
 pub fn check(hud:&texts::ui::Main) {{
     let mut d = hud.dsc_action();
+    let limited = hud.__as_partial();
+    let group = texts::Ui::__from_partial_parts(hud.locale(), limited.clone()).unwrap();
     {code}
 }}"#
 			),
@@ -222,6 +224,9 @@ pub fn check(hud:&texts::ui::Main) {{
 	};
 	let valid = probe(
 		r#"
+let _: Result<String, l10n::FormatError> = limited.dsc_action().clone.try_format();
+let _: &texts::Partial<texts::ui::Main> = limited.dsc_action().clone.owner();
+let _: Result<String, l10n::FormatError> = group.main().dsc_greeting().try_format("Ada");
 let copy = d.clone();
 d.clone_from(&copy);
 let _: texts::ui::main::Action<'_> = d.into();
@@ -240,6 +245,20 @@ let _ = (hint.format(), d.clone_from.format(), d.into.format(), d.try_into.forma
 		String::from_utf8_lossy(&valid.stderr)
 	);
 	for (code, reason) in [
+		("limited.msg_greeting(42);", "E0599"),
+		("limited.dsc_greeting().format(42);", "E0599"),
+		("limited.dsc_action().clone.format();", "E0599"),
+		("limited.dsc_greeting().owner().msg_greeting(42);", "E0599"),
+		(
+			"limited.dsc_action().clone.owner().msg_greeting(42);",
+			"E0599",
+		),
+		("group.main().msg_greeting(42);", "E0599"),
+		("limited.dsc_action().try_format();", "E0599"),
+		("let _ = &*limited;", "E0614"),
+		("let _ = limited.module;", "E0616"),
+		("limited.dsc_action().info = d.info;", "E0594"),
+		("limited.dsc_greeting().try_format(42);", "E0277"),
 		("d.format();", "E0599"),
 		("d.try_format();", "E0599"),
 		("hud.try_msg_greeting(\"Ada\");", "E0599"),
@@ -318,6 +337,7 @@ let d=h.dsc_unknown();
 }
 assert_eq!(d.format(32),h.msg_unknown(32));
 assert_eq!(d.try_format(32).unwrap(),h.msg_unknown(32));
+assert_eq!(limited.dsc_unknown().try_format(32).unwrap(),h.msg_unknown(32));
 
 let mixed = h.dsc_mixed();
 let expected = h.msg_mixed(String::from("Ada"), "ready");
@@ -336,7 +356,31 @@ pub mod texts {
 fn main() {
     for &locale in texts::Locale::iter() {
         let h=texts::ui::Main::from_manifest(locale,&texts::embed_manifest!()).unwrap();
+        let limited=h.__as_partial();
         let d=h.dsc_title();
+        let title=limited.dsc_title();
+        assert_eq!(title.try_format(true,"Ada").unwrap(),h.msg_title(true,"Ada"));
+        assert_eq!(title.tooltip.try_format("Ada").unwrap(),h.msg_title_tooltip("Ada"));
+        assert_eq!(limited.dsc_group().count.try_format(0.5).unwrap(),h.msg_group_count(0.5));
+        assert_eq!(limited.dsc_notice().try_format().unwrap(),h.msg_notice());
+        assert_eq!(limited.dsc_welcome().try_format("Ada").unwrap(),h.msg_welcome("Ada"));
+
+        struct MustNotConvert;
+
+        impl From<MustNotConvert> for l10n::fluent_typed::prelude::FluentNumber {
+            fn from(_: MustNotConvert) -> Self {
+                panic!("an excluded number reached Fluent")
+            }
+        }
+
+        let missing = texts::ui::Main::new_partial(locale, "title = Partial\nnotice = { $icon } See { -policy }.\n-policy = Rules\n").unwrap();
+        assert!(matches!(missing.dsc_group().count.try_format(MustNotConvert), Err(l10n::FormatError::Excluded(_))));
+        let source = @SOURCE@.replace("[true]", "[yes]");
+        let old = texts::ui::Main::new_partial(locale, source).unwrap();
+        let error = old.dsc_title().tooltip.try_format("Ada").unwrap_err();
+        assert!(matches!(error.l10n_error(), Some(l10n::fluent_typed::L10nError::Validation { .. })));
+        assert_eq!(old.dsc_group().count.try_format(2).unwrap(),h.msg_group_count(2));
+
         assert_eq!(d.format(true,"Ada"),h.msg_title(true,"Ada"));
         assert_eq!(d.format(false,String::from("Ada")),h.msg_title(false,"Ada"));
         assert_eq!(d.try_format(true,String::from("Ada")).unwrap(),h.msg_title(true,"Ada"));
@@ -355,6 +399,7 @@ fn main() {
     }
 }"#
 				.replace("@UNKNOWN@", unknown)
+                .replace("@SOURCE@", &format!("{source:?}"))
 				.replace("dsc_", desc)
 				.replace("msg_", direct);
 				fixture.write("src/main.rs", &app);
@@ -367,4 +412,17 @@ fn main() {
 			}
 		}
 	}
+}
+
+#[test]
+fn build_rejects_deep_nesting_before_preparing_catalogs() {
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let output = fixture.0.join("target/generated");
+	let source = format!("title = {}1{}\n", "{ ".repeat(5000), " }".repeat(5000));
+	fixture.write("data/strings/languages/de/ui/main.ftl", &source);
+
+	let error = generate(&fixture.0, &output, &settings).unwrap_err();
+	assert!(error.to_string().contains("nested"), "{error}");
+	assert!(!output.join("translations.rs").exists());
 }

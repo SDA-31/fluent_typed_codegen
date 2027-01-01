@@ -22,6 +22,7 @@ pub(super) struct SourceModule {
 /// Checked inventory ordered by language, then relative FTL path.
 /// All languages share the source language's module paths and reference schema.
 pub(super) struct CatalogSources {
+	pub annotations: crate::generation::delivery::Inputs,
 	pub modules: Vec<SourceModule>,
 	pub options: crate::CatalogBuildOptions,
 	pub definitions: Vec<crate::Definition>,
@@ -183,6 +184,7 @@ pub(super) fn inspect(
 		..CatalogReport::default()
 	};
 	let mut result = CatalogSources {
+		annotations: BTreeMap::new(),
 		options: options.clone(),
 		definitions: Vec::new(),
 		schemas: BTreeMap::new(),
@@ -440,7 +442,35 @@ impl CatalogSources {
 				}
 				continue;
 			}
+			let first = report.rows.len();
 			let text = lookup.select(target, report);
+
+			for row in &report.rows[first..] {
+				let Some(document) = docs.get(&row.source) else {
+					continue;
+				};
+				let Some(entry) = document.definitions.get(&row.key) else {
+					continue;
+				};
+
+				for mark in &entry.annotations {
+					if mark.kind.is_none() {
+						report.warnings.insert(format!(
+							"{}:{}: @arg ${} has no type in parentheses",
+							document.path.display(),
+							mark.line,
+							mark.name
+						));
+					}
+				}
+
+				if !entry.annotations.is_empty() {
+					self.annotations
+						.entry((path.to_owned(), row.source.clone(), row.key.clone()))
+						.or_insert_with(|| (document.path.clone(), entry.annotations.clone()));
+				}
+			}
+
 			self.modules.push(SourceModule {
 				language: target.clone(),
 				path: path.to_owned(),

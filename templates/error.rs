@@ -98,13 +98,10 @@ impl ::std::convert::From<ManifestError> for LoadError {
 }
 
 impl LoadError {
-	/// Borrow the complete Fluent construction or validation error.
+	/// Borrow the Fluent construction or validation error, if available.
 	pub fn l10n_error(&self) -> ::std::option::Option<&fluent_typed::L10nError> {
 		match self {
-			Self::Module {
-				source: __fluent_codegen::ModuleLoadError::Upstream(error),
-				..
-			} => ::std::option::Option::Some(error),
+			Self::Module { source, .. } => source.l10n_error(),
 			_ => ::std::option::Option::None,
 		}
 	}
@@ -112,10 +109,7 @@ impl LoadError {
 	/// Borrow the structural error and any available reference positions.
 	pub fn schema_error(&self) -> ::std::option::Option<&__fluent_codegen::SchemaError> {
 		match self {
-			Self::Module {
-				source: __fluent_codegen::ModuleLoadError::Schema(error),
-				..
-			} => ::std::option::Option::Some(error),
+			Self::Module { source, .. } => source.schema_error(),
 			_ => ::std::option::Option::None,
 		}
 	}
@@ -128,12 +122,14 @@ impl LoadError {
 				..
 			} => ::std::option::Option::Some(*error),
 			Self::Module {
-				source:
-					__fluent_codegen::ModuleLoadError::Upstream(fluent_typed::L10nError::InvalidUtf8(
-						error,
-					)),
+				source: __fluent_codegen::ModuleLoadError::Upstream(error),
 				..
-			} => ::std::option::Option::Some(error.utf8_error()),
+			} => match error.as_ref() {
+				fluent_typed::L10nError::InvalidUtf8(bytes) => {
+					::std::option::Option::Some(bytes.utf8_error())
+				}
+				_ => ::std::option::Option::None,
+			},
 			_ => ::std::option::Option::None,
 		}
 	}

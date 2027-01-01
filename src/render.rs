@@ -20,12 +20,19 @@ pub(super) fn render(
 		.unwrap_or_default();
 	let locale = locale::render(sources)?;
 	let embedding = crate::embedding::Recipes::new(sources)?.manifest(root);
+	let group = syn::parse_str::<syn::ItemImpl>(include_str!("../templates/group.rs")).map_err(
+		|source| BuildError::Syntax {
+			file: "templates/group.rs".into(),
+			source,
+		},
+	)?;
 	let tree = render_node(
 		root,
 		true,
 		message_types,
 		&sources.schemas,
 		catalog,
+		&group.items,
 		extension,
 	);
 	let errors = syn::parse_file(include_str!("../templates/error.rs")).map_err(|source| {
@@ -75,6 +82,17 @@ pub(super) fn render(
 		pub use __fluent_codegen::{LocalizationManifest, ManifestError};
 
 		#locale
+
+		/// A view with metadata and checked calls for each message in a scope.
+		pub type Partial<T> = <T as __PartialScope>::View;
+
+		/// Maps each generated scope to its restricted counterpart.
+		#[doc(hidden)]
+		pub trait __PartialScope {
+			/// The checked projection of this scope.
+			type View: ::std::clone::Clone;
+		}
+
 		#errors
 		#embedding
 		#tree
@@ -89,6 +107,7 @@ fn render_node(
 	message_types: &MessageTypes,
 	schemas: &BTreeMap<String, schema::Schema>,
 	catalog: &crate::CatalogSchema<'_>,
+	group_methods: &[syn::ImplItem],
 	extension: Option<&dyn Extension>,
 ) -> TokenStream {
 	let ty = identifier(&node.ty);
@@ -167,6 +186,16 @@ fn render_node(
 			},
 		)
 	} else {
+		// Resolve the inventory from the schema once, even for a language
+		// that did not exist when the application was built.
+		let prefix = format!("{}/", node.path);
+		let mut paths: Vec<_> = catalog
+			.modules()
+			.map(crate::Module::path)
+			.filter(|path| root || path.starts_with(&prefix))
+			.collect();
+		paths.sort_unstable();
+
 		(
 			quote! {
 				pub struct #ty {
@@ -175,6 +204,10 @@ fn render_node(
 				}
 			},
 			quote! {
+				const __PATHS: &'static [&'static str] = &[#(#paths,)*];
+
+				#(#group_methods)*
+
 				/// Language represented by this complete, immutable scope.
 				pub fn locale(&self) -> Locale {
 					self.locale
@@ -188,7 +221,14 @@ fn render_node(
 						return ::std::result::Result::Err(LoadError::LocaleMismatch);
 					}
 
-					::std::result::Result::Ok(Self { locale, #(#fields,)* })
+					::std::result::Result::Ok(Self::__from_selected_parts(locale, #(#fields,)*))
+				}
+
+				/// Assemble a complete group whose children were independently selected.
+				/// The group keeps the base language. Each child keeps its actual language.
+				#[doc(hidden)]
+				pub fn __from_selected_parts(locale: Locale, #(#fields: #types,)*) -> Self {
+					Self { locale, #(#fields,)* }
 				}
 			},
 			quote! {
@@ -331,14 +371,24 @@ fn render_node(
 		};
 	}
 
-	let children = node
-		.children
-		.values()
-		.map(|child| render_node(child, false, message_types, schemas, catalog, extension));
+	let storage = identifier(&format!("__partial_{}", node.name.trim_start_matches("r#")));
+	let partial = crate::descriptors::group(&ty, &storage, &fields, &types);
+	let children = node.children.values().map(|child| {
+		render_node(
+			child,
+			false,
+			message_types,
+			schemas,
+			catalog,
+			group_methods,
+			extension,
+		)
+	});
 
 	if root {
 		return quote! {
 			#declarations
+			#partial
 			#(#children)*
 		};
 	}
@@ -350,10 +400,11 @@ fn render_node(
 
 	quote! {
 		#declarations
+		#partial
 
 		#[doc = #description]
 		pub mod #name {
-			use super::{__fluent_codegen, fluent_typed, Locale, LoadError, LocalizationManifest};
+			use super::{__fluent_codegen, __PartialScope, fluent_typed, Locale, LoadError, LocalizationManifest, Partial};
 			#(#imports)*
 			#(#children)*
 		}

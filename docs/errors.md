@@ -104,6 +104,22 @@ fn report(error: &texts::LoadError) {
 File read failures retain the `ManifestError` and underlying I/O cause through
 `std::error::Error::source`. A missing key has no invented source position.
 
+## Inspect an excluded message
+
+On a partial view, `try_format` checks availability before converting the
+arguments. If `status` references `banner` and `banner` references a broken
+`welcome`, a call to `status` returns `FormatError::Excluded(request)`.
+The request gives the module path, requested key and optional attribute.
+Iterate over `request.issues()` for the related causes only. An issue
+identifies the original key, affected messages, a UTF-8 range when known,
+and the typed `ModuleLoadError`. The view's `report()` covers the whole file.
+
+Full descriptors return `Result<T, L10nError>`. Partial descriptors return
+`Result<T, FormatError>` with the same successful result. A function
+returning `FormatError` can use `?` with either call. Match the variant to
+distinguish an exclusion from a formatting failure. Both variants can have
+a Fluent cause, including a validation error within an exclusion.
+
 ## Diagnose a translation
 
 - [Trace a message to its FTL file](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/cli.md#find-the-source-of-a-message)

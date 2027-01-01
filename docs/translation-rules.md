@@ -170,8 +170,12 @@ The generator matches each range against the **target tag** using
   checks the text, references and selectors.
 
 The generator removes processed directive lines from prepared files. It
-preserves ordinary comments and argument annotations. Edit the source files.
-Use [`origins`](cli.md#find-the-source-of-a-message) to locate a rule.
+preserves ordinary comments and source annotations such as `# $name (String)`.
+After choosing a translation, it records each method argument in an
+[`@arg` comment](cli.md#argument-types-in-exported-files). These comments
+describe the finished file and have no effect on parent selection.
+Use [`origins`](cli.md#find-the-source-of-a-message) to locate the rule
+in the source file.
 
 ## Format the original in another language
 

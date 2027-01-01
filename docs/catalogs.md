@@ -105,13 +105,22 @@ chooses what to show on error. Use checked loading for translation packs.
 The editor deliberately skips contract checks for its own draft.
 `try_format` cannot detect a wrong translation that Fluent successfully formats.
 
+On a partial module, the same descriptor call returns
+`Result<T, fluent_typed_codegen::FormatError>`. An excluded message fails
+before Fluent receives the arguments. Inspect its [original cause and dependents](errors.md#inspect-an-excluded-message).
+Checked loaders also compare [argument annotations](cli.md#argument-types-in-exported-files)
+against the compiled method. An older file without annotations still goes
+through the usual contract checks.
+
 ## Loading and replacing translations
 
 Use `texts::Locale::default()` for the [startup language](configuration.md#catalog-settings)
 chosen at build time. Its language tag is `texts::DEFAULT_LANGUAGE`. To use a
 different startup language from a runtime manifest, parse
 `manifest.config().default_language` as `texts::Locale` and pass it to the loader.
-Parsing fails if the language was not compiled into the application.
+A supported tag outside the compiled list parses as `Locale::Custom`.
+The application supplies its [files and language selector](runtime-loading.md#install-a-language-after-the-build).
+Parsing a tag alone does not check whether the user installed a translation.
 
 To load just the HUD, pass its locale and the bytes of `presentation/hud.ftl`.
 
@@ -125,6 +134,7 @@ Choose one operation for each input buffer.
 | Goal | Call |
 | --- | --- |
 | Load and validate | `Hud::new(locale, bytes)?` |
+| [Keep compatible messages](runtime-loading.md#use-an-older-translation) | `Hud::new_partial(locale, bytes)?` |
 | Validate without keeping a catalog | `Hud::validate(&bytes)?` |
 | Skip contract checks on trusted input | `Hud::new_unchecked(locale, bytes)?` |
 

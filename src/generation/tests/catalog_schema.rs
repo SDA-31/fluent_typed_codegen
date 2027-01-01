@@ -87,3 +87,69 @@ fn schema_borrows_current_results_and_groups_the_same_methods() {
 		.unwrap();
 	}
 }
+
+#[test]
+fn delivery_types_are_identical_for_extensions_embedding_and_export() {
+	struct Probe;
+
+	impl Extension for Probe {
+		fn filename(&self) -> &str {
+			"delivery.rs"
+		}
+
+		fn schema_items(
+			&self,
+			schema: &CatalogSchema<'_>,
+		) -> Result<Vec<syn::Item>, Box<dyn std::error::Error>> {
+			let bytes = schema.bytes("es-MX", "menu.ftl").unwrap();
+			let text = std::str::from_utf8(bytes)?;
+			assert!(text.contains("# @arg $name (String)"), "{text}");
+			assert!(text.contains("# @arg .tooltip $name (String)"), "{text}");
+			assert!(!text.contains("@arg $icon"));
+			let literal = syn::LitByteStr::new(bytes, proc_macro2::Span::call_site());
+			Ok(vec![
+				syn::parse_quote!(pub const DELIVERED: &[u8] = #literal;),
+			])
+		}
+	}
+
+	let fixture = Fixture::new();
+	let settings = super::settings();
+	fixture.write(
+		"data/strings/localization.toml",
+		"source-language='en'\ntranslations-directory='ftl'\n[locales.es-MX]\nparent='es'\n",
+	);
+
+	for lang in ["en", "es"] {
+		fixture.write(&format!("data/strings/ftl/{lang}/menu.ftl"),
+			"# $name (String) - Display name.\ntitle = Hi { $name }\n    .tooltip = Welcome { $name }\n# $icon (Element) - Icon.\nhint = Use { $icon } now\n");
+	}
+
+	let out = fixture.0.join("out");
+	let pack = fixture.0.join("pack");
+	crate::generate_with_extension(&fixture.0, &out, &settings, &Probe).unwrap();
+	let catalog = fixture.0.join(&settings.manifest);
+	assert!(crate::export(&catalog, &pack).unwrap().is_valid());
+	let delivered = std::fs::read(pack.join("es-MX/menu.ftl")).unwrap();
+	assert_eq!(
+		delivered,
+		std::fs::read(out.join("prepared/es-MX/menu.ftl")).unwrap()
+	);
+	let source = std::fs::read_to_string(out.join("delivery.rs")).unwrap();
+	let tree = syn::parse_file(&source).unwrap();
+	let constant = tree
+		.items
+		.iter()
+		.find_map(|item| match item {
+			syn::Item::Const(item) if item.ident == "DELIVERED" => Some(item),
+			_ => None,
+		})
+		.unwrap();
+	let syn::Expr::Lit(value) = constant.expr.as_ref() else {
+		panic!()
+	};
+	let syn::Lit::ByteStr(bytes) = &value.lit else {
+		panic!()
+	};
+	assert_eq!(bytes.value(), delivered);
+}

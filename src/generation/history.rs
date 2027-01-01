@@ -26,8 +26,8 @@ pub(super) fn valid_extension(filename: &str) -> bool {
 /// Deletion rights from the last successful run and the complete set of current targets.
 pub(super) struct Plan<'a> {
 	output: &'a Path,
-	catalog: &'a Path,
-	parents: &'a Parents,
+	catalog: PathBuf,
+	parents: Parents,
 	previous: Option<(Parents, Files)>,
 	current: BTreeSet<String>,
 	written: BTreeSet<String>,
@@ -38,7 +38,7 @@ pub(super) struct Plan<'a> {
 impl<'a> Plan<'a> {
 	pub(super) fn prepare(
 		output: &'a Path,
-		sources: &'a CatalogSources,
+		sources: &CatalogSources,
 		extension: Option<&str>,
 	) -> Result<Self, BuildError> {
 		let mut paths = BTreeSet::new();
@@ -57,8 +57,8 @@ impl<'a> Plan<'a> {
 
 	fn new(
 		output: &'a Path,
-		catalog: &'a Path,
-		parents: &'a Parents,
+		catalog: &Path,
+		parents: &Parents,
 		mut current: BTreeSet<String>,
 		extension: Option<&str>,
 	) -> Result<Self, BuildError> {
@@ -94,8 +94,8 @@ impl<'a> Plan<'a> {
 		}
 		Ok(Self {
 			output,
-			catalog,
-			parents,
+			catalog: catalog.into(),
+			parents: parents.clone(),
 			previous,
 			current,
 			written: BTreeSet::new(),
@@ -120,7 +120,7 @@ impl<'a> Plan<'a> {
 		let mut warnings = Vec::new();
 		let mut owned = Files::new();
 		if let Some((previous, files)) = self.previous {
-			for (locale, current) in self.parents {
+			for (locale, current) in &self.parents {
 				let Some(old) = previous.get(locale) else {
 					continue;
 				};

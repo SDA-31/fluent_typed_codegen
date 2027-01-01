@@ -28,17 +28,25 @@ const INVALID: [&str; 3] = [
 const CONSUMER: &str = r#"
 l10n::translations!(mod texts);
 
+fn checked_notice(menu: &texts::Menu) -> Result<texts::MenuNotice, l10n::FormatError> {
+    Ok(menu.dsc_notice().try_format()?)
+}
+
 fn main() {
     let bytes = match std::env::args_os().nth(1) {
         Some(path) => std::fs::read(path).unwrap(),
         None => texts::embed_manifest!().read("ru", "menu.ftl").unwrap().into_owned(),
     };
     let valid = texts::Menu::validate(&bytes);
+    let limited = texts::Menu::new_partial(texts::Locale::Ru, bytes.as_slice()).unwrap();
     let loaded = texts::Menu::new(texts::Locale::Ru, bytes);
+    assert_eq!(limited.dsc_heading().try_format("Ada").unwrap(), limited.dsc_greeting().try_format("Ada").unwrap());
 
     let menu = match (valid, loaded) {
         (Ok(()), Ok(menu)) => menu,
         (Err(_), Err(_)) => {
+            let error = limited.dsc_notice().try_format().unwrap_err();
+            assert!(matches!(error, l10n::FormatError::Excluded(_)));
             println!("validate=err new=err");
             return;
         }
@@ -65,13 +73,22 @@ fn main() {
         Err(l10n::fluent_typed::L10nError::Format { id, .. }) if id == "notice"));
 
     let checked = menu.dsc_notice().try_format();
+    let partial = limited.dsc_notice().try_format();
     if let Err(l10n::fluent_typed::L10nError::Format { id, .. }) = &checked {
         assert_eq!(id, "notice");
+        for error in [partial.as_ref().unwrap_err(), &checked_notice(&menu).unwrap_err()] {
+            let cause = error.l10n_error().unwrap();
+            let source = std::error::Error::source(error).unwrap();
+            assert!(std::ptr::eq(cause, source.downcast_ref().unwrap()));
+            assert!(matches!(cause, l10n::fluent_typed::L10nError::Format { id, .. } if id == "notice"));
+        }
         println!("try_format=err");
     }
 
     let notice = menu.msg_notice();
     assert_eq!(checked.unwrap(), notice);
+    assert_eq!(partial.unwrap(), notice);
+    assert_eq!(checked_notice(&menu).unwrap(), notice);
     let _: l10n::fluent_typed::prelude::ElementGap = notice.icon;
     assert_eq!(notice.s0, "");
     assert_eq!(notice.s1, " См. ");

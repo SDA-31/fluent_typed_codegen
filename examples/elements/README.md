@@ -67,8 +67,22 @@ Your editor may show `fn msg_prompt(&self) -> Prompt`. The generator
 as `texts::presentation::HudPrompt`. The `Hud` prefix comes from `hud.ftl`.
 Rust can infer the type in `let prompt = hud.msg_prompt();`.
 
-To handle a formatting error, call `hud.dsc_prompt().try_format()`.
+## Check a replacement translation
+
+Keep `{ $icon }` at the top level of the translation. Moving it into a
+selector branch can pass validation and still cause `msg_prompt()` to
+panic. Use `hud.dsc_prompt().try_format()` to handle a formatting failure.
 On success you get the same `HudPrompt`, including its `icon` slot.
+
+The full descriptor returns `fluent_typed::L10nError` on failure.
+With [partial loading](../../docs/runtime-loading.md#use-an-older-translation),
+the descriptor returns `fluent_typed_codegen::FormatError`. This example
+has just one message. If the loader must exclude `prompt`, it rejects
+the whole file because there is no other usable message.
+
+The exported translation keeps the marker. There is no
+[`@arg` comment](../../docs/cli.md#argument-types-in-exported-files)
+for `$icon` because the Rust call takes no argument.
 
 [Structured message limits](../../docs/errors.md#a-structured-message-panics-after-successful-validation) ·
 [More examples](../../docs/README.md#run-an-example) · [MIT](LICENSE)

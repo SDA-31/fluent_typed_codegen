@@ -11,6 +11,12 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 ### Added
 
+- External language packs can use the compiled message schema. Load complete
+  scopes as usual or [keep compatible messages from an older file](docs/runtime-loading.md#use-an-older-translation)
+  with `new_partial` and inspect exclusions through checked descriptors.
+- Prepared FTL includes [argument types](docs/cli.md#argument-types-in-exported-files).
+  Checked loading detects conflicting annotations while accepting unmarked files.
+
 - Framework adapters can use `LocalizationManifest::from_package` and
   [`path_origin()`](docs/build.md#file-paths-in-generated-adapters) to distinguish
   Cargo paths from addresses supplied by the application.
@@ -28,6 +34,10 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
   changes between successful builds in the same output directory.
 
 ### Changed
+
+- **Breaking** — [handle external languages](docs/migrations/README.md#handle-external-languages-and-older-files)
+  in exhaustive matches on `Locale`. Parsing accepts compatible external tags.
+  `Locale::iter()` continues to list only compiled languages.
 
 - **Breaking** — [update fluent-typed to 0.11.0](docs/migrations/migration-0.3.0.md#update-fluent-typed).
   Generated methods and descriptors now accept arguments from referenced

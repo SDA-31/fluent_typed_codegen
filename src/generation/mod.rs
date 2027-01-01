@@ -1,5 +1,6 @@
 mod assembly;
 mod check;
+pub(crate) mod delivery;
 pub(crate) mod entries;
 mod export;
 mod history;

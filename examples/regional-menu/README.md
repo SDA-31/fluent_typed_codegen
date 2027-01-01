@@ -27,6 +27,7 @@ isolation marks around `Ada`.
 [Locale filters](#filter-the-product-name) ·
 [Parent settings](#try-the-parent-settings) ·
 [File loading](#load-a-menu-from-disk) ·
+[Argument types](#check-the-exported-argument) ·
 [Updates](#test-an-update-with-the-same-executable) ·
 [Fixes](#repair-a-broken-translation) ·
 [Translator handoff](#return-one-source-file)
@@ -118,6 +119,36 @@ embedded run. With a path argument, [`main.rs`](src/main.rs) passes
 that file to `Menu::new`. The executable needs only the regional file.
 An unreadable or incompatible file returns an error.
 
+## Check the exported argument
+
+Open `delivery/es-MX/menu.ftl` from the previous step. The greeting comes
+from Spanish. Its argument type comes from the generated method.
+
+```ftl
+# @arg $name (String)
+welcome = ¡Hola, { $name }!
+```
+
+Save the regional source and export again to a different directory.
+In a POSIX shell, both comparisons should produce no output.
+
+```sh
+cp assets/localizations/es-MX/menu.ftl original-menu.ftl
+cargo fluent-codegen export --destination repeated
+diff -r delivery repeated
+diff original-menu.ftl assets/localizations/es-MX/menu.ftl
+```
+
+To try a conflict, add `# @arg $name (Number)` immediately above
+`welcome` in `assets/localizations/es/menu.ftl`. Run
+`cargo fluent-codegen check`. The error identifies `welcome` and `$name`,
+with `String` expected and `Number` found. Running
+`cargo fluent-codegen export --destination invalid` also fails, before
+creating the directory. Remove the line you added. Leave the original
+English `# $name (String)` annotation in place.
+See [argument types in exported files](../../docs/cli.md#argument-types-in-exported-files)
+for attributes, repeated comments and older packs.
+
 ## Test an update with the same executable
 
 In `examples/regional-menu`, start with the original catalog and the
@@ -140,11 +171,17 @@ cargo fluent-codegen export --destination baseline
    `cargo fluent-codegen export --destination renamed`. The new sources
    agree, so the export succeeds.
 3. Run `./target/debug/regional-menu renamed/es-MX/menu.ftl`. The old binary
-   rejects `welcome` because it still expects `$name`. Rebuild the application
-   to adopt the new contract.
+   rejects `welcome` because it still expects `$name`. Run
+   `cargo build --locked --target-dir target` and run the executable
+   again with `renamed/es-MX/menu.ftl`.
+   The new binary accepts `$player`. The call `msg_welcome("Ada")` still
+   passes a single string.
 
-A compatible update can ship as a file. To change embedded text, rebuild
-the executable. For more than one module, use
+A compatible wording change can ship as a file. Applications that select
+an [external language](../../docs/runtime-loading.md#install-a-language-after-the-build)
+can also load a new locale without recompiling. This example always uses
+the startup locale, even when you pass a path. Rebuild to change that
+default, the embedded text or the compiled signature. For multiple modules, use
 [`Translations::validate_modules`](../../docs/runtime-loading.md#validate-without-keeping-a-catalog)
 to check the full set with the deployed schema.
 
@@ -188,13 +225,44 @@ again. Both modules now pass. Rebuild before using the added module.
 
 ## Return one source file
 
+Start with the original sources in `examples/regional-menu`. Save the
+current executable with `cargo build --locked --target-dir target`.
 Send the translator the matching CLI executable and a snapshot of
-`assets/localizations/`. Agree on the source revision and ask for edits
-only to `es-MX/menu.ftl`. Keeping other folders in the snapshot preserves
-automatic parent selection.
+`assets/localizations/`, including the TOML and all locale directories.
+Agree on the source revision and the editable path `es-MX/menu.ftl`.
+Keeping all locales in the snapshot preserves automatic parent selection.
 
-The translator can [check the menu without Cargo](../../docs/cli.md#check-without-cargo)
-and return that one source file with its relative path and revision.
-Apply it to the matching sources. Repeat the scoped check, then check the whole
-catalog before export. If a parent, the original or the generator has changed,
-review the origins again. Keep delivery files separate from translator edits.
+### Translator
+
+From the folder containing `localization.toml`, use
+the [standalone CLI](../../docs/cli.md#check-without-cargo) to trace `quit`.
+
+```sh
+cargo-fluent-codegen origins --catalog localization.toml --locale es-MX --key quit
+```
+
+The report points to `es/menu.ftl:3`. To change only the Mexican menu,
+add `quit = Salir del juego` to `es-MX/menu.ftl`. Check the edited file.
+
+```sh
+cargo-fluent-codegen check --catalog localization.toml --locale es-MX --module menu.ftl
+```
+
+Return only `es-MX/menu.ftl` with its relative path and the agreed revision.
+
+### Developer
+
+Apply the file at `assets/localizations/es-MX/menu.ftl`.
+If the original, a parent or the generator changed, review the origins
+again. Check the menu and then the whole catalog before exporting.
+
+```sh
+cargo fluent-codegen check --locale es-MX --module menu.ftl
+cargo fluent-codegen check
+cargo fluent-codegen export --destination reviewed
+./target/debug/regional-menu reviewed/es-MX/menu.ftl
+```
+
+The saved binary now prints `Salir del juego`. The shared Spanish source
+still says `Salir`. Distribute the complete file under `reviewed/` and
+keep the translator's shorter source for future edits.

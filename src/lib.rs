@@ -122,7 +122,10 @@
 //!   [Load a single module](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#read-files-through-a-manifest)
 //!   or pass [bytes from an archive](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
 //! - **Updates.** Validate replacement text before switching catalogs.
-//!   Changes to languages, module paths or typed arguments require regeneration.
+//!   Changes to compiled languages, module paths or typed arguments require regeneration.
+//!   An application can also [install a new language](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#install-a-language-after-the-build)
+//!   that uses the existing schema. For an older file, `new_partial` exposes
+//!   checked descriptors and a report of excluded messages.
 //!   To inspect a key and its arguments, use a
 //!   [message descriptor](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#inspect-a-message).
 //!   Call [`try_format`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error)
@@ -133,6 +136,8 @@
 //! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md#catalog-settings)
 //!   and [locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
 //!   explain how to override just the regional differences.
+//!   Try the [regional menu](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/regional-menu)
+//!   to check, export and reload the result.
 //! - Keep the original with [`@translate=no`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#keep-the-original).
 //!   Limit the rule to selected languages with [`@localeFilterType`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefiltertype)
 //!   and [`@localeFilterList`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/translation-rules.md#localefilterlist).
@@ -235,10 +240,13 @@ mod render;
 #[cfg(feature = "runtime")]
 mod schema;
 #[cfg(feature = "runtime")]
-pub use errors::{ModuleLoadError, SchemaError, SchemaMismatch, UnexpectedReference};
+pub use errors::{
+	ExcludedMessage, Exclusion, FormatError, ModuleLoadError, PartialReport, SchemaError,
+	SchemaMismatch, UnexpectedReference,
+};
 #[cfg(feature = "runtime")]
 #[doc(hidden)]
-pub use schema::validate_module as __validate_module;
+pub use schema::{accept_module as __accept_module, validate_module as __validate_module};
 #[cfg(feature = "build")]
 mod settings;
 #[cfg(feature = "build")]
@@ -266,6 +274,15 @@ pub use settings::Settings;
 /// Enabled by `runtime` or `build`; applications need no direct dependency.
 #[cfg(feature = "runtime")]
 pub use fluent_typed;
+
+// RFC 5646 §4.4.1 recommends at least 35 ASCII characters for fixed-size
+// tags. Longer external identifiers are rejected, never truncated.
+#[cfg(feature = "runtime")]
+const CUSTOM_LOCALE_BYTES: usize = 35;
+
+#[cfg(feature = "runtime")]
+#[doc(hidden)]
+pub type __LocaleTag = tinystr::TinyAsciiStr<CUSTOM_LOCALE_BYTES>;
 
 /// Fluent syntax types used by generated validation, pinned to version 0.12.0.
 /// Enabled by `runtime` or `build`; applications need no direct dependency.

@@ -115,6 +115,7 @@ dependencies = [
  "serde_json",
  "syn",
  "tempfile",
+ "tinystr",
  "toml_edit",
 ]
 
