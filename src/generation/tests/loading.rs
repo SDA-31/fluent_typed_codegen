@@ -55,7 +55,7 @@ segment-sample = { $segments } { $icon } tail
 	let consumer = fixture.0.join("consumer");
 	fs::create_dir(&consumer).unwrap();
 	let settings = crate::Settings {
-		catalog: PathBuf::from("../data/strings/localization.toml"),
+		manifest: PathBuf::from("../data/strings/localization.toml"),
 	};
 	generate(&consumer, &output, &settings).unwrap();
 	let upstream = fs::read_to_string(output.join("modules/ui/options/translations.rs")).unwrap();
@@ -91,7 +91,6 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 pub mod texts {{
     use l10n as __fluent_codegen;
     use l10n::fluent_typed;
-    use l10n::fluent_syntax;
     include!({generated:?});
 }}
 "#
@@ -120,6 +119,56 @@ pub mod texts {{
 		&format!(
 			"{source}\n{}",
 			r#"
+#[test]
+fn causes_survive_construction_and_manifest_reading() {
+    use std::error::Error;
+    use texts::{ui::Options,Locale::De,LoadError};
+    fn shareable<T:Send+Sync+'static>(){}
+    shareable::<LoadError>();
+    let bytes=b"title = \xff";
+    let error=Options::validate(bytes).unwrap_err();
+    assert!(matches!(error,LoadError::Module{locale:None,..}));
+    assert_eq!(error.utf8_error().unwrap().valid_up_to(),8);
+    assert!(error.schema_error().is_none() && error.l10n_error().is_none());
+    assert!(error.source().unwrap().source().unwrap().is::<std::str::Utf8Error>());
+    let raw=Options::new_unchecked(De,bytes.to_vec()).unwrap_err();
+    assert_eq!(raw.utf8_error().unwrap().valid_up_to(),8);
+    let upstream=raw.l10n_error().unwrap();
+    assert!(matches!(upstream,l10n::fluent_typed::L10nError::InvalidUtf8(_)));
+    assert!(std::ptr::eq(upstream,raw.source().unwrap().source().unwrap().downcast_ref().unwrap()));
+
+    for broken in ["broken = {","x = A\nx = B","-a = { -b }\n-b = { -a }\n"] {
+        let bad=Options::new(De,broken).unwrap_err();
+        assert!(matches!(bad,LoadError::Module{locale:Some(De),..}));
+        assert!(std::ptr::eq(bad.schema_error().unwrap(),bad.source().unwrap().source().unwrap().downcast_ref().unwrap()));
+        assert!(bad.l10n_error().is_none() && bad.utf8_error().is_none());
+    }
+
+    let embedded=texts::embed_manifest!();
+    let source=String::from_utf8(embedded.read("de","ui/options.ftl").unwrap().into_owned()).unwrap();
+    let wrong=source.replace("[true]","[yes]").replace("[false]","[no]").replace("Press { $icon } now","{ $icon } { $icon }");
+    let failure=Options::new(De,wrong).unwrap_err();
+    let upstream=failure.l10n_error().unwrap();
+    let l10n::fluent_typed::L10nError::Validation{violations}=upstream else {panic!("{failure}")};
+    assert!(violations.len()>=2);
+    assert!(std::ptr::eq(upstream,failure.source().unwrap().source().unwrap().downcast_ref().unwrap()));
+    assert!(failure.schema_error().is_none() && failure.utf8_error().is_none());
+
+    let base=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("deployed");
+    let files=l10n::LocalizationManifest::from_config(embedded.config().clone(),base.join("localization.toml"));
+    let missing=Options::from_manifest(De,&files).unwrap_err();
+    assert!(missing.source().unwrap().is::<l10n::ManifestError>());
+    assert!(missing.source().unwrap().source().unwrap().is::<std::io::Error>());
+    assert!(missing.l10n_error().is_none() && missing.utf8_error().is_none() && missing.schema_error().is_none());
+    let folder=base.join("languages/de/ui");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("main.ftl"),embedded.read("de","ui/main.ftl").unwrap()).unwrap();
+    std::fs::write(folder.join("options.ftl"),bytes).unwrap();
+    let bad=texts::Translations::from_manifest(De,&files).unwrap_err();
+    assert_eq!(bad.utf8_error().unwrap().valid_up_to(),8);
+    assert!(matches!(bad,LoadError::Module{locale:Some(De),ref path,..} if path=="ui/options.ftl"));
+}
+
 #[test]
 fn omitted_startup_language_selects_the_source() {
     assert_eq!(texts::Locale::default(), texts::Locale::De);
@@ -220,7 +269,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 "#));
 		fixture.write(
 			"src/lib.rs",
-			"pub use l10n::{fluent_syntax, fluent_typed};\npub fn contract(value: l10n::LocalizationManifest) -> l10n::LocalizationManifest { value }\n",
+			"pub use l10n::fluent_typed;\npub fn contract(value: l10n::LocalizationManifest) -> l10n::LocalizationManifest { value }\n",
 		);
 		cargo(&fixture, &["check", "--offline", "--quiet"]);
 		let graph = run_cargo(
@@ -243,7 +292,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 			String::from_utf8_lossy(&graph.stderr)
 		);
 		let graph = String::from_utf8(graph.stdout).unwrap();
-		assert!(graph.contains("fluent-typed v0.10.1"), "{graph}");
+		assert!(graph.contains("fluent-typed v0.11.0"), "{graph}");
 		assert!(graph.contains("fluent-syntax v0.12.0"), "{graph}");
 
 		assert!(
@@ -317,7 +366,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 	}
 }
 
-fn run_cargo(fixture: &Fixture, args: &[&str]) -> std::process::Output {
+pub(super) fn run_cargo(fixture: &Fixture, args: &[&str]) -> std::process::Output {
 	Command::new(env!("CARGO"))
 		.current_dir(&fixture.0)
 		.args(args)
@@ -337,3 +386,148 @@ fn cargo(fixture: &Fixture, args: &[&str]) {
 
 #[path = "regional.rs"]
 mod regional;
+
+#[test]
+fn one_manifest_builds_two_editions_without_changing_sources() {
+	let fixture = Fixture::new();
+	let manifest = "translations-directory='standard'\nsource-language='en'\n";
+	fixture.write("localization.toml", manifest);
+
+	for folder in ["standard", "extended"] {
+		fixture.write(
+			&format!("{folder}/en/ui.ftl"),
+			"# $name (String) - Player\ngreeting = Hello { $name }!\n",
+		);
+		fixture.write(
+			&format!("{folder}/es/ui.ftl"),
+			"greeting = Hola { $name }!\n",
+		);
+	}
+	fixture.write("extended/es-419/ui.ftl", "greeting = Buenas { $name }!\n");
+	let generator = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
+	fixture.write("Cargo.toml",&format!(r#"[package]
+name="editions"
+version="0.0.0"
+edition="2024"
+[package.metadata.localization]
+manifest="localization.toml"
+[workspace]
+[dependencies]
+l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,features=["runtime"]}}
+[build-dependencies]
+l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,features=["build"]}}
+"#));
+	fixture.write("build.rs",r#"
+fn main() -> std::process::ExitCode {
+    println!("cargo::rerun-if-env-changed=EDITION");
+    let options=l10n::CatalogBuildOptions::default();
+    match std::env::var("EDITION").unwrap().as_str() {
+        "a"=>l10n::build_with_options(options.with_startup_language("es-419").with_translations_directory("extended").without_bidi_isolation()),
+        "b"=>l10n::build_with_options(options.with_translations_directory("extended").with_startup_language("es-419").without_bidi_isolation()),
+        _=>l10n::build(),
+    }
+}"#);
+	fixture.write("src/main.rs",r#"
+l10n::translations!(mod texts);
+fn main(){
+    let extended=std::env::var("EDITION").unwrap()!="base";
+    let locale=texts::Locale::default();
+    let embedded=texts::embed_manifest!();
+    let config=embedded.config();
+    let file=l10n::LocalizationManifest::from_package(config.clone(),texts::MANIFEST_PATH).unwrap();
+    assert_eq!(texts::MANIFEST_CONFIG,include_str!("../localization.toml"));
+    assert_eq!(texts::DEFAULT_LANGUAGE,if extended {"es-419"} else {"en"});
+    assert_eq!(config.default_language,texts::DEFAULT_LANGUAGE);
+    assert_eq!(texts::SOURCE_LANGUAGE,"en");
+    assert_eq!(texts::TRANSLATIONS_DIRECTORY,if extended {"extended"} else {"standard"});
+    assert_eq!(config.translations_directory,std::path::Path::new(texts::TRANSLATIONS_DIRECTORY));
+    for manifest in [&file,&embedded] {
+        let ui=texts::Ui::from_manifest(locale,manifest).unwrap();
+        assert_eq!(ui.msg_greeting("Ada"),if extended {"Buenas Ada!"} else {"Hello \u{2068}Ada\u{2069}!"});
+    }
+}"#);
+	for edition in ["base", "a", "b", "base"] {
+		let result = Command::new(env!("CARGO"))
+			.current_dir(&fixture.0)
+			.args(["run", "--offline", "--quiet"])
+			.env("CARGO_TARGET_DIR", fixture.0.join("target"))
+			.env("EDITION", edition)
+			.output()
+			.unwrap();
+		assert!(
+			result.status.success(),
+			"{edition}: {}",
+			String::from_utf8_lossy(&result.stderr)
+		);
+		assert_eq!(
+			fs::read_to_string(fixture.0.join("localization.toml")).unwrap(),
+			manifest
+		);
+	}
+}
+
+#[test]
+fn validation_filename_can_supply_a_working_extension_after_an_upgrade() {
+	struct Validator;
+
+	impl crate::Extension for Validator {
+		fn filename(&self) -> &str {
+			"validation.rs"
+		}
+
+		fn root_items(&self, _: &[crate::Scope]) -> Vec<syn::Item> {
+			vec![syn::parse_quote! {
+				impl Translations {
+					pub fn module_count() -> usize {
+						MODULES.len()
+					}
+				}
+			}]
+		}
+	}
+
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let output = fixture.0.join("generated");
+	let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+		.to_str()
+		.unwrap()
+		.replace('\\', "/");
+	fixture.write(
+		"Cargo.toml",
+		&format!(
+			r#"[package]
+name = "validation-extension"
+version = "0.0.0"
+edition = "2024"
+[workspace]
+[dependencies]
+l10n = {{package="fluent_typed_codegen",path={path:?},default-features=false,features=["runtime"]}}
+"#
+		),
+	);
+	fixture.write(
+		"src/main.rs",
+		r#"
+pub mod texts {
+    use l10n as __fluent_codegen;
+    use l10n::fluent_typed;
+    include!("../generated/validation.rs");
+}
+fn main(){
+    assert!(texts::Translations::module_count()>0);
+    assert!(texts::ui::Main::validate(b"broken = {").unwrap_err().schema_error().is_some());
+}
+"#,
+	);
+	for upgrade in [false, true] {
+		if upgrade {
+			fixture.write("generated/validation.rs", "// old validator");
+		}
+
+		crate::generate_with_extension(&fixture.0, &output, &settings, &Validator).unwrap();
+		cargo(&fixture, &["run", "--offline", "--quiet"]);
+		generate(&fixture.0, &output, &settings).unwrap();
+		assert!(!output.join("validation.rs").exists());
+	}
+}

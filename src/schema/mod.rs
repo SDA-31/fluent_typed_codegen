@@ -3,11 +3,14 @@ mod runtime;
 mod validation;
 
 pub(super) use crate::SchemaError;
+#[cfg(feature = "build")]
 pub(super) use references::{ReferenceError, validate_references};
-pub(super) use runtime::runtime_source;
-pub use validation::{Schema, schema, schema_with_references, validate_explicit};
+pub use runtime::validate_module;
+pub(super) use validation::Schema;
+#[cfg(feature = "build")]
+pub(super) use validation::{schema, schema_with_references, validate_explicit};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "build"))]
 pub(super) use validation::validate;
 
 #[cfg(all(test, feature = "build"))]

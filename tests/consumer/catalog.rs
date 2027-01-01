@@ -78,7 +78,7 @@ fn file_contracts_load_the_same_hud_without_opening_a_toml_file() {
 }
 
 #[test]
-fn structured_results_are_nameable_without_exposing_leaf_modules() {
+fn structured_results_keep_their_original_public_path() {
 	for (locale, prefix) in [
 		(texts::Locale::En, "Press"),
 		(texts::Locale::Es, "Pulsa"),
@@ -350,4 +350,176 @@ fn assembled_groups_share_ready_leaf_resources_and_reject_mixed_locales() {
 	let group = texts::Presentation::__from_parts(texts::Locale::En, hud.clone()).unwrap();
 	assert!(std::ptr::eq(&**group.hud(), &*hud));
 	assert!(texts::Presentation::__from_parts(texts::Locale::Es, hud).is_err());
+}
+
+#[test]
+fn descriptors_belong_to_the_instance_and_preserve_typed_calls() {
+	use l10n::ArgumentKind;
+
+	for locale in [texts::Locale::En, texts::Locale::Es] {
+		let catalog = load(locale).unwrap();
+		let hud = catalog.presentation().hud();
+		let tooltip = hud.dsc_title().tooltip;
+		assert!(std::ptr::eq(hud, tooltip.owner()));
+		assert_eq!(tooltip.info.key, "title");
+		assert_eq!(tooltip.info.attribute, Some("tooltip"));
+		assert!(tooltip.info.has_value());
+		assert_eq!(tooltip.format(), hud.msg_title_tooltip());
+		assert_eq!(tooltip.try_format().unwrap(), hud.msg_title_tooltip());
+		let title = hud.dsc_title();
+		assert!(std::ptr::eq(hud, title.owner()));
+		assert_eq!(title.format(), hud.msg_title());
+		let debug = format!("{title:?}");
+		assert!(debug.contains("presentation/hud.ftl") && debug.contains("title"));
+		assert!(!debug.contains(&title.format()));
+
+		let group = hud.dsc_action();
+		assert!(!group.info.has_value());
+		assert!(group.info.attribute.is_none());
+		assert!(group.info.arguments.is_empty() && group.info.elements.is_empty());
+		assert_eq!(group.clone.format(), hud.msg_action_clone());
+		assert_eq!(group._format.format(), hud.msg_action_format());
+		assert_eq!(group.r#type.format(), hud.msg_action_type());
+		let greeting = catalog.ui().dsc_greeting();
+		assert_eq!(greeting.info.arguments.len(), 1);
+		let arg = greeting.info.arguments[0];
+		assert_eq!(
+			(arg.name, arg.parameter, arg.kind),
+			("name", "name", ArgumentKind::String)
+		);
+		assert_eq!(greeting.format("Ada"), catalog.ui().msg_greeting("Ada"));
+		assert_eq!(
+			greeting.try_format("Ada").unwrap(),
+			catalog.ui().msg_greeting("Ada")
+		);
+		assert_eq!(
+			greeting.format(String::from("Lin")),
+			catalog.ui().msg_greeting("Lin")
+		);
+		let prompt = hud.dsc_prompt();
+		assert_eq!(prompt.info.elements.len(), 1);
+		assert_eq!(prompt.info.elements[0].name, "icon");
+		assert!(!prompt.info.elements[0].is_term);
+		let value: texts::presentation::HudPrompt = prompt.format();
+		let direct = hud.msg_prompt();
+		assert_eq!(prompt.try_format().unwrap(), direct);
+		assert_eq!((value.s0, value.s1), (direct.s0, direct.s1));
+	}
+}
+
+#[test]
+fn descriptors_report_lookup_and_formatting_errors_at_the_call_site() {
+	use l10n::fluent_typed::L10nError;
+	use texts::{Locale::En, presentation::Hud};
+
+	let hud = Hud::new_unchecked(En, "title = Dashboard\n").unwrap();
+	assert_eq!(hud.dsc_title().try_format().unwrap(), "Dashboard");
+	let published = load(En).unwrap();
+	let previous = published.presentation().hud();
+	let tooltip = hud
+		.dsc_title()
+		.tooltip
+		.try_format()
+		.unwrap_or_else(|_| previous.msg_title_tooltip());
+	assert_eq!(tooltip, previous.msg_title_tooltip());
+	assert!(matches!(
+		hud.dsc_title().tooltip.try_format(),
+		Err(L10nError::AttributeNotFound { id, attribute }) if id == "title" && attribute == "tooltip"
+	));
+	assert!(matches!(
+		hud.dsc_prompt().try_format(),
+		Err(L10nError::MessageNotFound { id }) if id == "prompt"
+	));
+
+	let ui = texts::Ui::new_unchecked(En, "greeting = Hello, { $who }!\n").unwrap();
+	assert!(matches!(
+		ui.dsc_greeting().try_format("Ada"),
+		Err(L10nError::Format { id, attribute: None, errors }) if id == "greeting" && !errors.is_empty()
+	));
+
+	let hud = Hud::new_unchecked(
+		En,
+		"title =\n    .tooltip = { $missing }\nprompt = No icon\n",
+	)
+	.unwrap();
+	assert!(matches!(
+		hud.dsc_title().try_format(),
+		Err(L10nError::MessageHasNoValue { id }) if id == "title"
+	));
+	assert!(matches!(
+		hud.dsc_title().tooltip.try_format(),
+		Err(L10nError::Format { id, attribute: Some(attr), errors })
+			if id == "title" && attr == "tooltip" && !errors.is_empty()
+	));
+	assert!(matches!(
+		hud.dsc_prompt().try_format(),
+		Err(L10nError::Format { id, attribute: None, errors }) if id == "prompt" && !errors.is_empty()
+	));
+}
+
+#[test]
+fn loading_uses_the_correct_descriptor_before_the_first_success() {
+	use texts::Locale::{Es, EsMx};
+	for (locale, prefix) in [(Es, ""), (EsMx, "### Installed\n\n")] {
+		let errors = [
+			("profile.ftl", "name", "who"),
+			("menu.ftl", "label", "what"),
+		]
+		.map(|(path, expected, actual)| {
+			let manifest = EMBEDDED;
+			let bytes = manifest.read(locale.as_ref(), path).unwrap();
+			let source = String::from_utf8(bytes.into_owned()).unwrap();
+			let bad = format!("{prefix}title = Perfil\n    .tooltip = ¡Hola, {{ ${actual} }}!\n");
+			let error = if path == "profile.ftl" {
+				texts::Profile::new(locale, bad.clone()).unwrap_err()
+			} else {
+				texts::Menu::new(locale, bad.clone()).unwrap_err()
+			};
+			let Some(l10n::SchemaError::Mismatches(changes)) = error.schema_error() else {
+				panic!("{error}")
+			};
+			let [change] = changes.as_slice() else {
+				panic!("{changes:?}")
+			};
+			assert_eq!(change.key, "title.tooltip");
+			let token = &change.unexpected[0];
+			assert_eq!(&bad[token.range.clone()], format!("${actual}"));
+			assert_eq!(token.line, if prefix.is_empty() { 2 } else { 4 });
+			assert!(error.to_string().contains(&format!("{locale}/{path}")));
+			assert!(error.to_string().contains(&format!("${expected} (String)")));
+			(change.info.unwrap(), source)
+		});
+		let [(profile, profile_ftl), (menu, menu_ftl)] = errors;
+		assert!(std::ptr::eq(
+			profile,
+			texts::Profile::new(locale, profile_ftl)
+				.unwrap()
+				.dsc_title()
+				.tooltip
+				.info
+		));
+		assert!(std::ptr::eq(
+			menu,
+			texts::Menu::new(locale, menu_ftl)
+				.unwrap()
+				.dsc_title()
+				.tooltip
+				.info
+		));
+	}
+
+	let error = texts::Profile::validate(b"unexpected = Title\n").unwrap_err();
+	let Some(l10n::SchemaError::Mismatches(changes)) = error.schema_error() else {
+		panic!("{error}")
+	};
+	assert!(
+		changes
+			.iter()
+			.any(|d| d.key == "unexpected" && d.info.is_none())
+	);
+	assert!(
+		changes
+			.iter()
+			.any(|d| d.key == "title.tooltip" && d.missing_key && d.unexpected.is_empty())
+	);
 }

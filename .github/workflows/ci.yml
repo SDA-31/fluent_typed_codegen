@@ -79,7 +79,9 @@ jobs:
       - name: Test generator and doctests
         run: cargo test --locked --features manifest,cli
       - name: Test the re-exported runtime
-        run: cargo test --locked --no-default-features --features runtime,manifest
+        run: |
+          cargo test --locked --no-default-features --features runtime
+          cargo test --locked --no-default-features --features runtime,manifest
       - name: Check runtime dependency isolation
         run: |
           cargo tree --locked --no-default-features --features runtime --edges normal,build --depth 1 --prefix none > "$CARGO_TARGET_DIR/runtime-dependencies.txt"
@@ -161,6 +163,7 @@ jobs:
       - name: Clippy
         run: |
           cargo clippy --locked --all-targets --features manifest,cli -- -D warnings
+          cargo clippy --locked --all-targets --no-default-features --features runtime -- -D warnings
           cargo clippy --locked --all-targets --no-default-features --features runtime,manifest -- -D warnings
           cargo clippy --locked --all-targets --no-default-features -- -D warnings
           cargo clippy --locked --all-targets --no-default-features --features manifest -- -D warnings
@@ -170,11 +173,15 @@ jobs:
       - name: Build documentation with and without generation
         run: |
           cargo doc --locked --no-deps --features manifest
+          cargo doc --locked --no-deps --no-default-features --features runtime
           cargo doc --locked --no-deps --no-default-features --features runtime,manifest
           cargo doc --locked --no-deps --no-default-features
       - name: Verify the distributable archive without uploading
         run: |
-          cargo package --locked --list
+          cargo package --locked --list > "$CARGO_TARGET_DIR/generator-package.txt"
+          for file in src/lib.rs docs/catalogs.md docs/errors.md docs/migrations/README.md; do
+            grep -Fx "$file" "$CARGO_TARGET_DIR/generator-package.txt"
+          done
           cargo package --locked
       - name: Remove project artifacts before caching dependencies
         if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')) && steps.dependencies.outputs.cache-hit != 'true' }}

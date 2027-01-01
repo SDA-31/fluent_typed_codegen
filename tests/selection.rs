@@ -122,7 +122,7 @@ fn a_whole_local_button_shields_an_incomplete_parent_but_keeps_its_other_message
 	);
 
 	let settings = Settings {
-		catalog: "localization.toml".into(),
+		manifest: "localization.toml".into(),
 	};
 	let root = fixture.root.path();
 	let error = generate(root, &root.join("out"), &settings)
@@ -150,4 +150,30 @@ fn a_broken_parent_term_only_affects_the_child_when_referenced() {
 	fixture.write("ru-KZ", MENU, "play = { -weapon }\n");
 	let error = failure(&fixture.catalog, Some("ru-KZ"), Some(MENU));
 	assert!(error.contains("missing"), "{error}");
+}
+
+#[test]
+fn skipped_accessors_block_only_the_checked_modules() {
+	let fixture = Fixture::new();
+	let module = "ui/profile.ftl";
+	for locale in ["en", "ru"] {
+		fixture.write(
+			locale,
+			module,
+			"# $count (String)\nlabel = { $count }\n# $count (Number)\ntotal = { $count }\nwelcome = { label } { total }\n",
+		);
+	}
+
+	fixture.check_menu();
+	for (locale, filter) in [(None, None), (Some("ru-KZ"), Some(module))] {
+		let message = failure(&fixture.catalog, locale, filter);
+		assert!(
+			message.contains(module) && message.contains("welcome: missing typed accessor"),
+			"{message}"
+		);
+	}
+
+	let delivery = fixture.root.path().join("delivery");
+	assert!(export(&fixture.catalog, &delivery).unwrap().is_valid());
+	assert!(delivery.join("ru-KZ").join(module).is_file());
 }

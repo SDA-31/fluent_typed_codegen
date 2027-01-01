@@ -108,7 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Run from the application's directory. `from_file` reads the TOML contract;
 `from_manifest` reads and parses the requested FTL. Installed applications supply
-their installed manifest path. The build-time `catalog` path does not select a runtime root.
+their installed manifest path. The build-time `manifest` path does not select a runtime root.
 Encrypted, compressed or network data stays application-owned: supply readable
 bytes to `Hud::new(locale, bytes)` or decoded text pairs to `from_modules`.
 
@@ -134,7 +134,7 @@ and message signatures that vary with the input catalogs.
 ```rust
 #[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 pub mod texts {
-    use fluent_typed_codegen::{fluent_syntax, fluent_typed};
+    use fluent_typed_codegen::fluent_typed;
     use fluent_typed_codegen as __fluent_codegen;
 
     include!(concat!(env!("OUT_DIR"), "/translations.rs"));
@@ -167,12 +167,12 @@ to `Cargo.toml`.
 
 ```toml
 [package.metadata.localization]
-catalog = "assets/localizations/localization.toml"
+manifest = "assets/localizations/localization.toml"
 ```
 
 Remove `asset-root`; unknown fields are ignored and no longer affect path
 resolution. Recognized fields are still validated. In explicit generator
-settings, keep only `Settings { catalog: ... }`. Generated `CATALOG_PATH` replaces
+settings, keep only `Settings { manifest: ... }`. Generated `MANIFEST_PATH` replaces
 `CATALOG_ASSET_PATH`, and `ASSET_ROOT` is removed. The catalog path may contain
 `..` to share source translations across packages. Runtime logical module paths
 and `translations-directory` still cannot escape their declared scope.
@@ -180,7 +180,7 @@ and `translations-directory` still cannot escape their declared scope.
 See the
 [build-configuration migration](migration-0.2.1.md) for the complete metadata and embedding changes.
 
-Also apply the [fluent-typed 0.10 migration](migration-0.2.2.md) for structured
+Also apply the [fluent-typed migration](migration-0.2.2.md) for structured
 accessor prefixes, stronger validation and buffer ownership.
 
 ## Check regional catalogs and external updates

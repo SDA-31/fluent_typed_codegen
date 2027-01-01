@@ -14,6 +14,13 @@ from and exports complete FTL files. The command is **experimental** in
 | [Prepare files for distribution](#export-complete-files) | `cargo fluent-codegen export --destination delivery` |
 | [Check a translator's copy without Cargo](#check-without-cargo) | `cargo-fluent-codegen check --catalog localization.toml` |
 
+Use `check --allow-untyped-arguments` if the application calls
+`CatalogBuildOptions::allow_untyped_arguments()`. The CLI reads the manifest
+and FTL files directly. It never runs the application's build script.
+This flag applies only to `check`. An invalid type annotation still fails
+the check. If the generator cannot produce a typed method, both `check` and
+the application build fail. See [missing methods](errors.md#a-message-has-no-generated-method).
+
 ## Build the command
 
 Use a generator checkout matching the version in your application. From

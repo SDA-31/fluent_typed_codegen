@@ -2,8 +2,8 @@
 ///
 /// Enable `runtime` on the application's dependency. The build script calls
 /// `fluent_typed_codegen::build()` with the `build` feature. This macro
-/// includes `OUT_DIR/translations.rs` and imports the matching `fluent_typed`
-/// and `fluent_syntax` versions. You can add attributes and a visibility
+/// includes `OUT_DIR/translations.rs` and imports the runtime and its
+/// `fluent_typed` re-export. You can add attributes and a visibility
 /// modifier to the module. The trailing semicolon inside the macro is optional.
 ///
 /// # Load one language
@@ -67,7 +67,6 @@ macro_rules! translations {
 		#[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
 		$visibility mod $name {
 			use $crate as __fluent_codegen;
-			use $crate::fluent_syntax;
 			use $crate::fluent_typed;
 
 			::std::include!(::std::concat!(::std::env!("OUT_DIR"), "/translations.rs"));
@@ -173,7 +172,7 @@ macro_rules! __declare_embedded {
 				$crate::CatalogConfig {
 					source_language: RECIPE.0.into(),
 					default_language: RECIPE.1.into(),
-					languages_directory: RECIPE.2.into(),
+					translations_directory: RECIPE.2.into(),
 				}
 			});
 

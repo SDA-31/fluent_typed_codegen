@@ -3,7 +3,9 @@
 mod build;
 mod config;
 mod manifest;
-#[cfg(feature = "build")]
+#[cfg(feature = "runtime")]
+mod module;
+#[cfg(feature = "runtime")]
 mod schema;
 
 #[cfg(feature = "build")]
@@ -12,5 +14,7 @@ pub use build::{
 };
 pub use config::{ConfigError, ConfigField, FieldError, PathError};
 pub use manifest::ManifestError;
-#[cfg(feature = "build")]
-pub use schema::SchemaError;
+#[cfg(feature = "runtime")]
+pub use module::ModuleLoadError;
+#[cfg(feature = "runtime")]
+pub use schema::{SchemaError, SchemaMismatch, UnexpectedReference};

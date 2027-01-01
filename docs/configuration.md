@@ -44,7 +44,7 @@ The generator supports at most one variant subtag per locale.
 | `inheritance` | `[locales.<tag>]` | `"automatic"` | [Parent selection mode](locale-inheritance.md#choose-a-parent). Also accepts `"root"` and `"explicit"`. |
 | `parent` | `[locales.<tag>]` | Unset | Direct parent for missing translations. When omitted, `inheritance` determines whether to search for a parent. |
 
-In `Cargo.toml`, the `catalog` field under `[package.metadata.localization]`
+In `Cargo.toml`, the `manifest` field under `[package.metadata.localization]`
 points to `localization.toml` relative to the package directory. This path
 can use `..` to reach shared sources. Inside `localization.toml`,
 `translations-directory` must be relative and cannot contain `..` components,
@@ -69,11 +69,16 @@ The source locale supplies the complete module tree. Each other locale
 can supply its own messages, inherit them, or use the source template
 for [excluded entries](translation-rules.md#keep-the-original).
 
+To change the startup language or translation directory for one edition,
+use [build options](build.md#build-two-editions). They apply to that build
+only. The CLI reads the original manifest.
+
 ## Check the catalog
 
 Run `cargo check` to validate the catalog and generate the Rust API.
-Unknown top-level fields in Cargo localization metadata and the catalog TOML
-are ignored. Locale tables accept only the fields above. Invalid settings,
+The generator rejects the old `catalog` key in localization metadata, even alongside
+`manifest`. The generator ignores other unknown top-level fields in the
+metadata and manifest. Locale tables accept only the fields above. Invalid settings,
 unsafe paths, extra modules, duplicate keys and incompatible contracts fail
 generation. The generator leaves translator files untouched.
 

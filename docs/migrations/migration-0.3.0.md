@@ -21,6 +21,18 @@ Use Cargo resolver 2 or 3 as before. Update the application lockfile and
 check that both dependencies resolve to the same version. The host uses
 ICU4X fallback data. Normal `runtime` consumers need no new features.
 
+## Update fluent-typed
+
+The generator now re-exports `fluent-typed` 0.11.0. If you also depend on it
+directly, update that dependency to match. Remove calls to
+`BuildOptions::with_allow_duplicate_keys` and keep each definition unique.
+
+Callers now inherit typed arguments from referenced messages. Check for
+[conflicting argument types](../errors.md#a-message-has-no-generated-method)
+when a method is missing. Recheck external translations before shipping.
+Checked loading can now reject invalid uses of boolean arguments and
+missing arguments in nested term references.
+
 ## Check the startup language
 
 **Breaking change.** Generated `Locale::default()` now returns the startup

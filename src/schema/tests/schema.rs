@@ -241,7 +241,32 @@ fn check_both(target: &str, source: &str) -> Result<(), crate::SchemaError> {
 		.map(|(key, refs)| (*key, refs.as_slice()))
 		.collect::<Vec<_>>();
 	let build = schema::validate(target, source);
-	let runtime = super::validation::validate_schema(target, &entries);
+	let runtime =
+		super::validation::validate_schema(target, &entries, &[]).map_err(|error| match error {
+			crate::SchemaError::Mismatches(changes) => {
+				crate::SchemaError::ChangedKeys(changes.into_iter().map(|diff| diff.key).collect())
+			}
+			other => other,
+		});
 	assert_eq!(build, runtime, "{target}");
 	build
+}
+
+#[test]
+fn diagnostics_only_walk_the_module_again_on_failure() {
+	use super::validation::{DIAGNOSTIC_PASSES, validate_schema};
+	let entries: &[(&str, &[&str])] = &[("title", &[]), ("title.tooltip", &["variable:name"])];
+	let before = DIAGNOSTIC_PASSES.get();
+	validate_schema("title = OK\n    .tooltip = { $name }\n", entries, &[]).unwrap();
+	assert_eq!(DIAGNOSTIC_PASSES.get(), before);
+	let invalid = "title = Sí\n    .tooltip = ¡Hola { $who }!\n";
+	let Err(crate::SchemaError::Mismatches(changes)) = validate_schema(invalid, entries, &[])
+	else {
+		panic!("missing diagnostic")
+	};
+	assert_eq!(DIAGNOSTIC_PASSES.get(), before + 1);
+	let actual = &changes[0].unexpected[0];
+	assert_eq!(&invalid[actual.range.clone()], "$who");
+	assert_eq!(actual.line, 2);
+	assert_eq!(actual.column, 24);
 }

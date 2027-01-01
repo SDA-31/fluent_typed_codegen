@@ -2,7 +2,7 @@
 //!
 //! A `greeting` message in `presentation/hud.ftl` becomes a method on
 //! the generated `Hud` type. Rust checks calls like `hud.msg_greeting("Ada")`.
-//! [fluent-typed](https://docs.rs/fluent-typed/0.10.1/fluent_typed/) formats the message.
+//! [fluent-typed](https://docs.rs/fluent-typed/0.11.0/fluent_typed/) formats the message.
 //!
 //! [Get Started](#get-started) · [Features](#features) ·
 //! [Examples](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/README.md#run-an-example) ·
@@ -20,7 +20,7 @@
 //!
 //! ```toml
 //! [package.metadata.localization]
-//! catalog = "assets/localizations/localization.toml"
+//! manifest = "assets/localizations/localization.toml"
 //!
 //! [dependencies.fluent_typed_codegen]
 //! version = "0.4.0"
@@ -123,7 +123,10 @@
 //!   or pass [bytes from an archive](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
 //! - **Updates.** Validate replacement text before switching catalogs.
 //!   Changes to languages, module paths or typed arguments require regeneration.
-//!   See the [generated API](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md).
+//!   To inspect a key and its arguments, use a
+//!   [message descriptor](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#inspect-a-message).
+//!   Call [`try_format`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error)
+//!   on the descriptor to handle a lookup or formatting error for one message.
 //!
 //! # Translation guides
 //!
@@ -140,12 +143,14 @@
 //!
 //! # Known issues
 //!
-//! Two limitations of `fluent-typed` 0.10.1 affect generated methods.
+//! Check these two cases when upgrading to `fluent-typed` 0.11.0.
 //!
 //! - An `(Element)` inside a select branch can panic during formatting
-//!   even after validation succeeds.
-//! - An argument used only through a message reference can leave the
-//!   caller without a generated method.
+//!   even after validation succeeds. The descriptor's `try_format` returns
+//!   `L10nError::Format` for a mismatched segment layout.
+//! - A message inherits arguments from the messages it references. If two
+//!   references need different types for the same argument, the build and
+//!   `cargo fluent-codegen check` report a missing typed accessor.
 //!
 //! See [examples and workarounds](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-issues).
 #![cfg_attr(
@@ -158,9 +163,10 @@ Choose the entry point that fits your build.
 | Task | API |
 | --- | --- |
 | Generate from `build.rs` | Return [`build()`] from `main` to print diagnostics and set the exit code. |
-| Handle errors yourself | Call [`from_cargo()`] and match [`BuildError`]. |
+| Configure one build | Pass [`CatalogBuildOptions`] to [`build_with_options()`]. |
+| Handle errors yourself | Call [`try_build()`] and match [`BuildError`]. |
 | Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
-| Add framework code | Implement [`Extension`] and call [`build_with()`], [`from_cargo_with()`] or [`generate_with()`]. |
+| Add framework code | Implement [`Extension`] and call [`build_with_extension()`], [`try_build_with_extension()`] or [`generate_with_extension()`]. |
 | Validate translations | Call [`check()`] for the whole catalog or a specific locale and module. |
 | Prepare files for delivery | Call [`export()`] to write complete FTL files to a new or empty directory. |
 
@@ -174,17 +180,32 @@ and [build configuration](https://github.com/SDA-31/fluent_typed_codegen/blob/ma
 #![cfg_attr(all(feature = "build", doctest), doc = include_str!("../docs/errors.md"))]
 #![warn(missing_docs)]
 mod macros;
+#[cfg(feature = "runtime")]
+mod message_info;
+#[cfg(feature = "runtime")]
+pub use message_info::{ArgumentInfo, ArgumentKind, ElementInfo, MessageInfo};
 mod manifest;
 
 pub use manifest::{LocalizationManifest, PathOrigin};
 
 #[cfg(feature = "build")]
 mod build_io;
+#[cfg(feature = "build")]
+mod build_options;
+#[cfg(feature = "build")]
+mod catalog_schema;
+#[cfg(feature = "build")]
+mod descriptors;
+#[cfg(feature = "build")]
+pub use build_options::CatalogBuildOptions;
+#[cfg(feature = "build")]
+pub use catalog_schema::{Attribute, CatalogSchema, Definition, Message, Method, Module};
+#[cfg(feature = "build")]
+pub use generation::outcome::{Decision, Origin};
 mod errors;
 #[cfg(feature = "build")]
 pub use errors::{
-	BuildError, IoOperation, ModuleMismatch, NameError, NameOwner, SchemaError, SyntaxNode,
-	UpstreamShapeError,
+	BuildError, IoOperation, ModuleMismatch, NameError, NameOwner, SyntaxNode, UpstreamShapeError,
 };
 mod configuration;
 pub use errors::{ConfigError, ConfigField, FieldError, ManifestError, PathError};
@@ -211,8 +232,13 @@ mod paths;
 mod references;
 #[cfg(feature = "build")]
 mod render;
-#[cfg(feature = "build")]
+#[cfg(feature = "runtime")]
 mod schema;
+#[cfg(feature = "runtime")]
+pub use errors::{ModuleLoadError, SchemaError, SchemaMismatch, UnexpectedReference};
+#[cfg(feature = "runtime")]
+#[doc(hidden)]
+pub use schema::validate_module as __validate_module;
 #[cfg(feature = "build")]
 mod settings;
 #[cfg(feature = "build")]
@@ -225,15 +251,18 @@ mod upstream;
 pub use configuration::CatalogConfig;
 #[cfg(feature = "build")]
 pub use extension::{Extension, Scope};
+#[cfg(feature = "cli")]
+#[doc(hidden)]
+pub use generation::cli_check;
 #[cfg(feature = "build")]
 pub use generation::{
-	CatalogReport, build, build_with, check, export, from_cargo, from_cargo_with, generate,
-	generate_with,
+	CatalogReport, build, build_with_extension, build_with_options, check, export, generate,
+	generate_with_extension, try_build, try_build_with_extension, try_build_with_options,
 };
 #[cfg(feature = "build")]
 pub use settings::Settings;
 
-/// Fluent runtime used by the generated accessors, pinned to version 0.10.1.
+/// Fluent runtime used by the generated accessors, pinned to version 0.11.0.
 /// Enabled by `runtime` or `build`; applications need no direct dependency.
 #[cfg(feature = "runtime")]
 pub use fluent_typed;

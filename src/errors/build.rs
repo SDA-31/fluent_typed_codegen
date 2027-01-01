@@ -163,7 +163,7 @@ impl fmt::Display for ModuleMismatch {
 
 /// An error while reading, validating or generating a catalog.
 ///
-/// Use [`from_cargo`](crate::from_cargo) to handle failures in your build script.
+/// Use [`try_build`](crate::try_build) to handle failures in your build script.
 /// For [`Self::Validation`], the report groups related diagnostics.
 /// Call [`CatalogReport::causes`](crate::CatalogReport::causes) to inspect the
 /// original input errors. Other variants identify the affected path, module
@@ -174,6 +174,13 @@ impl fmt::Display for ModuleMismatch {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {
+	/// A framework extension rejected the validated schema.
+	Extension {
+		/// Extension output requested by the caller.
+		filename: String,
+		/// Original error returned by the extension.
+		source: Box<dyn Error + 'static>,
+	},
 	/// A catalog failed one or more independent checks.
 	Validation {
 		/// Grouped diagnostics and any original input failures.
@@ -525,6 +532,7 @@ impl fmt::Display for BuildError {
 				"generated Rust `{}`: unsupported opaque {node:?} (Verbatim); emit structured Rust syntax instead",
 				file.display()
 			),
+			Self::Extension { filename, source } => write!(f, "extension {filename}: {source}"),
 			Self::InvalidExtensionFilename { filename } => {
 				write!(f, "invalid extension output filename: {filename:?}")
 			}
@@ -556,6 +564,7 @@ impl fmt::Display for BuildError {
 impl Error for BuildError {
 	fn source(&self) -> Option<&(dyn Error + 'static)> {
 		match self {
+			Self::Extension { source, .. } => Some(source.as_ref()),
 			Self::Validation { report } => report.causes().first().map(|error| error as _),
 			Self::Io { source, .. } => Some(source),
 			Self::Config { source, .. } => Some(source),

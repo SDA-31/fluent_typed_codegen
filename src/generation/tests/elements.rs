@@ -46,12 +46,32 @@ fn main() {
     };
 
     println!("validate=ok new=ok");
-    assert!(menu.msg_greeting("Ada").contains("Ada"));
+    let greeting = menu.msg_greeting("Ada");
+    assert!(greeting.contains("Ada"));
+    assert_eq!(menu.msg_heading("Ada"), greeting);
+    assert_eq!(menu.dsc_heading().format("Ada"), greeting);
+    assert_eq!(menu.dsc_heading().try_format("Ada").unwrap(), greeting);
 
-    #[cfg(feature = "indirect")]
-    let _ = menu.msg_heading("Ada");
+    let arguments = menu.dsc_heading().info.arguments;
+    assert_eq!(arguments.len(), 1);
+    assert_eq!(arguments[0].name, "name");
+    assert_eq!(arguments[0].kind, l10n::ArgumentKind::String);
+
+    // Same segment count, wrong kinds. The direct accessor assumes validated bytes.
+    let swapped = texts::Menu::new_unchecked(
+        texts::Locale::Ru, "notice = { -policy } { $icon }\n-policy = rules\n",
+    ).unwrap();
+    assert!(matches!(swapped.dsc_notice().try_format(),
+        Err(l10n::fluent_typed::L10nError::Format { id, .. }) if id == "notice"));
+
+    let checked = menu.dsc_notice().try_format();
+    if let Err(l10n::fluent_typed::L10nError::Format { id, .. }) = &checked {
+        assert_eq!(id, "notice");
+        println!("try_format=err");
+    }
 
     let notice = menu.msg_notice();
+    assert_eq!(checked.unwrap(), notice);
     let _: l10n::fluent_typed::prelude::ElementGap = notice.icon;
     assert_eq!(notice.s0, "");
     assert_eq!(notice.s1, " См. ");
@@ -70,10 +90,8 @@ name = "element-consumer"
 version = "0.0.0"
 edition = "2024"
 [package.metadata.localization]
-catalog = "localization.toml"
+manifest = "localization.toml"
 [workspace]
-[features]
-indirect = []
 [dependencies]
 l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-features = false, features = ["runtime"] }}
 [build-dependencies]
@@ -83,7 +101,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 		"build.rs",
 		r#"
 fn main() -> std::process::ExitCode {
-    match l10n::from_cargo() {
+    match l10n::try_build() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("preparation failed: {error}");
@@ -147,7 +165,7 @@ fn invoke(fixture: &Fixture, update: Option<&str>) -> Outcome {
 
 	// Distinguish the known upstream segment conversion failure from any other panic.
 	if !output.status.success()
-		&& stdout.trim() == "validate=ok new=ok"
+		&& stdout.trim() == "validate=ok new=ok\ntry_format=err"
 		&& stderr.contains("Result::unwrap()")
 		&& stderr.contains("Gap")
 	{
@@ -167,12 +185,12 @@ fn invoke(fixture: &Fixture, update: Option<&str>) -> Outcome {
 fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 	let fixture = consumer();
 	fixture.write("locales/ru/menu.ftl", &translation(CONTROL));
+
 	let control = build(&fixture, &[]);
-	let diagnostic = String::from_utf8_lossy(&control.stderr);
-	assert!(control.status.success(), "{diagnostic}");
 	assert!(
-		diagnostic.contains("'heading' is not generated"),
-		"{diagnostic}"
+		control.status.success(),
+		"{}",
+		String::from_utf8_lossy(&control.stderr)
 	);
 	assert_eq!(invoke(&fixture, None), Outcome::Rendered);
 	assert_eq!(invoke(&fixture, Some(CONTROL)), Outcome::Rendered);
@@ -187,14 +205,6 @@ fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 
 	// First replace only the bytes in the existing binary.
 	let external = invoke(&fixture, Some(NESTED));
-
-	let missing = build(&fixture, &["--locked", "--features", "indirect"]);
-	let diagnostic = String::from_utf8_lossy(&missing.stderr);
-	assert!(!missing.status.success());
-	assert!(
-		diagnostic.contains("E0599") && diagnostic.contains("msg_heading"),
-		"{diagnostic}"
-	);
 
 	// Then rebuild with exactly the same translation and inspect the embedded bytes.
 	fixture.write("locales/ru/menu.ftl", &translation(NESTED));
@@ -233,7 +243,7 @@ fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 
 	// Reproduce the published limitation only on the original registry package.
 	// Every candidate (including a local patch with the same version) must fix both paths.
-	if version == "0.10.1"
+	if version == "0.11.0"
 		&& dependency
 			.get("source")
 			.and_then(toml_edit::Item::as_str)

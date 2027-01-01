@@ -8,7 +8,7 @@ use toml_edit::DocumentMut;
 pub struct Settings {
 	/// TOML path relative to the consuming Cargo package; `..` can locate shared sources.
 	/// For example, `assets/localizations/localization.toml`.
-	pub catalog: PathBuf,
+	pub manifest: PathBuf,
 }
 
 impl Settings {
@@ -16,16 +16,16 @@ impl Settings {
 	/// No list of languages is required.
 	///
 	/// # Errors
-	/// Rejects invalid TOML, missing or invalid `catalog`, and nonportable or absolute paths.
+	/// Rejects invalid TOML, missing or invalid `manifest`, and nonportable or absolute paths.
 	/// Language settings belong to `localization.toml`, not Cargo metadata.
 	///
 	/// ```
 	/// use fluent_typed_codegen::Settings;
 	/// let settings = Settings::from_manifest(r#"
 	/// [package.metadata.localization]
-	/// catalog = "assets/localizations/localization.toml"
+	/// manifest = "assets/localizations/localization.toml"
 	/// "#)?;
-	/// assert_eq!(settings.catalog.to_str(), Some("assets/localizations/localization.toml"));
+	/// assert_eq!(settings.manifest.to_str(), Some("assets/localizations/localization.toml"));
 	/// # Ok::<(), fluent_typed_codegen::ConfigError>(())
 	/// ```
 	pub fn from_manifest(source: &str) -> Result<Self, ConfigError> {
@@ -41,8 +41,12 @@ impl Settings {
 			.and_then(|item| item.as_table())
 			.ok_or(ConfigError::MissingLocalizationTable)?;
 
+		if table.contains_key("catalog") {
+			return Err(ConfigError::RemovedCatalog);
+		}
+
 		let settings = Self {
-			catalog: string_field(table, ConfigField::Catalog)?.into(),
+			manifest: string_field(table, ConfigField::Manifest)?.into(),
 		};
 
 		settings.validate()?;
@@ -51,10 +55,10 @@ impl Settings {
 	}
 
 	pub(super) fn validate(&self) -> Result<(), ConfigError> {
-		paths::validate_catalog(&self.catalog)
+		paths::validate_catalog(&self.manifest)
 	}
 
-	pub(super) fn catalog_path(&self, package: &Path) -> PathBuf {
-		package.join(&self.catalog)
+	pub(super) fn manifest_path(&self, package: &Path) -> PathBuf {
+		package.join(&self.manifest)
 	}
 }

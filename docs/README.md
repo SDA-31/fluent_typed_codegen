@@ -27,9 +27,12 @@ Choose your version in the [Migration Guide](migrations/README.md).
 ## Use translations in Rust
 
 - [Generated catalog API](catalogs.md) maps files to Rust types and methods.
+- [Message descriptors](catalogs.md#inspect-a-message) expose keys, arguments and attributes.
+- [Handle a formatting error](catalogs.md#handle-a-formatting-error) with `try_format` when previewing a draft.
+- [Inspect a module error](errors.md#inspect-a-module-error) explains how to identify a rejected translation.
 - [Runtime loading](runtime-loading.md) covers embedding, files, bytes and loading one module on demand.
 - [Numbers, plurals and RTL](formatting.md) explains how to keep displayed numbers and grammar in sync.
-- [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and indirect arguments.
+- [Known Issues](errors.md#known-issues) covers nested `(Element)` markers and conflicting argument types in message references.
 - [Typed errors](errors.md#typed-errors) and [catalog checks in Rust](errors.md#check-a-catalog-from-rust) cover custom error handling.
 - [Build configuration and extensions](build.md) covers Cargo features, generated files and framework hooks.
 - Browse the [API reference](https://docs.rs/fluent_typed_codegen/) or

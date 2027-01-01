@@ -19,7 +19,7 @@ use toml_edit::{DocumentMut, Table};
 pub struct CatalogConfig {
 	/// Required `translations-directory`, relative to the configuration file.
 	/// Use `.` for locale folders beside the file.
-	pub languages_directory: PathBuf,
+	pub translations_directory: PathBuf,
 	/// Canonical locale code whose messages and annotations define the typed API.
 	pub source_language: String,
 	/// Startup locale. At build time this sets both `Locale::default()` and
@@ -48,13 +48,13 @@ impl CatalogConfig {
 	/// source-language = "en"
 	/// "#)?;
 	/// assert_eq!(config.default_language, "en");
-	/// assert_eq!(config.languages_directory, std::path::Path::new("."));
+	/// assert_eq!(config.translations_directory, std::path::Path::new("."));
 	/// # Ok::<(), fluent_typed_codegen::ConfigError>(())
 	/// ```
 	pub fn parse(source: &str) -> Result<Self, ConfigError> {
 		let document = parse_document(source)?;
 		let table = document.as_table();
-		let languages_directory = PathBuf::from(translations_directory(table)?);
+		let translations_directory = PathBuf::from(translations_directory(table)?);
 		let source_language = string_field(table, ConfigField::SourceLanguage)?;
 		let default_language = if table.contains_key(ConfigField::DefaultLanguage.as_ref()) {
 			string_field(table, ConfigField::DefaultLanguage)?
@@ -62,10 +62,10 @@ impl CatalogConfig {
 			source_language.clone()
 		};
 
-		paths::validate_relative(&languages_directory, ConfigField::TranslationsDirectory)?;
+		paths::validate_relative(&translations_directory, ConfigField::TranslationsDirectory)?;
 
 		Ok(Self {
-			languages_directory,
+			translations_directory,
 			source_language,
 			default_language,
 		})

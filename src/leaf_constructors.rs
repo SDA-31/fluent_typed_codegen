@@ -5,6 +5,7 @@ use syn::Ident;
 
 pub(super) fn render(
 	implementation: &Ident,
+	descriptors: &Ident,
 	module: &str,
 	entries: Vec<TokenStream>,
 ) -> TokenStream {
@@ -42,7 +43,7 @@ pub(super) fn render(
 			#implementation::L10nLanguage::new(locale, bytes)
 				.map(|catalog| Self(::std::sync::Arc::new(catalog), locale))
 				.map_err(|error| LoadError::Module {
-					locale: ::std::option::Option::Some(locale), path: Self::PATH.into(), message: error.to_string(),
+					locale: ::std::option::Option::Some(locale), path: Self::PATH.into(), source: __fluent_codegen::ModuleLoadError::Upstream(error),
 				})
 		}
 
@@ -54,21 +55,22 @@ pub(super) fn render(
 		/// Rejects invalid UTF-8, syntax, duplicate declarations and changed public
 		/// contracts. References must resolve without cycles, even in unused terms.
 		pub fn validate(bytes: &[u8]) -> ::std::result::Result<(), LoadError> {
-			let check = || -> ::std::result::Result<(), ::std::string::String> {
-				let source = ::std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-				__validation::validate_schema(source, &[#(#entries,)*]).map_err(|error| error.to_string())?;
-				fluent_typed::validate_ftl(bytes, #implementation::MESSAGE_CONTRACTS)
-					.map_err(|error| error.to_string())
-			};
-			check().map_err(|message| LoadError::Module {
-				locale: ::std::option::Option::None, path: Self::PATH.into(), message,
+			__fluent_codegen::__validate_module(
+				bytes,
+				&[#(#entries,)*],
+				#descriptors::__MESSAGES,
+				#implementation::MESSAGE_CONTRACTS,
+			).map_err(|source| LoadError::Module {
+				locale: ::std::option::Option::None,
+				path: Self::PATH.into(),
+				source,
 			})
 		}
 
 		fn __validate_for_locale(locale: Locale, bytes: &[u8]) -> ::std::result::Result<(), LoadError> {
 			Self::validate(bytes).map_err(|error| match error {
-				LoadError::Module { path, message, .. } => LoadError::Module {
-					locale: ::std::option::Option::Some(locale), path, message,
+				LoadError::Module { path, source, .. } => LoadError::Module {
+					locale: ::std::option::Option::Some(locale), path, source,
 				},
 				other => other,
 			})

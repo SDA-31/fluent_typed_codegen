@@ -6,14 +6,14 @@ mod transports;
 #[allow(dead_code)]
 mod texts {
 	use l10n as __fluent_codegen;
-	use l10n::{fluent_syntax, fluent_typed};
+	use l10n::fluent_typed;
 	include!("../generated/translations.rs");
 }
 
 #[allow(dead_code)]
 mod terms {
 	use l10n as __fluent_codegen;
-	use l10n::{fluent_syntax, fluent_typed};
+	use l10n::fluent_typed;
 	include!("../terms/translations.rs");
 }
 
@@ -145,7 +145,7 @@ fn visible(text: String) -> String {
 fn isolated_file(locale: Locale, expected: &[String; 6]) {
 	let manifest = l10n::LocalizationManifest::from_config(
 		l10n::CatalogConfig {
-			languages_directory: ".".into(),
+			translations_directory: ".".into(),
 			source_language: "en".into(),
 			default_language: "ru".into(),
 		},

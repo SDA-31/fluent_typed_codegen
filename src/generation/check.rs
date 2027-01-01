@@ -47,7 +47,29 @@ pub fn check(
 	locale: Option<&str>,
 	module: Option<&str>,
 ) -> Result<CatalogReport, BuildError> {
-	Ok(verified(catalog, locale, module)?.report)
+	Ok(validate(catalog, locale, module, &Default::default(), true)?.report)
+}
+
+/// Check using the command-line argument policy without running a build script.
+///
+/// # Errors
+/// See [`check`]. The caller must also inspect [`CatalogReport::is_valid`].
+#[cfg(feature = "cli")]
+#[doc(hidden)]
+pub fn cli_check(
+	catalog: &Path,
+	locale: Option<&str>,
+	module: Option<&str>,
+	allow_untyped: bool,
+	require_methods: bool,
+) -> Result<CatalogReport, BuildError> {
+	let options = crate::CatalogBuildOptions::default();
+	let options = if allow_untyped {
+		options.allow_untyped_arguments()
+	} else {
+		options
+	};
+	Ok(validate(catalog, locale, module, &options, require_methods)?.report)
 }
 
 pub(super) fn verified(
@@ -55,7 +77,17 @@ pub(super) fn verified(
 	locale: Option<&str>,
 	module: Option<&str>,
 ) -> Result<CatalogSources, BuildError> {
-	let mut sources = inspect(catalog, locale, module)?;
+	validate(catalog, locale, module, &Default::default(), false)
+}
+
+fn validate(
+	catalog: &Path,
+	locale: Option<&str>,
+	module: Option<&str>,
+	options: &crate::CatalogBuildOptions,
+	require_methods: bool,
+) -> Result<CatalogSources, BuildError> {
+	let sources = inspect(catalog, locale, module, options)?;
 	if !sources.report.is_valid() {
 		return Ok(sources);
 	}
@@ -63,12 +95,15 @@ pub(super) fn verified(
 		BuildError::io(IoOperation::CreateDirectory, &std::env::temp_dir(), source)
 	})?;
 	let output = build_io::canonicalize(scratch.path())?;
-	sources.stage(&output)?;
 	let paths = sources.paths();
 	let tree = Node::build(&paths)?;
-	upstream::generate(&sources, &paths, &output)?;
-	message_types::verify_structured(&sources, &output)?;
-	let types = message_types::discover(&paths, &output)?;
+	let (modules, _) = upstream::generate(&sources, &paths, &output)?;
+	message_types::verify_structured(&sources, &modules, &output)?;
+	let types = message_types::discover(&modules)?;
 	message_types::validate(&tree, &types)?;
+	if require_methods {
+		crate::CatalogSchema::prepare(&sources, &tree, &modules, &types)?;
+	}
+
 	Ok(sources)
 }

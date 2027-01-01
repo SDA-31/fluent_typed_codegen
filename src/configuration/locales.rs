@@ -132,7 +132,7 @@ pub(crate) fn locale_settings(
 	Ok(locales)
 }
 
-fn identifier(tag: &str, path: &str) -> Result<LanguageIdentifier, String> {
+pub(crate) fn identifier(tag: &str, path: &str) -> Result<LanguageIdentifier, String> {
 	let id = tag
 		.parse::<LanguageIdentifier>()
 		.map_err(|error| format!("{path}: invalid locale {tag:?}: {error}"))?;

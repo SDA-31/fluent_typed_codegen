@@ -23,6 +23,9 @@ pub(super) struct SourceModule {
 /// All languages share the source language's module paths and reference schema.
 pub(super) struct CatalogSources {
 	pub modules: Vec<SourceModule>,
+	pub options: crate::CatalogBuildOptions,
+	pub definitions: Vec<crate::Definition>,
+	pub schemas: BTreeMap<String, crate::schema::Schema>,
 	pub configuration: CatalogConfig,
 	pub root: PathBuf,
 	pub catalog: PathBuf,
@@ -31,31 +34,38 @@ pub(super) struct CatalogSources {
 	pub parents: BTreeMap<String, Option<String>>,
 }
 
-pub(super) fn discover(package: &Path, settings: &Settings) -> Result<CatalogSources, BuildError> {
+pub(super) fn discover(
+	package: &Path,
+	settings: &Settings,
+	options: &crate::CatalogBuildOptions,
+) -> Result<CatalogSources, BuildError> {
 	settings.validate()?;
-	let mut sources = inspect(&settings.catalog_path(package), None, None)?;
-
-	if sources.report.causes.len() == 1
-		&& sources.report.errors.len() == 1
-		&& sources.report.unknown.is_empty()
-	{
-		return Err(sources.report.causes.pop().unwrap());
-	}
-
-	if !sources.report.is_valid() {
-		return Err(BuildError::Validation {
-			report: Box::new(sources.report),
-		});
-	}
-
-	for warning in &sources.report.warnings {
-		println!("cargo::warning={warning}");
-	}
-
-	Ok(sources)
+	let sources = inspect(&settings.manifest_path(package), None, None, options)?;
+	sources.into_validated()
 }
 
 impl CatalogSources {
+	fn into_validated(mut self) -> Result<Self, BuildError> {
+		if self.report.causes.len() == 1
+			&& self.report.errors.len() == 1
+			&& self.report.unknown.is_empty()
+		{
+			return Err(self.report.causes.pop().unwrap());
+		}
+
+		if !self.report.is_valid() {
+			return Err(BuildError::Validation {
+				report: Box::new(self.report),
+			});
+		}
+
+		for warning in &self.report.warnings {
+			println!("cargo::warning={warning}");
+		}
+
+		Ok(self)
+	}
+
 	pub fn paths(&self) -> Vec<String> {
 		self.modules
 			.iter()
@@ -64,7 +74,7 @@ impl CatalogSources {
 			.collect()
 	}
 
-	pub fn stage(&mut self, output: &Path) -> Result<(), BuildError> {
+	pub fn plan_paths(&mut self, output: &Path) -> Result<(), BuildError> {
 		for module in &mut self.modules {
 			let target = build_io::output_path(
 				output,
@@ -72,8 +82,6 @@ impl CatalogSources {
 					.join(&module.language)
 					.join(&module.path),
 			)?;
-			build_io::create_dir_all(target.parent().unwrap())?;
-			build_io::write(&target, module.text.as_bytes())?;
 			module.absolute = target;
 		}
 		Ok(())
@@ -85,15 +93,27 @@ pub(super) fn inspect(
 	config_path: &Path,
 	selected: Option<&str>,
 	module: Option<&str>,
+	options: &crate::CatalogBuildOptions,
 ) -> Result<CatalogSources, BuildError> {
 	let config_path = config_path.to_owned();
 	let toml = read(&config_path)?;
-	let configuration = CatalogConfig::parse(&toml).map_err(|source| BuildError::Config {
+	let mut configuration = CatalogConfig::parse(&toml).map_err(|source| BuildError::Config {
 		path: Some(config_path.clone()),
 		source,
 	})?;
 
-	let (root, languages) = inventory(&config_path, &configuration)?;
+	options.apply(&mut configuration, &config_path)?;
+
+	let (root, languages) =
+		inventory(&config_path, &configuration).map_err(|error| {
+			match &options.translations_directory {
+				Some(directory) => BuildError::Catalog {
+					path: config_path.clone(),
+					message: format!("with_translations_directory({directory:?}): {error}"),
+				},
+				None => error,
+			}
+		})?;
 	let catalog = build_io::canonicalize(&config_path)?;
 	let fail = |message: String| BuildError::Catalog {
 		path: catalog.clone(),
@@ -108,6 +128,13 @@ pub(super) fn inspect(
 
 	for locale in [original, &configuration.default_language] {
 		if !parents.contains_key(locale) || (locale == original && !languages.contains(locale)) {
+			if locale != original && options.startup_language.is_some() {
+				return Err(fail(format!(
+					"with_startup_language({locale:?}): locale unavailable in {}",
+					root.display()
+				)));
+			}
+
 			return Err(BuildError::MissingLocale {
 				locale: locale.clone(),
 				root,
@@ -156,6 +183,9 @@ pub(super) fn inspect(
 		..CatalogReport::default()
 	};
 	let mut result = CatalogSources {
+		options: options.clone(),
+		definitions: Vec::new(),
+		schemas: BTreeMap::new(),
 		modules: Vec::new(),
 		configuration,
 		root,
@@ -190,7 +220,7 @@ fn inventory(
 		.expect("package-joined catalog has a parent")
 		.to_owned();
 
-	for component in configuration.languages_directory.components() {
+	for component in configuration.translations_directory.components() {
 		root.push(component);
 		let metadata = build_io::symlink_metadata(&root)?;
 
@@ -345,6 +375,32 @@ impl CatalogSources {
 			report.causes.push(error);
 			return;
 		}
+		self.schemas.insert(
+			path.trim_end_matches(".ftl").to_owned(),
+			reference.schema.clone(),
+		);
+		for (locale, document) in &docs {
+			self.definitions
+				.extend(document.definitions.iter().map(|(key, entry)| {
+					crate::Definition {
+						locale: locale.clone(),
+						module: path.into(),
+						key: key.clone(),
+						line: entry.line,
+						path: document.path.clone(),
+						rule_line: entry.rule_line,
+						attributes: document
+							.schema
+							.range(key.clone()..)
+							.take_while(|(id, _)| id.starts_with(key))
+							.filter_map(|(id, _)| {
+								id.strip_prefix(key)?.strip_prefix('.').map(str::to_owned)
+							})
+							.collect(),
+					}
+				}));
+		}
+
 		let lookup = Lookup {
 			original,
 			path,

@@ -121,7 +121,7 @@ fn catalog(package: &Value) -> Result<Option<PathBuf>, String> {
 		fs::read_to_string(manifest).map_err(|error| format!("{}: {error}", manifest.display()))?;
 	let settings = Settings::from_manifest(&source)
 		.map_err(|error| format!("{}: {error}", manifest.display()))?;
-	let path = root.join(settings.catalog);
+	let path = root.join(settings.manifest);
 
 	path.canonicalize()
 		.map(Some)

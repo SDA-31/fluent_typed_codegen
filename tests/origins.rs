@@ -11,13 +11,20 @@ fn search_returns_all_ftl_matches_including_inherited_modules_and_omitted_method
 	catalog.write("es-MX/ui/main-menu.ftl", "# Local\ntitle = Menú\n");
 	catalog.write(
 		"en/ui/pause-menu.ftl",
-		"# $name (String) - Player.\ntitle = Paused by { $name }\nheading = { title }\n",
+		"# $count (String)\ntitle = Paused by { $count }\n# $count (Number)\ntotal = { $count }\nheading = { title } { total }\n",
 	);
 	catalog.write(
 		"es/ui/pause-menu.ftl",
-		"title = Pausa de { $name }\nheading = { title }\n",
+		"title = Pausa de { $count }\ntotal = { $count }\nheading = { title } { total }\n",
 	);
 
+	catalog.report("check", &[], 1);
+	catalog.report("check", &["--allow-untyped-arguments"], 1);
+	catalog.report(
+		"check",
+		&["--locale", "es-MX", "--module", "ui/main-menu.ftl"],
+		0,
+	);
 	let tree = catalog.report("tree", &["--locale", "es-MX"], 0);
 	assert!(
 		tree.contains("ui/main-menu.ftl") && tree.contains("ui/pause-menu.ftl"),
@@ -44,10 +51,10 @@ fn search_returns_all_ftl_matches_including_inherited_modules_and_omitted_method
 	);
 	assert!(!titles.contains(".ftl heading "), "{titles}");
 
-	// Searching the FTL still finds a definition whose indirect argument prevents method generation.
+	// The two references require incompatible types for the same argument.
 	let heading = catalog.report("origins", &["--locale", "es-MX", "--key", "heading"], 0);
 	assert!(
-		heading.contains("heading Inherited") && heading.contains("es/ui/pause-menu.ftl:2"),
+		heading.contains("heading Inherited") && heading.contains("es/ui/pause-menu.ftl:3"),
 		"{heading}"
 	);
 	assert!(

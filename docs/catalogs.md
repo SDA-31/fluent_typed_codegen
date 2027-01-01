@@ -4,6 +4,8 @@ The examples use the English and Spanish files from [Get Started](../README.md#g
 For complete programs, see [Loading translations in a Rust application](runtime-loading.md).
 
 - [Typed translation scopes](#typed-translation-scopes)
+- [Inspect a message](#inspect-a-message)
+- [Handle a formatting error](#handle-a-formatting-error)
 - [Loading and replacing translations](#loading-and-replacing-translations)
 - [Explicit file and embedded sources](#explicit-file-and-embedded-sources)
 - [Naming and references](#naming-and-references)
@@ -37,6 +39,71 @@ the [HUD](../examples/elements/assets/localizations/en/presentation/hud.ftl)
 defines `prompt`. Its result type is `texts::presentation::HudPrompt`. The same key in another file can have a
 different type.
 Clones share immutable catalogs through `Arc`.
+
+## Inspect a message
+
+Call `hud.msg_greeting("Ada")` when you need the text. To inspect the key or
+the argument list as well, use a descriptor from the same HUD.
+
+```rust
+let hud = translations.presentation().hud();
+let greeting = hud.dsc_greeting();
+assert_eq!(greeting.info.key, "greeting");
+assert_eq!(greeting.info.arguments[0].name, "name");
+assert_eq!(greeting.format("Ada"), hud.msg_greeting("Ada"));
+```
+
+The descriptor borrows the module. `owner()` returns that module, and
+`info` points to the static metadata also used for [validation errors](errors.md#inspect-a-module-error).
+`format` takes the same arguments and returns the same type as the message
+method, including a structured result for [inline elements](../examples/elements/README.md).
+
+If you add an attribute in each locale, the descriptor groups it under the
+message. For example, in the English HUD, replace the existing `title` with
+the following entry.
+
+```ftl
+title = Dashboard
+    .tooltip = Open the dashboard
+```
+
+```rust
+let title = hud.dsc_title();
+assert_eq!(title.tooltip.format(), hud.msg_title_tooltip());
+assert!(std::ptr::eq(title.tooltip.owner(), hud));
+```
+
+For a message with only attributes, `info.has_value()` returns `false`.
+Only its attributes have `format` and `try_format` methods. The attribute names
+`.info`, `.owner`, `.format` and `.try-format` become `_info`, `_owner`, `_format`
+and `_try_format` to keep descriptor methods and metadata accessible.
+You can set the `msg_` and `dsc_` prefixes independently in [build.rs](build.md#build-two-editions).
+
+## Handle a formatting error
+
+A translation editor can preview a draft while the translator is still
+working on the tooltip. Use `try_format` to handle an error for that one
+field. It takes the same arguments as `format` and returns
+`Result<T, fluent_typed_codegen::fluent_typed::L10nError>`. For a structured
+message, `T` is the same generated struct you get from the direct method.
+
+With the `title` and `.tooltip` above, the editor can show the draft title
+and keep the last good tooltip.
+
+```rust
+let draft = texts::presentation::Hud::new_unchecked(texts::Locale::En, "title = Overview")?;
+let title = draft.dsc_title();
+let heading = title.try_format()?;
+let tooltip = title.tooltip.try_format().unwrap_or_else(|error| {
+    eprintln!("{error}");
+    hud.msg_title_tooltip()
+});
+```
+
+Here `hud` is the previously loaded, working translation. The application
+chooses what to show on error. Use checked loading for translation packs.
+The editor deliberately skips contract checks for its own draft.
+`try_format` cannot detect a wrong translation that Fluent successfully formats.
 
 ## Loading and replacing translations
 
@@ -74,7 +141,7 @@ validation still allocate their own structures. Generated scopes also implement
 Checked loading validates message keys and attributes, local references
 and upstream typed contracts. Terms may vary between translations. See
 [known upstream limitations](errors.md#known-issues)
-for indirect arguments and structured `(Element)` messages.
+for conflicting argument types in message references and structured `(Element)` messages.
 `new_unchecked` is a **safe** method that skips those compatibility checks. UTF-8
 and Fluent parsing still run. Incompatible input may later cause accessor panics
 or formatting failures. No constructor retains a borrow of the supplied bytes.
@@ -185,7 +252,7 @@ its relative directory layout. With an existing `CatalogConfig`, use
 `from_config` to load the same FTL files without shipping the TOML.
 
 `MODULES` records `(locale, relative module path)` without translation data.
-`CATALOG_PATH` and `LANGUAGES_DIRECTORY` describe the build-time layout.
+`MANIFEST_PATH` and `TRANSLATIONS_DIRECTORY` describe the build-time layout.
 Runtime storage addresses and loader roots belong to the application.
 Use [a verifier compiled with the deployed build](../examples/regional-menu/README.md#test-an-update-with-the-same-executable)
 to check a new translation pack against its consumer.

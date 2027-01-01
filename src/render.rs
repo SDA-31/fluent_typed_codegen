@@ -1,7 +1,7 @@
 //! Emit independent catalog/group wrappers around upstream typed message APIs.
 use crate::{
-	BuildError, Extension, Scope, build_io, discovery::CatalogSources, locale,
-	message_types::MessageTypes, schema, tree::Node,
+	BuildError, Extension, Scope, discovery::CatalogSources, locale, message_types::MessageTypes,
+	schema, tree::Node,
 };
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -12,6 +12,7 @@ pub(super) fn render(
 	root: &Node,
 	sources: &CatalogSources,
 	message_types: &MessageTypes,
+	catalog: &crate::CatalogSchema<'_>,
 	extension: Option<&dyn Extension>,
 ) -> Result<TokenStream, BuildError> {
 	let imports = extension
@@ -19,42 +20,41 @@ pub(super) fn render(
 		.unwrap_or_default();
 	let locale = locale::render(sources)?;
 	let embedding = crate::embedding::Recipes::new(sources)?.manifest(root);
-	let mut schemas = BTreeMap::new();
-
-	for module in sources
-		.modules
-		.iter()
-		.filter(|module| module.language == sources.configuration.source_language)
-	{
-		let source = build_io::read_to_string(&module.absolute)?;
-		schemas.insert(
-			module.path.trim_end_matches(".ftl").to_owned(),
-			schema::schema(&source).map_err(|source| BuildError::Schema {
-				path: module.absolute.clone(),
-				locale: module.language.clone(),
-				source,
-			})?,
-		);
-	}
-
-	let tree = render_node(root, true, message_types, &schemas, extension);
+	let tree = render_node(
+		root,
+		true,
+		message_types,
+		&sources.schemas,
+		catalog,
+		extension,
+	);
 	let errors = syn::parse_file(include_str!("../templates/error.rs")).map_err(|source| {
 		BuildError::Syntax {
 			file: "templates/error.rs".into(),
 			source,
 		}
 	})?;
-	let catalog = syn::parse_file(include_str!("../templates/catalog.rs")).map_err(|source| {
-		BuildError::Syntax {
-			file: "templates/catalog.rs".into(),
-			source,
-		}
-	})?;
-	let mut scopes = Vec::new();
-	collect_scopes(root, &[], &[], &mut scopes);
-	let items = extension
-		.map(|extension| extension.root_items(&scopes))
-		.unwrap_or_default();
+	let constructors =
+		syn::parse_file(include_str!("../templates/catalog.rs")).map_err(|source| {
+			BuildError::Syntax {
+				file: "templates/catalog.rs".into(),
+				source,
+			}
+		})?;
+	let mut items = Vec::new();
+	if let Some(extension) = extension {
+		items = extension.root_items(catalog.scopes());
+		items.extend(
+			extension
+				.schema_items(catalog)
+				.map_err(|source| BuildError::Extension {
+					filename: extension.filename().to_owned(),
+					source,
+				})?,
+		);
+		crate::source::validate_items(&items, extension.filename())?;
+		catalog.validate_items(&items)?;
+	}
 
 	Ok(quote! {
 		#(#imports)*
@@ -65,13 +65,9 @@ pub(super) fn render(
 
 		#[allow(unused_imports)]
 		pub use __catalog_metadata::{
-			CATALOG_PATH, DEFAULT_LANGUAGE, SOURCE_LANGUAGE,
-			LANGUAGES_DIRECTORY, CATALOG_CONFIG, MODULES,
+			MANIFEST_PATH, DEFAULT_LANGUAGE, SOURCE_LANGUAGE,
+			TRANSLATIONS_DIRECTORY, MANIFEST_CONFIG, MODULES,
 		};
-
-		mod __validation {
-			include!("validation.rs");
-		}
 
 		/// Shared source contract and I/O error types, independent of this generated schema.
 		#[doc(inline)]
@@ -82,7 +78,7 @@ pub(super) fn render(
 		#errors
 		#embedding
 		#tree
-		#catalog
+		#constructors
 		#(#items)*
 	})
 }
@@ -92,6 +88,7 @@ fn render_node(
 	root: bool,
 	message_types: &MessageTypes,
 	schemas: &BTreeMap<String, schema::Schema>,
+	catalog: &crate::CatalogSchema<'_>,
 	extension: Option<&dyn Extension>,
 ) -> TokenStream {
 	let ty = identifier(&node.ty);
@@ -143,7 +140,12 @@ fn render_node(
 			quote! {
 				pub struct #ty(::std::sync::Arc<#implementation::L10nLanguage>, Locale);
 			},
-			crate::leaf_constructors::render(&implementation, &module, entries.collect()),
+			crate::leaf_constructors::render(
+				&implementation,
+				name.as_ref().expect("a leaf has a name"),
+				&module,
+				entries.collect(),
+			),
 			quote! {
 				let source = sources.get(#module)
 					.ok_or_else(|| LoadError::MissingModules {
@@ -287,6 +289,7 @@ fn render_node(
 
 	if node.leaf.is_some() {
 		let source = format!("modules/{}/translations.rs", node.path);
+		let descriptors = crate::descriptors::render(&catalog.modules[&node.path], &implementation);
 		let exports = message_types[&node.path].iter().map(|export| {
 			let original = &export.original;
 			let alias = &export.alias;
@@ -317,16 +320,21 @@ fn render_node(
 			mod #implementation {
 				use super::fluent_typed;
 				include!(#source);
+
+				pub(super) fn __bundle(language: &L10nLanguage) -> &fluent_typed::prelude::L10nBundle {
+					&language.0
+				}
 			}
 
 			#(#exports)*
+			#descriptors
 		};
 	}
 
 	let children = node
 		.children
 		.values()
-		.map(|child| render_node(child, false, message_types, schemas, extension));
+		.map(|child| render_node(child, false, message_types, schemas, catalog, extension));
 
 	if root {
 		return quote! {
@@ -345,7 +353,7 @@ fn render_node(
 
 		#[doc = #description]
 		pub mod #name {
-			use super::{fluent_typed, Locale, LoadError, LocalizationManifest, __validation};
+			use super::{__fluent_codegen, fluent_typed, Locale, LoadError, LocalizationManifest};
 			#(#imports)*
 			#(#children)*
 		}
@@ -378,7 +386,12 @@ pub(super) fn validate_extension(
 	Ok(())
 }
 
-fn collect_scopes(node: &Node, namespace: &[Ident], accessors: &[Ident], scopes: &mut Vec<Scope>) {
+pub(crate) fn collect_scopes(
+	node: &Node,
+	namespace: &[Ident],
+	accessors: &[Ident],
+	scopes: &mut Vec<Scope>,
+) {
 	let ty = identifier(&node.ty);
 	scopes.push(Scope {
 		type_path: parse_quote!(#(#namespace::)* #ty),

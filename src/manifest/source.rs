@@ -139,7 +139,7 @@ impl LocalizationManifest {
 	/// use fluent_typed_codegen::{CatalogConfig, LocalizationManifest, PathOrigin};
 	///
 	/// let config = CatalogConfig {
-	///     languages_directory: ".".into(),
+	///     translations_directory: ".".into(),
 	///     source_language: "en".into(),
 	///     default_language: "en".into(),
 	/// };
@@ -228,7 +228,7 @@ impl LocalizationManifest {
 				}
 
 				paths::validate_relative(
-					&config.languages_directory,
+					&config.translations_directory,
 					ConfigField::TranslationsDirectory,
 				)
 				.map_err(|source| ManifestError::Config { source })?;
@@ -236,7 +236,7 @@ impl LocalizationManifest {
 				let path = origin
 					.parent()
 					.unwrap_or_else(|| Path::new(""))
-					.join(&config.languages_directory)
+					.join(&config.translations_directory)
 					.join(locale)
 					.join(path);
 				fs::read(&path)
@@ -297,7 +297,7 @@ impl LocalizationManifest {
 		let config = CatalogConfig {
 			source_language: source_language.into(),
 			default_language: default_language.into(),
-			languages_directory: directory.into(),
+			translations_directory: directory.into(),
 		};
 		Self {
 			source: Source::Embedded {

@@ -2,15 +2,15 @@
 
 The standard `build.rs` remains unchanged: return `fluent_typed_codegen::build()`
 from `main() -> std::process::ExitCode`. It prints readable diagnostics and returns
-failure without a panic. Use `from_cargo()` when the caller needs to handle failures.
+failure without a panic. Use `try_build()` when the caller needs to handle failures.
 
 ```no_run
 fn main() -> Result<(), fluent_typed_codegen::BuildError> {
-    fluent_typed_codegen::from_cargo()
+    fluent_typed_codegen::try_build()
 }
 ```
 
-`from_cargo`, `from_cargo_with`, `generate` and `generate_with` return `BuildError`.
+`try_build`, `try_build_with_extension`, `generate` and `generate_with_extension` return `BuildError`.
 Match variants to distinguish missing Cargo environment, configuration failures,
 I/O, catalog/module mismatches, schema/reference problems and generation failures.
 I/O errors retain the operation, native filesystem path and `std::io::Error`.
@@ -66,10 +66,43 @@ underlying parser, configuration, I/O and upstream errors where available.
 Applications using `?` with a compatible error type continue to propagate failures.
 Replace explicitly declared `Result<_, String>` with the appropriate typed error,
 or convert deliberately with `map_err(|error| error.to_string())` at an application
-boundary. These changes concern configuration and host generation; generated
-catalog constructors retain their existing `LoadError` API. Build-only types and
+boundary. Build-only types and
 Rust syntax-generation dependencies remain behind `build`. The `runtime` feature
 provides pinned Fluent re-exports; std-only manifest contracts need no dependencies.
+
+## Inspect a module error
+
+Log `error` with `Display` for the locale, path and first failing stage. For a
+message that expects `$name (String)` in `title.tooltip`, these incoming bytes
+identify a different variable on line 2.
+
+```ftl
+title = Perfil
+    .tooltip = ¡Hola, { $who }!
+```
+
+A checked constructor reports `es/profile.ftl`, `title.tooltip`, the expected
+argument and the position of `$who`. Ranges refer to the received UTF-8 bytes.
+The CLI traces authored sources separately, before inheritance.
+
+```ignore
+fn report(error: &texts::LoadError) {
+    eprintln!("{error}");
+    if let Some(encoding) = error.utf8_error() {
+        eprintln!("Invalid UTF-8 at byte {}", encoding.valid_up_to());
+    }
+}
+```
+
+| Method | What it preserves |
+| --- | --- |
+| `schema_error()` | Borrowed `SchemaError`. For `Mismatches`, each entry links to the descriptor's static `info` when the key is known. |
+| `l10n_error()` | Borrowed `fluent_typed::L10nError`, including the full list of contract violations. |
+| `utf8_error()` | A copy of the UTF-8 diagnostic for both checked and unchecked construction. |
+
+`validate` has no selected locale. Constructors supply the requested locale.
+File read failures retain the `ManifestError` and underlying I/O cause through
+`std::error::Error::source`. A missing key has no invented source position.
 
 ## Diagnose a translation
 
@@ -86,7 +119,7 @@ provides pinned Fluent re-exports; std-only manifest contracts need no dependenc
 
 ### A structured message panics after successful validation
 
-With `fluent-typed` 0.10.1, moving an `(Element)` marker into a branch of a
+With `fluent-typed` 0.11.0, moving an `(Element)` marker into a branch of a
 Fluent select expression can cause a panic when you call the generated
 method. Both `validate` and `new` can accept the translation. This affects
 translations supplied at build time and external files replaced later.
@@ -120,16 +153,41 @@ notice = { $icon } См. { 1 ->
 ```
 
 The selector always picks `[1]`. Both `validate` and `new` succeed, but
-`msg_notice()` panics because it only recognizes markers at the top level.
+`msg_notice()` and `dsc_notice().format()` panic because the generated
+accessor only recognizes markers at the top level. To handle this case,
+call `menu.dsc_notice().try_format()`. For this translation it returns
+`Err(L10nError::Format { .. })`. See [Handle a formatting error](catalogs.md#handle-a-formatting-error).
+
 Before shipping a translation pack, call the affected methods in a separate
 test process using the files you plan to distribute.
 
 ### A message has no generated method
 
-With `fluent-typed` 0.10.1, an argument used only through an indirect message
-reference can leave a message without a generated accessor. Check build
-warnings and compile a consumer that calls each required method. Prefer
-passing annotated arguments directly to the message.
+Starting with `fluent-typed` 0.11.0, a message inherits the arguments
+of the messages it references. Here both `msg_greeting("Ada")` and
+`msg_welcome("Ada")` work.
+
+```ftl
+# $name (String)
+greeting = Hello, { $name }!
+welcome = { greeting } Welcome back.
+```
+
+If two references require different types for the same argument,
+`fluent-typed` skips the caller's method. The build and
+`cargo fluent-codegen check` report `welcome: missing typed accessor`
+for this example.
+
+```ftl
+# $count (String)
+label = { $count }
+# $count (Number)
+total = { $count }
+welcome = { label } { total }
+```
+
+Give the display string its own name, such as `$display`, in the
+annotation and all translations of `label`. Keep `$count` for the number.
 
 Generation fails if a translation removes a structured accessor available
 in the original.

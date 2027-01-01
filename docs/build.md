@@ -4,6 +4,7 @@ Start with the [application setup](../README.md#get-started). Use this reference
 to choose Cargo features, inspect generated files or integrate a framework.
 
 - [Features and dependency boundaries](#features-and-dependency-boundaries)
+- [Build two editions](#build-two-editions)
 - [Use a local checkout](#use-a-local-checkout)
 - [Outputs and indexing](#outputs-and-indexing)
 - [Framework extensions](#framework-extensions)
@@ -17,14 +18,14 @@ to choose Cargo features, inspect generated files or integrate a framework.
 | --- | --- |
 | `build` (default) | Discovery, validation, generation and the typed extension API. Use in build-dependencies. |
 | `cli` | Enables `build` and the [experimental `cargo-fluent-codegen` executable](cli.md). |
-| `runtime` | `translations!` and re-exported fluent-typed 0.10.1 / fluent-syntax 0.12.0, with versions pinned by this crate. Use in normal dependencies with defaults disabled. |
+| `runtime` | `translations!` and re-exported fluent-typed 0.11.0 / fluent-syntax 0.12.0, with versions pinned by this crate. Use in normal dependencies with defaults disabled. |
 | `default-features = false`, no features | Manifest contracts using only the Rust standard library. |
 | `manifest` | Runtime TOML parsing and `LocalizationManifest::from_file` / `parse` without generator or Fluent dependencies. |
 
-The macro declares a module, imports this crate's `fluent_typed` and
-`fluent_syntax` re-exports, and includes Cargo output. No direct Fluent
-dependencies are needed. Their exact versions are selected together with the
-generator and updated in generator releases. If you rename the dependency to
+The macro declares a module, imports the runtime and its `fluent_typed`
+re-export, and includes Cargo output. For direct access to the syntax tree,
+use `fluent_typed_codegen::fluent_syntax`. Both Fluent versions are pinned by
+the generator. If you rename the dependency to
 `l10n` in both Cargo sections, call `l10n::build()` and `l10n::translations!`.
 The macro accepts module attributes, any Rust visibility and an optional
 trailing semicolon inside the invocation.
@@ -36,12 +37,48 @@ workspace-wide all-features build may enable them in normal targets. Verify
 runtime isolation with an isolated consumer graph.
 
 Manual inclusion supports custom frontend layouts. With `runtime` enabled,
-import `fluent_typed_codegen::{fluent_typed, fluent_syntax}` and
+import `fluent_typed_codegen::fluent_typed` and
 `fluent_typed_codegen as __fluent_codegen` inside the generated module, then
 include `concat!(env!("OUT_DIR"), "/translations.rs")`. See the
 [manual module declaration](migrations/migration-0.1.4.md#4-update-metadata-and-custom-integrations).
 Framework bridges may
 re-export the support crate and Fluent libraries under those aliases.
+
+## Build two editions
+
+Keep the common [manifest](configuration.md) in version control. A regular
+build uses `fluent_typed_codegen::build()`. To ship a second edition with
+an extra locale, select its translations in the application's `build.rs`.
+
+```rust
+use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
+
+fn main() -> std::process::ExitCode {
+    let options = CatalogBuildOptions::default()
+        .with_translations_directory("extended")
+        .with_startup_language("es-419");
+
+    build_with_options(options)
+}
+```
+
+The generator looks for `extended/` beside the localization manifest.
+It reads annotations from `source-language` and starts the application in
+`es-419`. Repeating an option uses its last value. Both editions still need
+a valid manifest with `source-language` and `translations-directory`.
+Use `try_build()` or `try_build_with_options(options)` to handle a
+`BuildError` yourself.
+
+Use `with_prefix("text_")` for message methods and
+`with_descriptor_prefix("describe_")` for [descriptor getters](catalogs.md#inspect-a-message).
+For `greeting` these options produce `text_greeting` and `describe_greeting`.
+The defaults are `msg_` and `dsc_`.
+
+Arguments normally need a declared or inferred type. Calling
+`allow_untyped_arguments()` allows generic Fluent values. Invalid type names
+and annotations for unknown variables still fail. Keep Unicode isolation
+enabled for mixed writing directions unless the renderer supplies its own.
+Use `without_bidi_isolation()` to turn it off.
 
 ## Use a local checkout
 
@@ -66,11 +103,13 @@ Cargo places the generated files in `OUT_DIR` for the selected profile and targe
 | --- | --- |
 | `translations.rs` | `Translations`, `Locale`, groups and file types. |
 | `locale_modules.rs` | Build-validated locale/path metadata, with no FTL payload. |
-| `validation.rs` | Private checked-loading contract shared with build-time validation. |
 | `modules/<FTL path without extension>/translations.{rs,ftl}` | Upstream API and bundle for each file. |
 | `prepared/<locale>/<module path>` | Complete FTL used for embedding and generation. |
 | `inputs/<inventory hash>/` | Persistent staging inputs for Cargo reruns. |
 | `.fluent-typed-codegen.json` | Private record of direct parents and generated files from the last successful run. |
+
+Checked loading uses the shared runtime. The name `validation.rs` is available
+to extensions. Only `translations.rs` and `locale_modules.rs` are reserved.
 
 There is no combined root `translations.ftl`. Cargo tracks the catalog,
 locale directories and original FTL. Editing a parent can change several
@@ -91,6 +130,7 @@ stays available.
 | `type_attributes` | `Vec<syn::Attribute>` |
 | `type_declaration` | Annotated `syn::ItemStruct` in, `syn::Item` out |
 | `root_items` | `Vec<syn::Item>` |
+| `schema_items` | `&CatalogSchema<'_>` in, `Result<Vec<syn::Item>, Box<dyn std::error::Error>>` out |
 | `Scope` | `type_path`, typed `accessors`, `logical_path`, and optional leaf `module_path` |
 
 In the [Get Started](../README.md#get-started) application, replace `build.rs`
@@ -119,7 +159,7 @@ impl Extension for Adapter {
 }
 
 fn main() -> std::process::ExitCode {
-    fluent_typed_codegen::build_with(&Adapter)
+    fluent_typed_codegen::build_with_extension(Default::default(), &Adapter)
 }
 ```
 
@@ -127,7 +167,11 @@ Run `cargo check` and look for `SCOPE_COUNT` in `OUT_DIR/adapter.rs`.
 The application still includes the plain tree through `translations!`.
 To compile the adapter instead, use the manual module declaration above
 and change `/translations.rs` to `/adapter.rs`.
-For a custom build frontend, use `from_cargo_with` or `generate_with`.
+[Generate a shared screen title API](../examples/extension/README.md) shows
+how to use `Extension::schema_items` to inspect method signatures and reject
+a missing tooltip before the generator writes the output.
+
+For a custom build frontend, use `try_build_with_extension` or `generate_with_extension`.
 Scope descriptors follow deterministic preorder. The generator checks
 reserved names before writing files.
 Hooks construct trusted syntax, perform no I/O and own their dependency aliases.
@@ -148,7 +192,7 @@ imports. Compile a consumer of each extension's emitted API.
 
 ### File paths in generated adapters
 
-Use `LocalizationManifest::from_package(config, CATALOG_PATH)` when your
+Use `LocalizationManifest::from_package(config, MANIFEST_PATH)` when your
 loader maps package paths to a runtime asset root. Check `path_origin()`
 before mapping. Only `Some(PathOrigin::Package)` needs that conversion.
 Both `from_package` and `path_origin` work without the `manifest` feature.

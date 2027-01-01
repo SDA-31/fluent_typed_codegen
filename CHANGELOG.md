@@ -29,6 +29,10 @@ See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
 
 ### Changed
 
+- **Breaking** — [update fluent-typed to 0.11.0](docs/migrations/migration-0.3.0.md#update-fluent-typed).
+  Generated methods and descriptors now accept arguments from referenced
+  messages. Checked loading catches more incompatible translations.
+
 - **Breaking** — generated `Locale::default()` now selects the
   [startup language](docs/migrations/migration-0.3.0.md#check-the-startup-language)
   configured at build time. `SOURCE_LANGUAGE` still identifies the language

@@ -8,7 +8,7 @@ pub enum LoadError {
 		/// Logical module path.
 		path: ::std::string::String,
 		/// Original validation or parser diagnostic.
-		message: ::std::string::String,
+		source: __fluent_codegen::ModuleLoadError,
 	},
 	/// A path does not belong to the generated schema.
 	UnexpectedModule {
@@ -45,12 +45,12 @@ impl ::std::fmt::Display for LoadError {
 			Self::Module {
 				locale,
 				path,
-				message,
+				source,
 			} => {
 				if let ::std::option::Option::Some(locale) = locale {
-					write!(formatter, "{locale}/{path}: {message}")
+					write!(formatter, "{locale}/{path}: {source}")
 				} else {
-					write!(formatter, "{path}: {message}")
+					write!(formatter, "{path}: {source}")
 				}
 			}
 			Self::UnexpectedModule { locale, path } => {
@@ -84,6 +84,7 @@ impl ::std::fmt::Display for LoadError {
 impl ::std::error::Error for LoadError {
 	fn source(&self) -> ::std::option::Option<&(dyn ::std::error::Error + 'static)> {
 		match self {
+			Self::Module { source, .. } => ::std::option::Option::Some(source),
 			Self::Manifest(error) => ::std::option::Option::Some(error),
 			_ => ::std::option::Option::None,
 		}
@@ -93,5 +94,47 @@ impl ::std::error::Error for LoadError {
 impl ::std::convert::From<ManifestError> for LoadError {
 	fn from(error: ManifestError) -> Self {
 		Self::Manifest(error)
+	}
+}
+
+impl LoadError {
+	/// Borrow the complete Fluent construction or validation error.
+	pub fn l10n_error(&self) -> ::std::option::Option<&fluent_typed::L10nError> {
+		match self {
+			Self::Module {
+				source: __fluent_codegen::ModuleLoadError::Upstream(error),
+				..
+			} => ::std::option::Option::Some(error),
+			_ => ::std::option::Option::None,
+		}
+	}
+
+	/// Borrow the structural error and any available reference positions.
+	pub fn schema_error(&self) -> ::std::option::Option<&__fluent_codegen::SchemaError> {
+		match self {
+			Self::Module {
+				source: __fluent_codegen::ModuleLoadError::Schema(error),
+				..
+			} => ::std::option::Option::Some(error),
+			_ => ::std::option::Option::None,
+		}
+	}
+
+	/// Copy the UTF-8 diagnostic from either checked or unchecked construction.
+	pub fn utf8_error(&self) -> ::std::option::Option<::std::str::Utf8Error> {
+		match self {
+			Self::Module {
+				source: __fluent_codegen::ModuleLoadError::Utf8(error),
+				..
+			} => ::std::option::Option::Some(*error),
+			Self::Module {
+				source:
+					__fluent_codegen::ModuleLoadError::Upstream(fluent_typed::L10nError::InvalidUtf8(
+						error,
+					)),
+				..
+			} => ::std::option::Option::Some(error.utf8_error()),
+			_ => ::std::option::Option::None,
+		}
 	}
 }

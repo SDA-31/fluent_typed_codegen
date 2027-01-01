@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [package.metadata.localization]
-catalog = "assets/localizations/localization.toml"
+manifest = "assets/localizations/localization.toml"
 
 [dependencies]
 fluent_typed_codegen = { path = "../..", default-features = false, features = ["runtime"] }

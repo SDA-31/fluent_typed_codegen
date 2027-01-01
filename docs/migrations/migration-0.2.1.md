@@ -1,7 +1,7 @@
 # Migrate from fluent_typed_codegen 0.2.1 to 0.4.0
 
 Update build configuration and selective embedding before rebuilding your
-application. Also apply the [fluent-typed 0.10 changes](migration-0.2.2.md), including
+application. Also apply the [fluent-typed changes](migration-0.2.2.md), including
 structured accessor prefixes and the `Into<Vec<u8>>` constructor contract.
 Slice arguments remain supported. Use `.as_slice()` for `&Vec<u8>` inputs.
 
@@ -35,7 +35,7 @@ After:
 
 ```toml
 [package.metadata.localization]
-catalog = "assets/localizations/localization.toml"
+manifest = "assets/localizations/localization.toml"
 ```
 
 The path is relative to the consuming package's `Cargo.toml`. `../` can locate
@@ -44,16 +44,16 @@ shared sources outside that package. In `localization.toml`, the
 is relative to that file. Use `translations-directory = "."` for adjacent locale folders.
 
 For direct generator calls, remove `Settings::asset_root` and use
-`Settings { catalog: "assets/localizations/localization.toml".into() }`.
-Generated `ASSET_ROOT` is removed; `CATALOG_PATH` replaces `CATALOG_ASSET_PATH`
+`Settings { manifest: "assets/localizations/localization.toml".into() }`.
+Generated `ASSET_ROOT` is removed; `MANIFEST_PATH` replaces `CATALOG_ASSET_PATH`
 and retains the package-relative filesystem input. Engine asset roots, ZIP keys
 and runtime installation paths are application responsibilities. Do not blindly
 rename an old engine-address constant into a filesystem path.
 
 Unknown top-level settings are ignored. The `[locales.<tag>]` tables
 accept only `inheritance` and `parent`.
-A leftover `asset-root` has no effect. Update `catalog` even if you keep extra
-metadata. Rename `languages-directory` to `translations-directory` if you used
+Remove `asset-root` and rename `catalog` to `manifest`. The old `catalog` key
+causes a build error. Rename `languages-directory` to `translations-directory` if you used
 the old key.
 
 ## Declare selective embedded manifests

@@ -11,7 +11,7 @@ pub(super) struct Recipes<'a> {
 
 impl<'a> Recipes<'a> {
 	pub fn new(sources: &'a CatalogSources) -> Result<Self, BuildError> {
-		let directory = BuildError::utf8(&sources.configuration.languages_directory)?;
+		let directory = BuildError::utf8(&sources.configuration.translations_directory)?;
 		let mut entries = Vec::new();
 
 		for module in &sources.modules {

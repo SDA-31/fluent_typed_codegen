@@ -67,5 +67,8 @@ Your editor may show `fn msg_prompt(&self) -> Prompt`. The generator
 as `texts::presentation::HudPrompt`. The `Hud` prefix comes from `hud.ftl`.
 Rust can infer the type in `let prompt = hud.msg_prompt();`.
 
+To handle a formatting error, call `hud.dsc_prompt().try_format()`.
+On success you get the same `HudPrompt`, including its `icon` slot.
+
 [Structured message limits](../../docs/errors.md#a-structured-message-panics-after-successful-validation) ·
 [More examples](../../docs/README.md#run-an-example) · [MIT](LICENSE)

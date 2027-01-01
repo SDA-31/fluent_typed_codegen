@@ -84,7 +84,7 @@ impl Translations {
 			::std::str::from_utf8(bytes).map_err(|error| LoadError::Module {
 				locale: ::std::option::Option::Some(locale),
 				path: path.clone(),
-				message: error.to_string(),
+				source: __fluent_codegen::ModuleLoadError::Utf8(error),
 			})?;
 		}
 

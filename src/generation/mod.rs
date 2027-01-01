@@ -11,10 +11,15 @@ mod rules;
 pub(crate) mod selection;
 
 pub use check::check;
+#[cfg(feature = "cli")]
+pub use check::cli_check;
 pub use export::export;
 pub use outcome::CatalogReport;
 
-pub use pipeline::{build, build_with, from_cargo, from_cargo_with, generate, generate_with};
+pub use pipeline::{
+	build, build_with_extension, build_with_options, generate, generate_with_extension, try_build,
+	try_build_with_extension, try_build_with_options,
+};
 
 #[cfg(test)]
 #[path = "tests/generation.rs"]

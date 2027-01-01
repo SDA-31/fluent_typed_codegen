@@ -202,3 +202,54 @@ fn other_stdout_failures_are_reported() {
 	assert_eq!(output.status.code(), Some(1), "{stderr}");
 	assert!(stderr.contains("stdout"), "{stderr}");
 }
+
+#[test]
+fn only_check_can_allow_untyped_arguments() {
+	let directory = tempfile::tempdir().unwrap();
+	let root = directory.path();
+	fs::create_dir(root.join("en")).unwrap();
+	fs::write(
+		root.join("localization.toml"),
+		"translations-directory='.'\nsource-language='en'\n",
+	)
+	.unwrap();
+	let flag = "--allow-untyped-arguments";
+	for (text, strict, relaxed) in [
+		("hello = Hi { $name }", false, true),
+		(
+			"# $name (Strnig) - Typo.\nhello = Hi { $name }",
+			false,
+			false,
+		),
+		("# $who (String) - Who.\nhello = Hi { $name }", false, false),
+		(
+			"# $name (String) - Player.\nhello = Hi { $name }",
+			true,
+			true,
+		),
+		(
+			"count = { $n ->\n    [one] Single\n   *[other] Many\n    }",
+			true,
+			true,
+		),
+	] {
+		fs::write(root.join("en/menu.ftl"), format!("{text}\n")).unwrap();
+		for (flags, expected) in [(&[][..], strict), (&[flag][..], relaxed)] {
+			let result = run(root, flags);
+			assert_eq!(
+				result.status.success(),
+				expected,
+				"{text} {flags:?} {result:?}"
+			);
+		}
+	}
+
+	for view in ["export", "tree", "origins", "copies", "summary"] {
+		let result = Command::new(env!("CARGO_BIN_EXE_cargo-fluent-codegen"))
+			.args([view, flag])
+			.output()
+			.unwrap();
+		assert!(!result.status.success());
+		assert!(String::from_utf8_lossy(&result.stderr).contains(flag));
+	}
+}

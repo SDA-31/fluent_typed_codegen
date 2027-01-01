@@ -38,7 +38,7 @@ fn sibling_locale_folders_require_an_explicit_directory() {
 	generate(&fixture.0, &output, &settings).unwrap();
 	let metadata = fs::read_to_string(output.join("locale_modules.rs")).unwrap();
 	assert!(metadata.contains("pub const DEFAULT_LANGUAGE: &str = \"de\";"));
-	assert!(metadata.contains("pub const LANGUAGES_DIRECTORY: &str = \".\";"));
+	assert!(metadata.contains("pub const TRANSLATIONS_DIRECTORY: &str = \".\";"));
 	assert!(metadata.contains("ui/menu.ftl"));
 	let api = fs::read_to_string(output.join("translations.rs")).unwrap();
 	assert!(api.contains("pub struct Menu"));
