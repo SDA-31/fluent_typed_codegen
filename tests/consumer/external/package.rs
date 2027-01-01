@@ -58,6 +58,15 @@ fn package_paths_are_relative_to_the_language_even_in_a_nested_group() {
 		Translations::from_modules(locale, &[PACKAGE[0], PACKAGE[0]]),
 		Err(LoadError::DuplicateModule { path, .. }) if path == Hud::PATH
 	));
+	let checked = Ui::__from_selected_partial_parts(Locale::Es, screens.__as_partial());
+	assert_eq!(checked.locale(), Locale::Es);
+	assert_eq!(checked.screens().hud().locale(), locale);
+
+	assert!(matches!(
+		Ui::__from_partial_parts(Locale::Es, screens.__as_partial()),
+		Err(LoadError::LocaleMismatch)
+	));
+
 	let selected = Ui::__from_selected_parts(Locale::Es, screens.clone());
 	assert_eq!(selected.locale(), Locale::Es);
 	assert_eq!(selected.screens().hud().locale(), locale);
