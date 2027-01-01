@@ -1,7 +1,7 @@
 # Migrate from fluent_typed_codegen 0.2.1 to 0.4.0
 
 Update build configuration and selective embedding before rebuilding your
-application. Also apply the [fluent-typed 0.10 changes](migration-0.2.2.md), including
+application. Also apply the [fluent-typed changes](migration-0.2.2.md), including
 structured accessor prefixes and the `Into<Vec<u8>>` constructor contract.
 Slice arguments remain supported. Use `.as_slice()` for `&Vec<u8>` inputs.
 

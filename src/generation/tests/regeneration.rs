@@ -343,7 +343,7 @@ fn last_module_failure_preserves_outputs_before_extension_hooks() {
 	let original = results(&output);
 	let source = fs::read_to_string(fixture.0.join(EN)).unwrap();
 	fixture.write(EN, &source.replace("Orbit", "Eclipse"));
-	fixture.write(OTHER, "# @translate=no\n# $name (String) - Player.\ngreeting = Hello, { $name }!\n# @translate=no\nwelcome = { greeting }\n");
+	fixture.write(OTHER, "# @translate=no\n# $count (String)\nlabel = { $count }\n# @translate=no\n# $count (Number)\ntotal = { $count }\n# @translate=no\nwelcome = { label } { total }\n");
 
 	for options in [
 		CatalogBuildOptions::default(),
@@ -353,7 +353,7 @@ fn last_module_failure_preserves_outputs_before_extension_hooks() {
 			.unwrap_err();
 		let reason = error.to_string();
 		assert!(
-			reason.contains("other.ftl") && reason.contains("welcome"),
+			reason.contains("other.ftl") && reason.contains("welcome: missing typed accessor"),
 			"{reason}"
 		);
 		assert!(results(&output) == original);

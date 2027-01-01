@@ -46,7 +46,16 @@ fn main() {
     };
 
     println!("validate=ok new=ok");
-    assert!(menu.msg_greeting("Ada").contains("Ada"));
+    let greeting = menu.msg_greeting("Ada");
+    assert!(greeting.contains("Ada"));
+    assert_eq!(menu.msg_heading("Ada"), greeting);
+    assert_eq!(menu.dsc_heading().format("Ada"), greeting);
+    assert_eq!(menu.dsc_heading().try_format("Ada").unwrap(), greeting);
+
+    let arguments = menu.dsc_heading().info.arguments;
+    assert_eq!(arguments.len(), 1);
+    assert_eq!(arguments[0].name, "name");
+    assert_eq!(arguments[0].kind, l10n::ArgumentKind::String);
 
     // Same segment count, wrong kinds. The direct accessor assumes validated bytes.
     let swapped = texts::Menu::new_unchecked(
@@ -109,13 +118,15 @@ fn main() -> std::process::ExitCode {
 	);
 	fixture.write(
 		"locales/en/menu.ftl",
-		&format!("{SOURCE}# $name (String) - User\ngreeting = Hello, {{ $name }}!\n"),
+		&format!(
+			"{SOURCE}# $name (String) - User\ngreeting = Hello, {{ $name }}!\nheading = {{ greeting }}\n"
+		),
 	);
 	fixture
 }
 
 fn translation(notice: &str) -> String {
-	format!("{notice}greeting = Привет, {{ $name }}!\n")
+	format!("{notice}greeting = Привет, {{ $name }}!\nheading = {{ greeting }}\n")
 }
 
 fn build(fixture: &Fixture, extra: &[&str]) -> Output {
@@ -174,32 +185,8 @@ fn invoke(fixture: &Fixture, update: Option<&str>) -> Outcome {
 fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 	let fixture = consumer();
 	fixture.write("locales/ru/menu.ftl", &translation(CONTROL));
-	for locale in ["ru", "en"] {
-		let file = format!("locales/{locale}/menu.ftl");
-		let contents = fs::read_to_string(fixture.0.join(&file)).unwrap();
-		fixture.write(&file, &format!("{contents}heading = {{ greeting }}\n"));
-	}
 
-	let missing = build(&fixture, &[]);
-	let diagnostic = String::from_utf8_lossy(&missing.stderr);
-	assert!(!missing.status.success(), "{diagnostic}");
-	assert!(
-		diagnostic.contains("preparation failed:")
-			&& diagnostic.contains("menu.ftl")
-			&& diagnostic.contains("heading"),
-		"{diagnostic}"
-	);
-
-	for locale in ["ru", "en"] {
-		let file = format!("locales/{locale}/menu.ftl");
-		let contents = fs::read_to_string(fixture.0.join(&file)).unwrap();
-		fixture.write(
-			&file,
-			contents.strip_suffix("heading = { greeting }\n").unwrap(),
-		);
-	}
-
-	let control = build(&fixture, &["--locked"]);
+	let control = build(&fixture, &[]);
 	assert!(
 		control.status.success(),
 		"{}",
@@ -256,7 +243,7 @@ fn element_fields_and_indirect_arguments_across_reload_and_rebuild() {
 
 	// Reproduce the published limitation only on the original registry package.
 	// Every candidate (including a local patch with the same version) must fix both paths.
-	if version == "0.10.1"
+	if version == "0.11.0"
 		&& dependency
 			.get("source")
 			.and_then(toml_edit::Item::as_str)

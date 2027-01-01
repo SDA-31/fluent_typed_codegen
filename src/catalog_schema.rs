@@ -156,9 +156,8 @@ impl Parameter {
 		let id = &self.parameter;
 		match self.kind {
 			Kind::String => parse_quote!(#id.as_ref()),
-			Kind::Number => parse_quote!(#id.into()),
+			Kind::Number | Kind::Value => parse_quote!(#id.into()),
 			Kind::Boolean => parse_quote!(if #id { "true" } else { "false" }),
-			Kind::Value => parse_quote!(#id),
 		}
 	}
 }

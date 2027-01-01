@@ -2,7 +2,7 @@
 //!
 //! A `greeting` message in `presentation/hud.ftl` becomes a method on
 //! the generated `Hud` type. Rust checks calls like `hud.msg_greeting("Ada")`.
-//! [fluent-typed](https://docs.rs/fluent-typed/0.10.1/fluent_typed/) formats the message.
+//! [fluent-typed](https://docs.rs/fluent-typed/0.11.0/fluent_typed/) formats the message.
 //!
 //! [Get Started](#get-started) · [Features](#features) ·
 //! [Examples](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/README.md#run-an-example) ·
@@ -143,13 +143,14 @@
 //!
 //! # Known issues
 //!
-//! Two limitations of `fluent-typed` 0.10.1 affect generated methods.
+//! Check these two cases when upgrading to `fluent-typed` 0.11.0.
 //!
 //! - An `(Element)` inside a select branch can panic during formatting
 //!   even after validation succeeds. The descriptor's `try_format` returns
 //!   `L10nError::Format` for a mismatched segment layout.
-//! - An argument used only through a message reference can leave the
-//!   caller without a generated method.
+//! - A message inherits arguments from the messages it references. If two
+//!   references need different types for the same argument, the build and
+//!   `cargo fluent-codegen check` report a missing typed accessor.
 //!
 //! See [examples and workarounds](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#known-issues).
 #![cfg_attr(
@@ -261,7 +262,7 @@ pub use generation::{
 #[cfg(feature = "build")]
 pub use settings::Settings;
 
-/// Fluent runtime used by the generated accessors, pinned to version 0.10.1.
+/// Fluent runtime used by the generated accessors, pinned to version 0.11.0.
 /// Enabled by `runtime` or `build`; applications need no direct dependency.
 #[cfg(feature = "runtime")]
 pub use fluent_typed;

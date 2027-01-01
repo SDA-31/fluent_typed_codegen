@@ -180,7 +180,7 @@ and `translations-directory` still cannot escape their declared scope.
 See the
 [build-configuration migration](migration-0.2.1.md) for the complete metadata and embedding changes.
 
-Also apply the [fluent-typed 0.10 migration](migration-0.2.2.md) for structured
+Also apply the [fluent-typed migration](migration-0.2.2.md) for structured
 accessor prefixes, stronger validation and buffer ownership.
 
 ## Check regional catalogs and external updates

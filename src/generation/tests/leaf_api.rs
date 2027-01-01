@@ -288,6 +288,7 @@ l10n = {{package="fluent_typed_codegen",path={path:?},default-features=false,fea
 		source.push_str("# $icon (Element)\n# $name (String)\nwelcome = { $name } { $icon }\n");
 		if relaxed {
 			source.push_str("unknown = { $value }\n");
+			source.push_str("# $name (String)\nmixed = { $name } { $value }\n");
 		}
 		for lang in ["de", "fr", "pt-BR"] {
 			fixture.write(
@@ -317,6 +318,11 @@ let d=h.dsc_unknown();
 }
 assert_eq!(d.format(32),h.msg_unknown(32));
 assert_eq!(d.try_format(32).unwrap(),h.msg_unknown(32));
+
+let mixed = h.dsc_mixed();
+let expected = h.msg_mixed(String::from("Ada"), "ready");
+assert_eq!(mixed.format("Ada", "ready"), expected);
+assert_eq!(mixed.try_format(String::from("Ada"), "ready").unwrap(), expected);
 "#
 				} else {
 					""

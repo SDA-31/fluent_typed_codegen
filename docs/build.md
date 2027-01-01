@@ -18,7 +18,7 @@ to choose Cargo features, inspect generated files or integrate a framework.
 | --- | --- |
 | `build` (default) | Discovery, validation, generation and the typed extension API. Use in build-dependencies. |
 | `cli` | Enables `build` and the [experimental `cargo-fluent-codegen` executable](cli.md). |
-| `runtime` | `translations!` and re-exported fluent-typed 0.10.1 / fluent-syntax 0.12.0, with versions pinned by this crate. Use in normal dependencies with defaults disabled. |
+| `runtime` | `translations!` and re-exported fluent-typed 0.11.0 / fluent-syntax 0.12.0, with versions pinned by this crate. Use in normal dependencies with defaults disabled. |
 | `default-features = false`, no features | Manifest contracts using only the Rust standard library. |
 | `manifest` | Runtime TOML parsing and `LocalizationManifest::from_file` / `parse` without generator or Fluent dependencies. |
 

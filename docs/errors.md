@@ -119,7 +119,7 @@ File read failures retain the `ManifestError` and underlying I/O cause through
 
 ### A structured message panics after successful validation
 
-With `fluent-typed` 0.10.1, moving an `(Element)` marker into a branch of a
+With `fluent-typed` 0.11.0, moving an `(Element)` marker into a branch of a
 Fluent select expression can cause a panic when you call the generated
 method. Both `validate` and `new` can accept the translation. This affects
 translations supplied at build time and external files replaced later.
@@ -163,10 +163,31 @@ test process using the files you plan to distribute.
 
 ### A message has no generated method
 
-With `fluent-typed` 0.10.1, an argument used only through an indirect message
-reference can leave a message without a generated accessor. The build and `cargo fluent-codegen check` reject the affected
-module. Find the message named in the diagnostic and pass its annotated
-arguments directly in that message.
+Starting with `fluent-typed` 0.11.0, a message inherits the arguments
+of the messages it references. Here both `msg_greeting("Ada")` and
+`msg_welcome("Ada")` work.
+
+```ftl
+# $name (String)
+greeting = Hello, { $name }!
+welcome = { greeting } Welcome back.
+```
+
+If two references require different types for the same argument,
+`fluent-typed` skips the caller's method. The build and
+`cargo fluent-codegen check` report `welcome: missing typed accessor`
+for this example.
+
+```ftl
+# $count (String)
+label = { $count }
+# $count (Number)
+total = { $count }
+welcome = { label } { total }
+```
+
+Give the display string its own name, such as `$display`, in the
+annotation and all translations of `label`. Keep `$count` for the number.
 
 Generation fails if a translation removes a structured accessor available
 in the original.

@@ -1,6 +1,6 @@
 # Migrate from fluent_typed_codegen 0.2.2 to 0.4.0
 
-This upgrade uses fluent-typed 0.10.1. The minimum Rust version remains 1.95;
+This upgrade uses fluent-typed 0.11.0. The minimum Rust version remains 1.95;
 keep Cargo resolver 2 or 3 and explicit generation in build.rs.
 
 ## Update the consumer graph
@@ -42,7 +42,7 @@ Upstream checks every reachable message, attribute, term, term attribute and
 function, including cycles and variables in referenced patterns. NUMBER is the
 registered Fluent function. A message invalid in any locale may lose its accessor
 with a build warning; fix that locale's FTL instead of removing the Rust call.
-For indirect arguments and structured messages, review the
+For conflicting argument types in message references and structured messages, review the
 [known upstream limitations](../errors.md#known-issues).
 Unchecked constructors still skip generated-contract checks.
 
@@ -82,7 +82,7 @@ to check the generated `msg_prompt()` result.
 
 ## Check generated names and locale directories
 
-fluent-typed 0.10.1 reports generated-name collisions as build errors. Rename
+fluent-typed 0.11.0 reports generated-name collisions as build errors. Rename
 conflicting messages or arguments named by the diagnostic. Locale directories
 must be canonical language identifiers with two- or three-letter language
 subtags; move shared data outside the translation tree. Hidden directories such

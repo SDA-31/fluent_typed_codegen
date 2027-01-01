@@ -13,7 +13,7 @@ use syn::{
 fn invalid(module: &str, key: &str, detail: &str) -> BuildError {
 	BuildError::Catalog {
 		path: module.into(),
-		message: format!("{key}: {detail} (fluent-typed 0.10.1)"),
+		message: format!("{key}: {detail} (fluent-typed 0.11.0)"),
 	}
 }
 

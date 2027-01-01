@@ -1,4 +1,4 @@
-//! Temporary adapter for fluent-typed 0.10.1. Once upstream exposes fallible
+//! Temporary adapter for fluent-typed 0.11.0. Once upstream exposes fallible
 //! typed accessors, delegate to those and remove the private bundle access.
 use crate::Method;
 use proc_macro2::TokenStream;

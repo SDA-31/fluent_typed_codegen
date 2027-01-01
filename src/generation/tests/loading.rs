@@ -292,7 +292,7 @@ l10n = {{ package = "fluent_typed_codegen", path = {generator:?}, default-featur
 			String::from_utf8_lossy(&graph.stderr)
 		);
 		let graph = String::from_utf8(graph.stdout).unwrap();
-		assert!(graph.contains("fluent-typed v0.10.1"), "{graph}");
+		assert!(graph.contains("fluent-typed v0.11.0"), "{graph}");
 		assert!(graph.contains("fluent-syntax v0.12.0"), "{graph}");
 
 		assert!(

@@ -160,7 +160,7 @@ fn skipped_accessors_block_only_the_checked_modules() {
 		fixture.write(
 			locale,
 			module,
-			"# $name (String) - Player.\ngreeting = Hi { $name }!\nwelcome = { greeting }\n",
+			"# $count (String)\nlabel = { $count }\n# $count (Number)\ntotal = { $count }\nwelcome = { label } { total }\n",
 		);
 	}
 
@@ -168,7 +168,7 @@ fn skipped_accessors_block_only_the_checked_modules() {
 	for (locale, filter) in [(None, None), (Some("ru-KZ"), Some(module))] {
 		let message = failure(&fixture.catalog, locale, filter);
 		assert!(
-			message.contains(module) && message.contains("welcome"),
+			message.contains(module) && message.contains("welcome: missing typed accessor"),
 			"{message}"
 		);
 	}
