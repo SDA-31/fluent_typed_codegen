@@ -61,9 +61,17 @@
 /// a catalog. A group includes its descendants, and `Translations` selects
 /// the whole tree.
 ///
-/// Calling `translations!` alone embeds no FTL. Without `embed_manifest!`,
-/// pass a file-backed [`crate::LocalizationManifest`] to `from_manifest`
-/// or supply bytes directly to the generated module's `new` constructor.
+/// # Load external FTL files
+///
+/// Calling `translations!` alone embeds no FTL. In the first example, replace
+/// `texts::embed_manifest!()` with `texts::manifest()`.
+/// The generated function uses the effective build settings and the package-relative
+/// path without reading any files. Run from the package directory or supply a
+/// different location with [`crate::LocalizationManifest::from_config`].
+///
+/// `from_manifest` reads complete FTL files when you load a module or language.
+/// The `runtime` feature is sufficient. Enable `manifest` only to parse TOML
+/// in the application. You can also supply bytes directly to a module's `new`.
 #[cfg(feature = "runtime")]
 #[macro_export]
 macro_rules! translations {

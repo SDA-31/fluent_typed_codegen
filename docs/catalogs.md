@@ -173,22 +173,21 @@ and module lifetime. Formatting a message never starts I/O.
 
 `LocalizationManifest` is one immutable source contract shared across generated
 catalogs. It contains configuration and an origin or static byte references,
-and holds no parsed catalogs. Enable `manifest` on the normal dependency
-for TOML parsing. Choose a leaf or the entire language after opening the file.
+and holds no parsed catalogs. Use the generated manifest to read complete FTL
+files from the [build-time layout](runtime-loading.md#load-external-ftl-files).
 
 ```rust
-let manifest = fluent_typed_codegen::LocalizationManifest::from_file(runtime_path)?;
+let manifest = texts::manifest();
 let hud = texts::presentation::Hud::from_manifest(locale, &manifest)?;
 ```
 
-The [file-loading recipe](runtime-loading.md#read-files-through-a-manifest) includes
-the exact dependency change and a complete `main`.
+The leaf constructor reads only its own module for one language.
+To read a complete language, use `texts::Translations::from_manifest(locale, &manifest)?`.
+Both constructors work with `runtime` alone. Enable `manifest` if the application
+needs to [read TOML at runtime](runtime-loading.md#read-localizationtoml-at-runtime).
 
-`from_file` reads only TOML. The leaf constructor reads only its own module for
-one language. To read a complete language in one call, use
-`texts::Translations::from_manifest(locale, &manifest)?` instead.
-`parse(source, origin)` accepts already obtained TOML without I/O. `config`, `file_path` and
-`embedded_modules` allow engines to inspect the contract and use their own loader.
+`config`, `file_path` and `embedded_modules` let engines inspect the contract
+and use their own loader.
 `read(locale, path)` and `read_modules(locale, paths)` expose readable bytes for
 inspection without parsing. Runtime paths need not match build-time paths.
 

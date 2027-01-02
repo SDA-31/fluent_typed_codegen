@@ -18,7 +18,7 @@ Apply the common changes below, then check the [steps for your current version](
    original input. The generated constants reflect the build overrides.
 4. Keep `runtime` on your application dependency and `build` on the
    build dependency. Enable `manifest` in the application only to parse TOML.
-   Load external modules with `LocalizationManifest::from_config` and
+   Load external modules with [`texts::manifest()`](../runtime-loading.md#load-external-ftl-files) and
    `Translations::from_manifest`, or use `texts::embed_manifest!()` for
    embedded modules. Regenerate the Rust API when upgrading the generator.
 5. For a framework extension, replace `build_with(&adapter)` with

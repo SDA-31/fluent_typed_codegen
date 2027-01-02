@@ -106,7 +106,8 @@ pub trait Extension {
 
 	/// Items appended at the root, with root-first depth-first wrapper descriptors.
 	/// Siblings are ordered by normalized Rust identifiers; locale and message
-	/// payload types are excluded from `scopes`.
+	/// payload types are excluded from `scopes`. If this hook or [`Self::schema_items`]
+	/// supplies a root `fn manifest`, the adapter keeps its own constructor.
 	fn root_items(&self, _scopes: &[Scope]) -> Vec<Item> {
 		Vec::new()
 	}

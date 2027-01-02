@@ -6,13 +6,13 @@ handling, see [Typed errors](errors.md#typed-errors).
 
 | Symptom | What to check |
 | --- | --- |
-| `Hud::new`, `from_manifest` or `embed_manifest!` is missing | Use version 0.4.0 from [Get Started](../README.md#get-started) in **both** Cargo sections. |
+| `Hud::new`, `from_manifest`, `texts::manifest()` or `embed_manifest!` is missing | Use version 0.4.0 from [Get Started](../README.md#get-started) in **both** Cargo sections. |
 | `embed_manifest!` rejects a constant declaration | Use 0.4.0 in both normal and build dependencies. Selectors are relative schema paths, not application aliases. |
 | `translations!` cannot find `OUT_DIR` or `translations.rs` | Add the [build.rs](../README.md#2-run-generation-from-buildrs) beside the application's Cargo.toml and enable `build` on its build dependency. Resolve any earlier generation error first. |
-| `LocalizationManifest::from_file` or `parse` is missing | Enable `manifest` on the **normal** dependency, as in the [file recipe](runtime-loading.md#read-files-through-a-manifest). A build dependency's features do not enable runtime APIs. |
+| `LocalizationManifest::from_file` or `parse` is missing | Enable `manifest` on the **normal** dependency, as in the [runtime TOML example](runtime-loading.md#read-localizationtoml-at-runtime). A build dependency's features do not enable runtime APIs. |
 | `translations!` asks for `runtime`, or manual output cannot resolve Fluent imports | Enable `runtime` on the **normal** dependency, as in [Get Started](../README.md#get-started). For manual inclusion, also [import the support crate and both Fluent libraries](build.md#features-and-dependency-boundaries). |
 | Missing required field `translations-directory` | Set `translations-directory = "."` above the first table in `localization.toml` if locale folders sit beside it. For a nested folder, use its [relative path](configuration.md#catalog-settings). |
-| Runtime file loading reports a missing file | Check the working directory and the path relative to the manifest. Only `from_file` opens the TOML itself. See [loading files](runtime-loading.md#read-files-through-a-manifest). |
+| Runtime file loading reports a missing file | Check the working directory and the path relative to the manifest. Only `from_file` opens the TOML itself. See [Load external FTL files](runtime-loading.md#load-external-ftl-files). |
 | Loading reports missing, duplicate or unexpected modules | Pass each logical path once, without a locale prefix. `from_modules` needs a complete language. Use `Hud::new` for just one leaf. |
 | `load_all` reports missing languages | Supply every compiled locale. To keep only one language, use `from_modules` or `from_manifest`. |
 | Changing `default-language` has no effect | Rebuild after changing the build-time TOML and pass `texts::Locale::default()` to the loader. If you edited a [runtime manifest](catalogs.md#loading-and-replacing-translations), read its startup language explicitly. |

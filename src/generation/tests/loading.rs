@@ -523,7 +523,9 @@ fn main(){
     let locale=texts::Locale::default();
     let embedded=texts::embed_manifest!();
     let config=embedded.config();
-    let file=l10n::LocalizationManifest::from_package(config.clone(),texts::MANIFEST_PATH).unwrap();
+    let file=texts::manifest();
+    assert_eq!(file.config(), config);
+    assert_eq!(file.path_origin(), Some(l10n::PathOrigin::Package));
     assert_eq!(texts::MANIFEST_CONFIG,include_str!("../localization.toml"));
     assert_eq!(texts::DEFAULT_LANGUAGE,if extended {"es-419"} else {"en"});
     assert_eq!(config.default_language,texts::DEFAULT_LANGUAGE);
@@ -554,6 +556,28 @@ fn main(){
 		);
 	}
 
+	// Run the last base build with only its FTL file, outside the source package.
+	let module = "standard/en/ui.ftl";
+	let install = fixture.0.join("installed");
+	fs::create_dir_all(install.join("standard/en")).unwrap();
+	fs::copy(fixture.0.join(module), install.join(module)).unwrap();
+
+	let executable = fixture
+		.0
+		.join("target/debug")
+		.join(format!("editions{}", std::env::consts::EXE_SUFFIX));
+	let result = Command::new(executable)
+		.current_dir(&install)
+		.env("EDITION", "base")
+		.output()
+		.unwrap();
+
+	assert!(
+		result.status.success(),
+		"{}",
+		String::from_utf8_lossy(&result.stderr)
+	);
+
 	// The same dependency alias also works in a checked-in Rust module.
 	fixture.write(
 		"build.rs",
@@ -572,7 +596,7 @@ fn main() -> std::process::ExitCode {
 mod texts;
 
 fn main() {
-    let ui = texts::Ui::from_manifest(texts::Locale::En, &texts::embed_manifest!()).unwrap();
+    let ui = texts::Ui::from_manifest(texts::Locale::En, &texts::manifest()).unwrap();
     assert!(ui.msg_greeting("Ada").contains("Ada"));
     assert_eq!(ui.dsc_greeting().format("Ada"), ui.msg_greeting("Ada"));
     let es = texts::Locale::Es;

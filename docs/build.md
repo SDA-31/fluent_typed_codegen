@@ -26,6 +26,10 @@ to choose Cargo features, inspect generated files or integrate a framework.
 | `default-features = false`, no features | Manifest contracts using only the Rust standard library. |
 | `manifest` | Runtime TOML parsing and `LocalizationManifest::from_file` / `parse` without generator or Fluent dependencies. |
 
+For [external FTL files](runtime-loading.md#load-external-ftl-files), `texts::manifest()`
+uses the settings compiled by `build.rs`. For embedded files, use `texts::embed_manifest!()`.
+Both work with `runtime` alone. Add `manifest` to [read TOML at runtime](runtime-loading.md#read-localizationtoml-at-runtime).
+
 The macro declares a module, imports the runtime and its `fluent_typed`
 re-export, and includes Cargo output. For direct access to the syntax tree,
 use `fluent_typed_codegen::fluent_syntax`. Both Fluent versions are pinned by
@@ -337,9 +341,12 @@ imports. Compile a consumer of each extension's emitted API.
 
 ### File paths in generated adapters
 
-Use `LocalizationManifest::from_package(config, MANIFEST_PATH)` when your
-loader maps package paths to a runtime asset root. Check `path_origin()`
-before mapping. Only `Some(PathOrigin::Package)` needs that conversion.
+The generated `texts::manifest()` calls `LocalizationManifest::from_package`
+with the effective configuration and `MANIFEST_PATH`. An extension that already
+defines its own root `fn manifest` keeps that function.
+
+Check `path_origin()` before mapping a path to your asset root.
+Only `Some(PathOrigin::Package)` needs that conversion.
 Both `from_package` and `path_origin` work without the `manifest` feature.
 
 `from_config`, `parse` and `from_file` preserve the caller's address as
@@ -368,7 +375,7 @@ with the `build` feature.
 ## Local API reference
 
 From the repository root, build and open the API reference for this checkout.
-The `manifest` feature includes the file-loading methods shown on docs.rs.
+The `manifest` feature includes the TOML parsing methods shown on docs.rs.
 
 ```sh
 cargo doc --locked --no-deps --features manifest --open

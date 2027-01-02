@@ -95,7 +95,17 @@ fn file_contracts_load_the_same_hud_without_opening_a_toml_file() {
 	let origin = "assets/localizations/absent.toml";
 	assert!(!std::path::Path::new(origin).exists());
 
+	let generated = texts::manifest();
+	assert_eq!(generated.config(), &config);
+	assert_eq!(generated.path_origin(), Some(l10n::PathOrigin::Package));
+	assert_eq!(
+		generated.file_path(),
+		Some(std::path::Path::new(texts::MANIFEST_PATH))
+	);
+	assert!(generated.embedded_modules().is_none());
+
 	for manifest in [
+		generated,
 		l10n::LocalizationManifest::from_package(config.clone(), origin).unwrap(),
 		l10n::LocalizationManifest::from_config(config, origin),
 	] {

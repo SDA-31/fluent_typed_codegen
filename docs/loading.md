@@ -9,7 +9,9 @@ translations in Rust. To prepare source files, see
 
 <a name="read-files-through-a-manifest"></a>
 
-[Read files through a manifest](runtime-loading.md#read-files-through-a-manifest)
+[Load external FTL files](runtime-loading.md#load-external-ftl-files)
+
+[Read `localization.toml` at runtime](runtime-loading.md#read-localizationtoml-at-runtime)
 
 <a name="embed-one-module"></a>
 

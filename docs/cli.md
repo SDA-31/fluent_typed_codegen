@@ -136,8 +136,8 @@ The output contains only complete FTL files at `<locale>/<module>.ftl`.
 For example, `delivery/es-MX/menu.ftl` contains the inherited messages
 and can be loaded alone. If the application calls `LocalizationManifest::from_file`,
 also ship the TOML. With `translations-directory = "."`, place it in
-`delivery/` beside the language folders. Applications that already have the
-[configuration](runtime-loading.md#read-files-through-a-manifest) can use the FTL files alone.
+`delivery/` beside the language folders. With [`texts::manifest()`](runtime-loading.md#load-external-ftl-files),
+ship only the FTL files in the layout selected at build time.
 
 Before writing files, the CLI checks every method and its argument types.
 A validation failure leaves the destination untouched. A later I/O error
