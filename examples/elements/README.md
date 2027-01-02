@@ -36,7 +36,7 @@ To see the result before drawing the key, add `println!("{prompt:?}");`
 after the call to `msg_prompt()` in [main.rs](src/main.rs). The two locales
 produce these values.
 
-```text
+```rust
 Prompt { s0: "Press ", icon: ElementGap, s1: " to continue" }
 Prompt { s0: "Para continuar, pulsa ", icon: ElementGap, s1: "." }
 ```
