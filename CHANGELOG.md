@@ -103,7 +103,7 @@ See the [migration from 0.2.2](docs/migrations/migration-0.2.2.md).
 
 ## [0.2.2] - 2026-10-05
 
-See the [migration from 0.2.1](docs/migrations/migration-0.2.1.md).
+See the [migration from 0.2.1](https://github.com/SDA-31/fluent_typed_codegen/blob/479230459f88a3d04199f6a0ae3435e77c03b8db/docs/migrations/migration-0.2.1.md).
 
 ### Added
 
@@ -145,7 +145,7 @@ See the [migration from 0.2.1](docs/migrations/migration-0.2.1.md).
 
 ## [0.2.0] - 2026-09-28
 
-Follow the [migration from 0.1.4](docs/migrations/migration-0.1.4.md)
+Follow the [migration from 0.1.4](https://github.com/SDA-31/fluent_typed_codegen/blob/479230459f88a3d04199f6a0ae3435e77c03b8db/docs/migrations/migration-0.1.4.md)
 for dependency updates and before/after initialization examples.
 
 ### Added

@@ -70,15 +70,11 @@ Choose the version you are upgrading from:
 | --- | --- |
 | 0.3.0 | [Startup language, regional catalogs, validation and external delivery](migration-0.3.0.md) |
 | 0.2.2 | [Structured accessors, buffer ownership and validation](migration-0.2.2.md) |
-| 0.2.0 or 0.2.1 | [Catalog paths, selective embedding and typed errors](migration-0.2.1.md) |
-| 0.1.4 | [Explicit sources, checked loading and module catalogs](migration-0.1.4.md) |
 
-Version 0.2.1 only changed the embedded lookup implementation, so applications
-using 0.2.0 follow the same guide. All versions before 0.2.2 also need the
-[fluent-typed changes](migration-0.2.2.md); the earlier-version guides link
-to the relevant steps. All paths include the
-[startup language check](migration-0.3.0.md#check-the-startup-language)
-and [regional catalog checks](migration-0.3.0.md#review-your-catalogs).
+For 0.1.4, 0.2.0 or 0.2.1, use the [archived migration guides](https://github.com/SDA-31/fluent_typed_codegen/blob/479230459f88a3d04199f6a0ae3435e77c03b8db/docs/migrations/README.md#earlier-releases).
+
+Check the [startup language](migration-0.3.0.md#check-the-startup-language)
+and [regional catalogs](migration-0.3.0.md#review-your-catalogs) on every upgrade.
 
 After upgrading, regenerate the catalogs and run the application's translation
 tests. Check structured messages, file or embedded loading, and rejection of
