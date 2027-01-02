@@ -23,7 +23,7 @@ Remove direct `fluent-typed` and `fluent-syntax` dependencies used only by gener
 translations. The `runtime` feature supplies both through version-pinned re-exports,
 including language negotiation. For direct upstream calls, use
 `fluent_typed_codegen::fluent_typed` or `fluent_typed_codegen::fluent_syntax`.
-Manual `include!` modules import those re-exports instead of external crate names.
+For a [manual module declaration](../build.md#include-generated-code-manually), import the re-exports inside the module.
 
 ## Rename structured message accessors
 

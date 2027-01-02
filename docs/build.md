@@ -4,6 +4,7 @@ Start with the [application setup](../README.md#get-started). Use this reference
 to choose Cargo features, inspect generated files or integrate a framework.
 
 - [Features and dependency boundaries](#features-and-dependency-boundaries)
+- [Include generated code manually](#include-generated-code-manually)
 - [Build two editions](#build-two-editions)
 - [Use a local checkout](#use-a-local-checkout)
 - [Outputs and indexing](#outputs-and-indexing)
@@ -36,13 +37,26 @@ to separate build and normal feature contexts. The normal instance enables only
 workspace-wide all-features build may enable them in normal targets. Verify
 runtime isolation with an isolated consumer graph.
 
-Manual inclusion supports custom frontend layouts. With `runtime` enabled,
-import `fluent_typed_codegen::fluent_typed` and
-`fluent_typed_codegen as __fluent_codegen` inside the generated module, then
-include `concat!(env!("OUT_DIR"), "/translations.rs")`. See the
-[manual module declaration](migrations/migration-0.1.4.md#4-update-metadata-and-custom-integrations).
-Framework bridges may
-re-export the support crate and Fluent libraries under those aliases.
+## Include generated code manually
+
+For most applications, use `fluent_typed_codegen::translations!(pub mod texts);`.
+If a framework needs to declare the module itself, keep the `build.rs` call
+and enable `runtime` on the normal dependency with default features disabled.
+Replace the macro invocation with this declaration.
+
+```rust
+#[allow(dead_code, clippy::derivable_impls, clippy::too_many_arguments)]
+pub mod texts {
+    use fluent_typed_codegen::fluent_typed;
+    use fluent_typed_codegen as __fluent_codegen;
+
+    include!(concat!(env!("OUT_DIR"), "/translations.rs"));
+}
+```
+
+The generated code uses both imports. A framework can re-export them
+under the same names. The attributes cover unused helpers and message
+signatures that depend on the catalog.
 
 ## Build two editions
 

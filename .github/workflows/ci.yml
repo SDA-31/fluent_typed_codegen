@@ -179,7 +179,9 @@ jobs:
       - name: Verify the distributable archive without uploading
         run: |
           cargo package --locked --list > "$CARGO_TARGET_DIR/generator-package.txt"
-          for file in src/lib.rs docs/catalogs.md docs/errors.md docs/migrations/README.md; do
+          for file in src/lib.rs docs/build.md docs/catalogs.md docs/errors.md \
+            docs/migration-0.2.md docs/migration-0.2.2.md docs/migrations/README.md \
+            docs/migrations/migration-0.2.2.md docs/migrations/migration-0.3.0.md; do
             grep -Fx "$file" "$CARGO_TARGET_DIR/generator-package.txt"
           done
           cargo package --locked
