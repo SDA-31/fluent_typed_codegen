@@ -16,18 +16,30 @@ pub struct Scope {
 	pub module_path: Option<String>,
 }
 
-/// Syntax-level extension for a consuming framework's generated entrypoint.
+impl Scope {
+	/// Whether this scope is a direct child of `parent` in the same catalog.
+	///
+	/// This compares the generated accessor path, including raw identifiers.
+	/// Filter the scopes in their original order to preserve declaration order.
+	pub fn is_child_of(&self, parent: &Self) -> bool {
+		self.accessors
+			.split_last()
+			.is_some_and(|(_, ancestors)| ancestors == parent.accessors)
+	}
+}
+
+/// Generate a second Rust module for a framework integration.
 ///
-/// The generator always emits its plain `translations.rs`. An extension adds one
-/// independently rendered facade sharing the same upstream modules and contracts.
-/// Hooks return Rust syntax nodes, not source strings or user-supplied FTL.
-/// Use the re-exported [`syn::parse_quote!`] to construct them. Hooks must not
-/// perform I/O. The generated file is syntax-checked before writing; type/name
-/// resolution still happens when the consuming crate compiles it.
-/// Opaque `Verbatim` syntax nodes are rejected; macro bodies remain opaque tokens.
-/// Panics in hooks are not caught or converted into generation diagnostics.
-/// Resource registration, framework traits and dependency aliases belong here,
-/// not in the generator. The host must arrange the dependencies named by its hooks.
+/// Call [`build_with_extension`](crate::build_with_extension) from `build.rs` or
+/// [`generate_with_extension`](crate::generate_with_extension) from a tool. Both keep the
+/// plain `translations.rs` and add the file named by [`Self::filename`].
+/// The two modules use the same translation data.
+///
+/// # Example
+///
+/// This adapter adds a constant to `adapter.rs` with the number of generated
+/// scopes. Each [`Scope`] represents the root, a group or a file.
+/// Use the re-exported [`syn::parse_quote!`] to construct syntax nodes.
 ///
 /// ```
 /// use fluent_typed_codegen::{Extension, Scope, syn::{Attribute, Item, parse_quote}};
@@ -51,7 +63,15 @@ pub struct Scope {
 /// }
 /// ```
 ///
-/// Source strings cannot be passed in place of attributes:
+/// # Hook requirements
+///
+/// Hooks return typed syntax nodes. Leave file access to the generator and
+/// provide any dependencies the generated code uses in the consuming crate.
+/// The generator validates syntax and rejects opaque `Verbatim` nodes.
+/// Compile the application to check names, types and macro bodies.
+/// A panic in a hook propagates to the caller.
+///
+/// Passing a string in place of an attribute fails at compile time.
 ///
 /// ```compile_fail
 /// use fluent_typed_codegen::syn::Attribute;
@@ -62,8 +82,7 @@ pub struct Scope {
 /// ```
 pub trait Extension {
 	/// Additional `.rs` filename directly inside the output directory.
-	/// Must not contain a path or use `translations.rs`, `locale_modules.rs` or
-	/// `validation.rs`, which belong to the generator.
+	/// Must not contain a path or use `translations.rs` or `locale_modules.rs`, which belong to the generator.
 	fn filename(&self) -> &str;
 
 	/// Use declarations before the tree at its root.
@@ -99,6 +118,20 @@ pub trait Extension {
 
 	/// Items appended at the root, with root-first depth-first wrapper descriptors.
 	/// Siblings are ordered by normalized Rust identifiers; locale and message
-	/// payload types are excluded from `scopes`.
-	fn root_items(&self, scopes: &[Scope]) -> Vec<Item>;
+	/// payload types are excluded from `scopes`. If this hook or [`Self::schema_items`]
+	/// supplies a root `fn manifest`, the adapter keeps its own constructor.
+	fn root_items(&self, _scopes: &[Scope]) -> Vec<Item> {
+		Vec::new()
+	}
+
+	/// Add items after [`Self::root_items`] using the checked message signatures.
+	///
+	/// # Errors
+	/// Return a reason to stop generation before replacing any deliverables.
+	fn schema_items(
+		&self,
+		_schema: &crate::CatalogSchema<'_>,
+	) -> Result<Vec<Item>, Box<dyn std::error::Error + 'static>> {
+		Ok(Vec::new())
+	}
 }

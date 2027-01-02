@@ -11,15 +11,36 @@ pub(super) struct Recipes<'a> {
 
 impl<'a> Recipes<'a> {
 	pub fn new(sources: &'a CatalogSources) -> Result<Self, BuildError> {
-		let directory = BuildError::utf8(&sources.configuration.languages_directory)?;
+		let directory = BuildError::utf8(&sources.configuration.translations_directory)?;
 		let mut entries = Vec::new();
+
+		let folder = sources
+			.options
+			.output_directory
+			.as_deref()
+			.map(BuildError::utf8)
+			.transpose()?
+			.unwrap_or_default()
+			.replace('\\', "/");
+		let folder = folder.trim_end_matches('/');
+		let prefix = if folder.is_empty() {
+			String::new()
+		} else {
+			format!("{folder}/")
+		};
 
 		for module in &sources.modules {
 			let language = &module.language;
 			let path = &module.path;
-			let absolute = BuildError::utf8(&module.absolute)?;
+			let location = if sources.options.output_file_path.is_some() {
+				let relative = format!("/{prefix}prepared/{language}/{path}");
+				quote!(::std::concat!(::std::env!("OUT_DIR"), #relative))
+			} else {
+				let absolute = BuildError::utf8(&module.absolute)?;
+				quote!(#absolute)
+			};
 			let entry =
-				quote!((#language, #path, ::std::include_bytes!(#absolute) as &'static [u8]));
+				quote!((#language, #path, ::std::include_bytes!(#location) as &'static [u8]));
 			entries.push((path.as_str(), entry));
 		}
 

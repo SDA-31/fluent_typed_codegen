@@ -10,14 +10,14 @@ use std::{error::Error, fs, io, path::Path};
 fn known_fields_report_missing_wrong_type_and_empty_separately() {
 	for (value, expected) in [
 		("", FieldError::Missing),
-		("catalog = 7", FieldError::WrongType),
-		("catalog = ' '", FieldError::Empty),
+		("manifest = 7", FieldError::WrongType),
+		("manifest = ' '", FieldError::Empty),
 	] {
 		let input = format!("[package.metadata.localization]\n{value}");
 		let error = Settings::from_manifest(&input).unwrap_err();
 
 		assert!(
-			matches!(error, ConfigError::InvalidField { field: ConfigField::Catalog, reason } if reason == expected)
+			matches!(error, ConfigError::InvalidField { field: ConfigField::Manifest, reason } if reason == expected)
 		);
 	}
 
@@ -25,12 +25,10 @@ fn known_fields_report_missing_wrong_type_and_empty_separately() {
 		Settings::from_manifest("[package]\nname='example'"),
 		Err(ConfigError::MissingLocalizationTable)
 	));
-	let config = "source-language='en'\ndefault-language='en'\n";
+	let config = "translations-directory='.'\nsource-language='en'\ndefault-language='en'\n";
 	assert!(CatalogConfig::parse(&format!("{config}unknown={{ value=7 }}")).is_ok());
 	assert!(matches!(
-		CatalogConfig::parse(&format!(
-			"{config}translations-directory='.'\nlanguages-directory='.'"
-		)),
+		CatalogConfig::parse(&format!("{config}languages-directory='.'")),
 		Err(ConfigError::ConflictingDirectories)
 	));
 }
@@ -43,18 +41,18 @@ fn path_failure_retains_field_input_and_reason() {
 		("texts/catalog:bad.toml", PathError::ForbiddenCharacter(':')),
 	] {
 		let settings = Settings {
-			catalog: catalog.into(),
+			manifest: catalog.into(),
 		};
 		let error = settings.validate().unwrap_err();
 
 		assert!(
-			matches!(error, ConfigError::InvalidPath { field: ConfigField::Catalog, path, reason } if path == Path::new(catalog) && reason == expected)
+			matches!(error, ConfigError::InvalidPath { field: ConfigField::Manifest, path, reason } if path == Path::new(catalog) && reason == expected)
 		);
 	}
 
 	assert!(
 		Settings {
-			catalog: "../shared/localization#preview.toml".into()
+			manifest: "../shared/localization#preview.toml".into()
 		}
 		.validate()
 		.is_ok()
@@ -71,6 +69,22 @@ fn path_failure_retains_field_input_and_reason() {
 	));
 }
 
+#[test]
+fn cargo_catalog_must_name_a_file() {
+	for path in ["assets/menu.toml/", "assets/menu.toml/."] {
+		let input = format!("[package.metadata.localization]\nmanifest = '{path}'");
+
+		assert!(matches!(
+			Settings::from_manifest(&input),
+			Err(ConfigError::InvalidPath {
+				field: ConfigField::Manifest,
+				reason: PathError::ExpectedToml,
+				..
+			})
+		));
+	}
+}
+
 #[cfg(unix)]
 #[test]
 fn non_utf8_paths_are_retained_without_lossy_conversion() {
@@ -78,7 +92,7 @@ fn non_utf8_paths_are_retained_without_lossy_conversion() {
 
 	let path = PathBuf::from(OsString::from_vec(b"catalog-\xff.toml".to_vec()));
 	let settings = Settings {
-		catalog: path.clone(),
+		manifest: path.clone(),
 	};
 	let error = settings.validate().unwrap_err();
 
@@ -119,7 +133,7 @@ fn configuration_parser_error_remains_in_the_source_chain() {
 fn missing_input_reports_operation_path_and_original_io_error() {
 	let fixture = Fixture::new();
 	let settings = Settings {
-		catalog: "missing.toml".into(),
+		manifest: "missing.toml".into(),
 	};
 	let error = generate(&fixture.0, &fixture.0.join("generated"), &settings).unwrap_err();
 	let source = error.source().unwrap().downcast_ref::<io::Error>().unwrap();
@@ -135,7 +149,11 @@ fn build_configuration_failure_has_file_context_and_typed_cause() {
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let path = fixture.0.join("data/strings/localization.toml");
-	fs::write(&path, "source-language=7\ndefault-language='fr'").unwrap();
+	fs::write(
+		&path,
+		"translations-directory='.'\nsource-language=7\ndefault-language='fr'",
+	)
+	.unwrap();
 	let error = generate(&fixture.0, &fixture.0.join("generated"), &settings).unwrap_err();
 
 	assert!(

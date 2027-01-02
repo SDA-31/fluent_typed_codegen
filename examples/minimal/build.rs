@@ -1,3 +1,3 @@
 fn main() -> std::process::ExitCode {
-	l10n::build()
+	fluent_typed_codegen::build()
 }

@@ -1,7 +1,8 @@
 //! Generated contract checks: translations may change words, not their typed API.
-use crate::SchemaError;
+use super::{SchemaError, references};
 use fluent_syntax::{ast, parser};
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 /// Message/term/attribute keys mapped to their variable, message, term and function references.
 ///
@@ -12,183 +13,409 @@ pub type Schema = BTreeMap<String, BTreeSet<String>>;
 /// Extract keys and references, ignoring translated prose and declaration order.
 ///
 /// # Errors
-/// Rejects Fluent syntax errors and duplicate keys.
+/// Rejects Fluent syntax errors, duplicate declarations and colliding identifiers.
 pub fn schema(source: &str) -> Result<Schema, SchemaError> {
+	schema_with_references(source, |_, _, _| {})
+}
+
+/// Emit each occurrence before deduplicating the compatibility fingerprint.
+/// Ranges are UTF-8 byte offsets into `source`, including the sigil and any
+/// attribute, but excluding surrounding braces and call arguments.
+pub fn schema_with_references(
+	source: &str,
+	report: impl FnMut(&str, &str, Range<usize>),
+) -> Result<Schema, SchemaError> {
+	index(source, report, |_, _| {})
+}
+
+// fluent-typed 0.11.0 checks nesting before invoking the recursive parser.
+// Counting delimiters only selects the protected path; a wide file is legal.
+const MAX_NESTING: usize = 100;
+
+pub(super) fn index(
+	source: &str,
+	mut report: impl FnMut(&str, &str, Range<usize>),
+	mut declaration: impl FnMut(&str, Range<usize>),
+) -> Result<Schema, SchemaError> {
+	if source
+		.bytes()
+		.filter(|byte| matches!(byte, b'{' | b'('))
+		.nth(MAX_NESTING)
+		.is_some()
+		&& let Err(error) = fluent_typed::validate_ftl(source.as_bytes(), &[])
+	{
+		return Err(SchemaError::GuardedParse(match error {
+			fluent_typed::L10nError::ResourceParse(errors) => errors,
+			other => vec![other.to_string()],
+		}));
+	}
+
 	let resource = parser::parse(source).map_err(|(_, errors)| SchemaError::Parse(errors))?;
+	let offset = |name: &str| name.as_ptr().addr() - source.as_ptr().addr();
 	let mut result = Schema::new();
+	let mut declarations = BTreeMap::new();
+
+	let mut insert = |key: String, pattern: &ast::Pattern<&str>| {
+		let mut collector = Collector {
+			source,
+			key: &key,
+			report: &mut report,
+			references: BTreeSet::new(),
+		};
+		collector.pattern(pattern);
+
+		if result.insert(key.clone(), collector.references).is_some() {
+			return Err(SchemaError::DuplicateKey(key));
+		}
+
+		Ok(())
+	};
 
 	for entry in resource.body {
-		match entry {
+		let (key, start, value, attributes) = match entry {
 			ast::Entry::Message(message) => {
-				if let Some(value) = message.value {
-					insert(&mut result, message.id.name.into(), &value)?;
-				}
-
-				for attribute in message.attributes {
-					insert(
-						&mut result,
-						format!("{}.{}", message.id.name, attribute.id.name),
-						&attribute.value,
-					)?;
-				}
+				declare(&mut declarations, message.id.name, Kind::Message)?;
+				(
+					message.id.name.to_owned(),
+					offset(message.id.name),
+					message.value,
+					message.attributes,
+				)
 			}
 			ast::Entry::Term(term) => {
-				insert(&mut result, format!("-{}", term.id.name), &term.value)?;
-
-				for attribute in term.attributes {
-					insert(
-						&mut result,
-						format!("-{}.{}", term.id.name, attribute.id.name),
-						&attribute.value,
-					)?;
-				}
+				declare(&mut declarations, term.id.name, Kind::Term)?;
+				(
+					format!("-{}", term.id.name),
+					offset(term.id.name) - 1,
+					Some(term.value),
+					term.attributes,
+				)
 			}
-			_ => {}
+			_ => continue,
+		};
+
+		declaration(&key, start..start + key.len());
+
+		if let Some(pattern) = value {
+			insert(key.clone(), &pattern)?;
+		}
+
+		for attribute in attributes {
+			let name = attribute.id.name;
+			let key = format!("{key}.{name}");
+			let start = offset(name);
+			declaration(&key, start..start + name.len());
+			insert(key, &attribute.value)?;
 		}
 	}
 
 	Ok(result)
 }
 
-fn insert(
-	result: &mut Schema,
-	key: String,
-	pattern: &ast::Pattern<&str>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+	Message,
+	Term,
+}
+
+// Bundle identifiers occupy a shared namespace even for declarations without
+// a value. Their attribute sets alone cannot reveal duplicate declarations.
+fn declare<'a>(
+	declarations: &mut BTreeMap<&'a str, Kind>,
+	name: &'a str,
+	kind: Kind,
 ) -> Result<(), SchemaError> {
-	let mut refs = BTreeSet::new();
-	visit_pattern(pattern, &mut refs);
+	let Some(previous) = declarations.insert(name, kind) else {
+		return Ok(());
+	};
 
-	if result.insert(key.clone(), refs).is_some() {
-		return Err(SchemaError::DuplicateKey(key));
+	if previous != kind {
+		return Err(SchemaError::NameCollision(name.into()));
 	}
 
-	Ok(())
+	Err(SchemaError::DuplicateKey(match kind {
+		Kind::Message => name.into(),
+		Kind::Term => format!("-{name}"),
+	}))
 }
 
-fn visit_pattern(pattern: &ast::Pattern<&str>, refs: &mut BTreeSet<String>) {
-	for element in &pattern.elements {
-		let ast::PatternElement::Placeable { expression } = element else {
-			continue;
-		};
+struct Collector<'a, F> {
+	source: &'a str,
+	key: &'a str,
+	report: &'a mut F,
+	references: BTreeSet<String>,
+}
 
-		visit_expression(expression, refs);
+impl<F: FnMut(&str, &str, Range<usize>)> Collector<'_, F> {
+	fn pattern(&mut self, pattern: &ast::Pattern<&str>) {
+		for element in &pattern.elements {
+			let ast::PatternElement::Placeable { expression } = element else {
+				continue;
+			};
+
+			self.expression(expression);
+		}
 	}
-}
 
-fn visit_expression(expression: &ast::Expression<&str>, refs: &mut BTreeSet<String>) {
-	match expression {
-		ast::Expression::Inline(inline) => visit_inline(inline, refs),
-		ast::Expression::Select { selector, variants } => {
-			visit_inline(selector, refs);
+	fn expression(&mut self, expression: &ast::Expression<&str>) {
+		match expression {
+			ast::Expression::Inline(inline) => self.inline(inline),
+			ast::Expression::Select { selector, variants } => {
+				self.inline(selector);
 
-			for variant in variants {
-				visit_pattern(&variant.value, refs);
+				for variant in variants {
+					self.pattern(&variant.value);
+				}
 			}
 		}
 	}
-}
 
-fn visit_inline(inline: &ast::InlineExpression<&str>, refs: &mut BTreeSet<String>) {
-	match inline {
-		ast::InlineExpression::VariableReference { id } => {
-			refs.insert(format!("variable:{}", id.name));
-		}
-		ast::InlineExpression::MessageReference { id, attribute } => {
-			refs.insert(format!(
-				"message:{}.{}",
-				id.name,
-				attribute.as_ref().map_or("", |a| a.name)
-			));
-		}
-		ast::InlineExpression::TermReference {
-			id,
-			attribute,
-			arguments,
-		} => {
-			refs.insert(format!(
-				"term:{}.{}",
-				id.name,
-				attribute.as_ref().map_or("", |a| a.name)
-			));
-
-			if let Some(arguments) = arguments {
-				visit_arguments(arguments, refs);
+	fn inline(&mut self, inline: &ast::InlineExpression<&str>) {
+		match inline {
+			ast::InlineExpression::VariableReference { id } => {
+				self.record(format!("variable:{}", id.name), "$", id.name, None);
 			}
+			ast::InlineExpression::MessageReference { id, attribute } => {
+				let attr = attribute.as_ref().map(|a| a.name);
+				self.record(
+					format!("message:{}.{}", id.name, attr.unwrap_or_default()),
+					"",
+					id.name,
+					attr,
+				);
+			}
+			ast::InlineExpression::TermReference {
+				id,
+				attribute,
+				arguments,
+			} => {
+				let attr = attribute.as_ref().map(|a| a.name);
+				self.record(
+					format!("term:{}.{}", id.name, attr.unwrap_or_default()),
+					"-",
+					id.name,
+					attr,
+				);
+
+				if let Some(arguments) = arguments {
+					self.arguments(arguments);
+				}
+			}
+			ast::InlineExpression::FunctionReference { id, arguments } => {
+				self.record(format!("function:{}", id.name), "", id.name, None);
+				self.arguments(arguments);
+			}
+			ast::InlineExpression::Placeable { expression } => self.expression(expression),
+			ast::InlineExpression::StringLiteral { .. }
+			| ast::InlineExpression::NumberLiteral { .. } => {}
 		}
-		ast::InlineExpression::FunctionReference { id, arguments } => {
-			refs.insert(format!("function:{}", id.name));
-			visit_arguments(arguments, refs);
+	}
+
+	fn arguments(&mut self, arguments: &ast::CallArguments<&str>) {
+		for argument in &arguments.positional {
+			self.inline(argument);
 		}
-		ast::InlineExpression::Placeable { expression } => visit_expression(expression, refs),
-		ast::InlineExpression::StringLiteral { .. }
-		| ast::InlineExpression::NumberLiteral { .. } => {}
+
+		for argument in &arguments.named {
+			self.inline(&argument.value);
+		}
+	}
+
+	fn record(&mut self, reference: String, sigil: &str, name: &str, attribute: Option<&str>) {
+		// The parser borrows each identifier directly from this FTL source.
+		let base = self.source.as_ptr().addr();
+		let last = attribute.unwrap_or(name);
+		let start = name.as_ptr().addr() - base - sigil.len();
+		let end = last.as_ptr().addr() - base + last.len();
+		(self.report)(self.key, &reference, start..end);
+		self.references.insert(reference);
 	}
 }
 
-fn visit_arguments(arguments: &ast::CallArguments<&str>, refs: &mut BTreeSet<String>) {
-	for argument in &arguments.positional {
-		visit_inline(argument, refs);
-	}
+#[cfg(feature = "build")]
+/// Check every explicitly supplied public message as a whole. Missing messages
+/// and unresolved references are checked after inherited definitions are selected.
+pub fn validate_explicit(candidate: &Schema, expected: &Schema) -> Result<(), SchemaError> {
+	let declared = candidate
+		.keys()
+		.filter(|key| !key.starts_with('-'))
+		.map(|key| message_name(key))
+		.collect::<BTreeSet<_>>();
 
-	for argument in &arguments.named {
-		visit_inline(&argument.value, refs);
-	}
+	compare(candidate, expected, |key| {
+		declared.contains(message_name(key))
+	})
 }
 
-/// Check that a translation preserves every key and its referenced identifiers.
+pub(super) fn message_name(key: &str) -> &str {
+	key.split_once('.').map_or(key, |(name, _)| name)
+}
+
+/// Validate a complete translation against the source language's public contract.
 ///
 /// # Errors
-/// Rejects invalid syntax, duplicate keys or a different compatibility fingerprint.
-///
-/// ```ignore
-/// assert!(validate("hello = Hola { $name }", "hello = Hello { $name }").is_ok());
-/// assert!(validate("hello = Hi { $who }", "hello = Hello { $name }").is_err());
-/// ```
+/// Rejects invalid Fluent, unresolved or cyclic references and changed public
+/// values, attributes or references.
+#[cfg(all(test, feature = "build"))]
 pub fn validate(candidate: &str, expected: &str) -> Result<(), SchemaError> {
 	let candidate = schema(candidate)?;
 	let expected = schema(expected)?;
 
-	compare(&candidate, &expected)
+	validate_complete(&candidate, &expected)
 }
 
-fn compare(candidate: &Schema, expected: &Schema) -> Result<(), SchemaError> {
-	if candidate == expected {
+fn validate_complete(candidate: &Schema, expected: &Schema) -> Result<(), SchemaError> {
+	references::validate_references(candidate)?;
+	compare(candidate, expected, |_| true)
+}
+
+// Local terms may change independently. Direct variables (including those
+// inside calls), functions and message references remain part of the contract.
+// fluent-typed separately checks the ordered Element markers and Rust types.
+fn compare(
+	candidate: &Schema,
+	expected: &Schema,
+	required: impl Fn(&str) -> bool,
+) -> Result<(), SchemaError> {
+	let mut changed = BTreeSet::new();
+
+	for (key, actual) in candidate {
+		if key.starts_with('-') {
+			continue;
+		}
+
+		let Some(original) = expected.get(key) else {
+			changed.insert(key);
+			continue;
+		};
+
+		if !public_references(actual).eq(public_references(original)) {
+			changed.insert(key);
+		}
+	}
+
+	for key in expected.keys() {
+		if !key.starts_with('-') && required(key) && !candidate.contains_key(key) {
+			changed.insert(key);
+		}
+	}
+
+	if changed.is_empty() {
 		return Ok(());
 	}
 
-	let changed: Vec<_> = expected
-		.keys()
-		.chain(candidate.keys())
-		.filter(|key| expected.get(*key) != candidate.get(*key))
-		.cloned()
-		.collect::<BTreeSet<_>>()
-		.into_iter()
-		.collect();
-
-	Err(SchemaError::ChangedKeys(changed))
+	Err(SchemaError::ChangedKeys(
+		changed.into_iter().cloned().collect(),
+	))
 }
 
-/// Check a candidate against a build-prepared key/reference fingerprint.
-///
-/// This form never needs the source translation's prose at runtime.
-///
-/// # Errors
-/// Rejects invalid syntax, duplicate keys or changed keys/references.
-// This function is copied into generated runtime code, rather than called by the host.
-#[allow(dead_code)]
-pub fn validate_schema(candidate: &str, expected: &[(&str, &[&str])]) -> Result<(), SchemaError> {
-	let candidate = schema(candidate)?;
+fn public_references(references: &BTreeSet<String>) -> impl Iterator<Item = &String> {
+	references
+		.iter()
+		.filter(|reference| !reference.starts_with("term:"))
+}
+
+/// Only a mismatch needs a diagnostic pass over the incoming source.
+pub(super) fn validate_schema(
+	source: &str,
+	expected: &[(&str, &[&str])],
+	messages: &'static [crate::MessageInfo],
+) -> Result<(), SchemaError> {
+	let candidate = schema(source)?;
+	check_candidate(source, &candidate, expected, messages)
+}
+
+pub(super) fn check_candidate(
+	source: &str,
+	candidate: &Schema,
+	expected: &[(&str, &[&str])],
+	messages: &'static [crate::MessageInfo],
+) -> Result<(), SchemaError> {
 	let expected: Schema = expected
 		.iter()
-		.map(|(key, references)| {
+		.map(|(key, refs)| {
 			(
 				(*key).to_owned(),
-				references
-					.iter()
-					.map(|reference| (*reference).to_owned())
-					.collect(),
+				refs.iter().map(|s| (*s).to_owned()).collect(),
 			)
 		})
 		.collect();
-	compare(&candidate, &expected)
+	let result = validate_complete(candidate, &expected);
+	let Err(SchemaError::ChangedKeys(keys)) = result else {
+		return result;
+	};
+
+	let mut changes = BTreeMap::new();
+
+	for key in keys {
+		let (name, attribute) = key
+			.split_once('.')
+			.map_or((key.as_str(), None), |(name, attr)| (name, Some(attr)));
+		let info = messages
+			.iter()
+			.find(|item| item.key == name && item.attribute == attribute && item.has_value());
+		let missing = expected
+			.get(&key)
+			.into_iter()
+			.flat_map(public_references)
+			.filter(|reference| {
+				!candidate
+					.get(&key)
+					.is_some_and(|refs| refs.contains(*reference))
+			})
+			.map(|reference| label(reference))
+			.collect();
+		let missing_key = !candidate.contains_key(&key);
+		changes.insert(
+			key.clone(),
+			crate::SchemaMismatch {
+				key,
+				info,
+				missing,
+				unexpected: Vec::new(),
+				missing_key,
+			},
+		);
+	}
+
+	#[cfg(test)]
+	DIAGNOSTIC_PASSES.with(|count| count.set(count.get() + 1));
+
+	// Parser offsets refer to these exact bytes, including any inherited entries.
+	schema_with_references(source, |key, reference, range| {
+		let Some(change) = changes.get_mut(key) else {
+			return;
+		};
+		if reference.starts_with("term:")
+			|| expected
+				.get(key)
+				.is_some_and(|refs| refs.contains(reference))
+		{
+			return;
+		}
+
+		let prefix = &source[..range.start];
+		let line = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
+		let column = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
+		change.unexpected.push(crate::UnexpectedReference {
+			reference: source[range.clone()].to_owned(),
+			range,
+			line,
+			column,
+		});
+	})?;
+	Err(SchemaError::Mismatches(changes.into_values().collect()))
+}
+
+fn label(reference: &str) -> String {
+	if let Some(name) = reference.strip_prefix("variable:") {
+		return format!("${name}");
+	}
+
+	reference.to_owned()
+}
+
+#[cfg(test)]
+thread_local! {
+	pub(super) static DIAGNOSTIC_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

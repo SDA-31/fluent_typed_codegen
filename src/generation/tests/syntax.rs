@@ -1,5 +1,5 @@
 use super::Fixture;
-use crate::{Extension, Scope, generate_with};
+use crate::{Extension, Scope, generate_with_extension};
 use quote::quote;
 use std::{cell::RefCell, fs};
 use syn::{Attribute, Item, ItemUse, parse_quote};
@@ -64,7 +64,7 @@ fn extension_receives_typed_paths_and_raw_accessors_in_publication_order() {
 		}
 	}
 
-	generate_with(&fixture.0, &output, &settings, &extension).unwrap();
+	generate_with_extension(&fixture.0, &output, &settings, &extension).unwrap();
 	let scopes = extension.scopes.borrow();
 	let expected: Vec<syn::Path> = vec![
 		parse_quote!(Translations),
@@ -95,6 +95,19 @@ fn extension_receives_typed_paths_and_raw_accessors_in_publication_order() {
 		Some("type/nested/my-hud.ftl")
 	);
 	assert!(scopes[0].module_path.is_none());
+
+	let children = |parent| {
+		scopes
+			.iter()
+			.filter(|child| child.is_child_of(&scopes[parent]))
+			.map(|child| child.logical_path.as_str())
+			.collect::<Vec<_>>()
+	};
+
+	assert_eq!(children(0), ["type", "ui"]);
+	assert_eq!(children(1), ["type/nested", "type/match"]);
+	assert_eq!(children(2), ["type/nested/my-hud"]);
+	assert!(children(3).is_empty());
 
 	let source = fs::read_to_string(output.join(extension.filename())).unwrap();
 	let file = syn::parse_file(&source).unwrap();
@@ -159,7 +172,7 @@ fn invalid_verbatim_extension_syntax_is_reported_before_writing_its_entrypoint()
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let output = fixture.0.join("target/generated");
-	let error = generate_with(&fixture.0, &output, &settings, &InvalidSyntax)
+	let error = generate_with_extension(&fixture.0, &output, &settings, &InvalidSyntax)
 		.unwrap_err()
 		.to_string();
 
@@ -224,7 +237,7 @@ fn declaration_hooks_preserve_complete_types_without_changing_plain_output() {
 	let fixture = Fixture::new();
 	let settings = fixture.catalogs();
 	let output = fixture.0.join("target/wrapped");
-	generate_with(&fixture.0, &output, &settings, &Wrapped).unwrap();
+	generate_with_extension(&fixture.0, &output, &settings, &Wrapped).unwrap();
 	let wrapped = syn::parse_file(&fs::read_to_string(output.join("wrapped.rs")).unwrap()).unwrap();
 	let mut names = Vec::new();
 	wrapped_types(&wrapped.items, &mut names);
@@ -232,4 +245,83 @@ fn declaration_hooks_preserve_complete_types_without_changing_plain_output() {
 	let plain = fs::read_to_string(output.join("translations.rs")).unwrap();
 	assert!(!plain.contains("runtime::declare"));
 	assert!(plain.contains("pub struct Translations"));
+}
+
+#[test]
+fn ordered_extension_hooks_retain_causes_and_respect_method_owners() {
+	struct Empty;
+	impl Extension for Empty {
+		fn filename(&self) -> &str {
+			"empty.rs"
+		}
+	}
+
+	struct Probe(u8, RefCell<Vec<&'static str>>);
+	impl Extension for Probe {
+		fn filename(&self) -> &str {
+			"adapter.rs"
+		}
+
+		fn root_items(&self, _: &[Scope]) -> Vec<Item> {
+			self.1.borrow_mut().push("root");
+			Vec::new()
+		}
+
+		fn schema_items(
+			&self,
+			_: &crate::CatalogSchema<'_>,
+		) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
+			self.1.borrow_mut().push("schema");
+			Ok(match self.0 {
+				0 => return Err(std::io::Error::other("missing tooltip").into()),
+				1 => vec![parse_quote!(impl self::ui::Main { pub fn r#tr_greeting(&self) {} })],
+				2 => vec![parse_quote!(impl ui::Main { pub fn dsc_greeting(&self) {} })],
+				3 => vec![Item::Verbatim(quote!(
+					pub fn nope() {}
+				))],
+				4 => {
+					vec![parse_quote!(impl ui::main::Greeting<'_> { pub fn try_format(&self) {} })]
+				}
+				_ => vec![parse_quote!(impl Other { pub fn tr_greeting(&self) {} })],
+			})
+		}
+	}
+
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let output = fixture.0.join("generated");
+	let run = |ext: &dyn Extension| {
+		super::super::pipeline::generate_inner(
+			&fixture.0,
+			&output,
+			&settings,
+			&crate::CatalogBuildOptions::default().with_prefix("tr_"),
+			Some(ext),
+		)
+	};
+	for mode in 0..=5 {
+		let probe = Probe(mode, RefCell::default());
+		let result = run(&probe);
+		assert_eq!(*probe.1.borrow(), ["root", "schema"]);
+		if mode == 5 {
+			result.unwrap();
+			break;
+		}
+		let error = result.unwrap_err();
+		if mode == 0 {
+			use std::error::Error;
+			assert!(matches!(error, crate::BuildError::Extension { .. }));
+			assert_eq!(error.source().unwrap().to_string(), "missing tooltip");
+		} else if mode != 3 {
+			let message = error.to_string();
+			assert!(
+				message.contains("ui/main.ftl") && message.contains("greeting"),
+				"{message}"
+			);
+		}
+		assert!(!output.join("translations.rs").exists());
+		assert!(!output.join("prepared").exists());
+	}
+	run(&Empty).unwrap();
+	assert!(output.join("empty.rs").is_file());
 }

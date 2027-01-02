@@ -5,6 +5,65 @@ Notable changes are recorded here using
 Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html);
 before 1.0, a minor release can introduce incompatible API changes.
 
+## 0.4.0
+
+See the [migration from 0.3.0](docs/migrations/migration-0.3.0.md).
+
+### Added
+
+- External language packs can use the compiled message schema. Load complete
+  scopes as usual or [keep compatible messages from an older file](docs/runtime-loading.md#use-an-older-translation)
+  with `new_partial` and inspect exclusions through checked descriptors.
+- Prepared FTL includes [argument types](docs/cli.md#argument-types-in-exported-files).
+  Checked loading detects conflicting annotations while accepting unmarked files.
+
+- Framework adapters can use `LocalizationManifest::from_package` and
+  [`path_origin()`](docs/build.md#file-paths-in-generated-adapters) to distinguish
+  Cargo paths from addresses supplied by the application.
+- Regional translations can override individual messages and terms. A locale
+  declared in TOML can inherit a whole module without a local file.
+- Source-language comments can combine `@translate=yes` or `@translate=no`
+  with `@localeFilterType` and `@localeFilterList` to
+  [keep the original in selected locales](docs/translation-rules.md#choose-languages).
+- Grouped build diagnostics expose individual input errors through
+  `BuildError::Validation` and `CatalogReport::causes()`.
+- The host `check` and `export` APIs and experimental `cargo fluent-codegen`
+  command support scoped checks, origin reports, duplicate review, summaries
+  and standalone FTL delivery. The executable requires the `cli` feature.
+- Diagnostics identify affected locales and warn when the direct parent
+  changes between successful builds in the same output directory.
+
+### Changed
+
+- **Breaking** — [handle external languages](docs/migrations/README.md#handle-external-languages-and-older-files)
+  in exhaustive matches on `Locale`. Parsing accepts compatible external tags.
+  `Locale::iter()` continues to list only compiled languages.
+
+- **Breaking** — [update fluent-typed to 0.11.0](docs/migrations/migration-0.3.0.md#update-fluent-typed).
+  Generated methods and descriptors now accept arguments from referenced
+  messages. Checked loading catches more incompatible translations.
+
+- **Breaking** — generated `Locale::default()` now selects the
+  [startup language](docs/migrations/migration-0.3.0.md#check-the-startup-language)
+  configured at build time. `SOURCE_LANGUAGE` still identifies the language
+  that defines the typed API.
+- **Breaking** — automatic parent selection now resolves some omissions that
+  used to fail. Use `inheritance = "root"` for an independent locale. Locale
+  tables and translation directives are now interpreted and validated.
+- **Breaking** — stricter validation rejects broken references and cycles in
+  unused local terms, colliding message and term names, and translations
+  that remove a structured accessor promised by the original.
+- **Breaking** — `localization.toml` now requires `translations-directory`.
+  Rename `languages-directory` to `translations-directory` if you used the old key.
+  Use `translations-directory = "."` for locale folders beside the TOML file.
+- [`default-language`](docs/configuration.md#catalog-settings) is now optional.
+  When omitted, the generator and runtime manifest use `source-language`.
+- Embedded manifests use complete prepared FTL. Package exported modules for
+  external loading when using partial sources. Runtime constructors continue
+  to accept complete modules without loading parents.
+- Build output keeps identical files untouched and tracks obsolete prepared,
+  staged and per-module files for cleanup.
+
 ## [0.3.0] - 2026-11-08
 
 See the [migration from 0.2.2](docs/migrations/migration-0.2.2.md).
@@ -44,7 +103,7 @@ See the [migration from 0.2.2](docs/migrations/migration-0.2.2.md).
 
 ## [0.2.2] - 2026-10-05
 
-See the [migration from 0.2.1](docs/migrations/migration-0.2.1.md).
+See the [migration from 0.2.1](https://github.com/SDA-31/fluent_typed_codegen/blob/479230459f88a3d04199f6a0ae3435e77c03b8db/docs/migrations/migration-0.2.1.md).
 
 ### Added
 
@@ -86,7 +145,7 @@ See the [migration from 0.2.1](docs/migrations/migration-0.2.1.md).
 
 ## [0.2.0] - 2026-09-28
 
-Follow the [migration from 0.1.4](docs/migrations/migration-0.1.4.md)
+Follow the [migration from 0.1.4](https://github.com/SDA-31/fluent_typed_codegen/blob/479230459f88a3d04199f6a0ae3435e77c03b8db/docs/migrations/migration-0.1.4.md)
 for dependency updates and before/after initialization examples.
 
 ### Added
@@ -131,10 +190,10 @@ this release does not introduce automatic fallback or caching.
   `examples/minimal/tests/`, keeping the runnable example focused on API usage.
 
 This documentation release changes no public API or parsing behavior.
-Earlier releases predate this changelog; their source is retained in Git tags.
+Earlier releases predate this changelog.
 
 [0.3.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.1.4...v0.2.0
-[0.1.4]: https://github.com/SDA-31/fluent_typed_codegen/compare/v0.1.3...v0.1.4
+[0.2.0]: https://github.com/SDA-31/fluent_typed_codegen/compare/2920a0a7dd214cb1027e6e905974f2d5c3d79013...dd942499e953f28722e7dd9186555a56121064d7
+[0.1.4]: https://github.com/SDA-31/fluent_typed_codegen/compare/2c16cd6b05150a552661419ec9771ec3fc0e36a3...2920a0a7dd214cb1027e6e905974f2d5c3d79013

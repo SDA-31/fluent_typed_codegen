@@ -1,6 +1,6 @@
 [package]
 name = "fluent_typed_codegen"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Automatic Fluent catalog discovery and typed code generation for Cargo"
@@ -12,29 +12,76 @@ categories = ["internationalization", "localization"]
 license = "MIT"
 publish = ["crates-io"]
 
+[package.metadata.docs.rs]
+features = ["manifest"]
+
 [features]
 default = ["build"]
 manifest = ["dep:toml_edit"]
-runtime = ["dep:fluent-syntax", "dep:fluent-typed"]
+runtime = ["dep:fluent-syntax", "dep:fluent-typed", "dep:tinystr"]
+cli = ["build"]
 build = [
     "runtime",
     "fluent-typed/build",
+    "dep:icu_locale_fallback",
     "dep:proc-macro2",
     "dep:prettyplease",
     "dep:quote",
+    "dep:serde_json",
     "dep:syn",
+    "dep:tempfile",
     "dep:toml_edit",
 ]
 
+[[bin]]
+name = "cargo-fluent-codegen"
+path = "src/bin/cargo-fluent-codegen.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "copies"
+path = "tests/copies.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "origins"
+path = "tests/origins.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "selection"
+path = "tests/selection.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "standalone"
+path = "tests/standalone.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "summary"
+path = "tests/summary.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "workspace"
+path = "tests/workspace.rs"
+required-features = ["cli"]
+
 [[example]]
 name = "generate"
+path = "examples/generate/main.rs"
 required-features = ["build"]
 
 [dependencies]
 fluent-syntax = { version = "=0.12.0", optional = true }
-fluent-typed = { version = "=0.10.1", default-features = false, features = ["langneg"], optional = true }
+fluent-typed = { version = "=0.11.0", default-features = false, features = ["langneg"], optional = true }
+icu_locale_fallback = { version = "2.4", default-features = false, features = ["compiled_data"], optional = true }
 proc-macro2 = { version = "1.0.107", optional = true }
 prettyplease = { version = "0.3.0", optional = true }
 quote = { version = "1.0.47", optional = true }
+serde_json = { version = "1", optional = true }
 syn = { version = "3.0.5", features = ["full", "extra-traits", "visit"], optional = true }
+tempfile = { version = "3", optional = true }
+tinystr = { version = "0.8.5", default-features = false, optional = true }
 toml_edit = { version = "0.25.15", default-features = false, features = ["parse"], optional = true }

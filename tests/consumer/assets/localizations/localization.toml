@@ -1,0 +1,5 @@
+translations-directory = "."
+source-language = "en"
+
+[locales.es-MX]
+parent = "es"

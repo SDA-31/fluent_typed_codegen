@@ -21,7 +21,13 @@ fn typed_embedding_keeps_unselected_payloads_out_of_unoptimized_binaries() {
 			let relative = format!("data/strings/languages/{language}/{module}");
 			let text = format!("title = {sentinel}\n");
 			fixture.write(&relative, &text);
-			originals.push((fixture.0.join(relative), module, text));
+			originals.push((
+				fixture
+					.0
+					.join(format!("generated/prepared/{language}/{module}")),
+				module,
+				text,
+			));
 		}
 	}
 
@@ -54,7 +60,6 @@ strip = "none"
 mod texts {{
     use l10n as __fluent_codegen;
     use l10n::fluent_typed;
-    use l10n::fluent_syntax;
     include!({generated:?});
 }}
 pub use texts::ui::Options as SettingsTexts;
@@ -97,7 +102,13 @@ pub type Interface = SettingsTexts;
     let selected: l10n::LocalizationManifest = OPTIONS;
     assert_eq!(AGAIN.embedded_modules(), selected.embedded_modules());
     assert_eq!(selected.config().default_language, "pt-BR");
-    let catalog: Interface = SettingsTexts::from_manifest(texts::Locale::De, &selected).unwrap();
+    assert_eq!(texts::DEFAULT_LANGUAGE, "pt-BR");
+    assert_eq!(texts::SOURCE_LANGUAGE, "de");
+    let startup = texts::Locale::default();
+    assert_eq!(startup, texts::Locale::PtBr);
+    assert_eq!(startup.as_ref(), texts::DEFAULT_LANGUAGE);
+    let catalog: Interface = SettingsTexts::from_manifest(startup, &selected).unwrap();
+    assert_eq!(catalog.locale(), startup);
     assert!(catalog.msg_title().contains("FTL_OPTIONS_SENTINEL_813627"));
     let from_const = Interface::from_manifest(texts::Locale::De, &OPTIONS).unwrap();
     assert_eq!(from_const.msg_title(), catalog.msg_title());
@@ -126,7 +137,6 @@ mod localization {{
     mod texts {{
         use l10n as __fluent_codegen;
         use l10n::fluent_typed;
-        use l10n::fluent_syntax;
         include!({generated:?});
     }}
     pub use texts::ui::Options as Interface;
@@ -357,4 +367,21 @@ fn cargo(fixture: &Fixture, operation: &str) -> std::process::Output {
 		.env("CARGO_PROFILE_DEV_STRIP", "none")
 		.output()
 		.unwrap()
+}
+
+#[test]
+fn generated_embedding_uses_the_effective_configuration_without_parsing() {
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let out = fixture.0.join("build");
+	let options = crate::CatalogBuildOptions::default().with_startup_language("pt-BR");
+	super::super::pipeline::generate_inner(&fixture.0, &out, &settings, &options, None).unwrap();
+	let source = fs::read_to_string(out.join("translations.rs")).unwrap();
+	assert!(!source.contains("CatalogConfig::parse"));
+	assert!(source.contains("\"pt-BR\""));
+	assert!(
+		fs::read_to_string(out.join("locale_modules.rs"))
+			.unwrap()
+			.contains("DEFAULT_LANGUAGE: &str = \"pt-BR\"")
+	);
 }

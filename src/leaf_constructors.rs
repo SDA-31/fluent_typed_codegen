@@ -5,6 +5,7 @@ use syn::Ident;
 
 pub(super) fn render(
 	implementation: &Ident,
+	descriptors: &Ident,
 	module: &str,
 	entries: Vec<TokenStream>,
 ) -> TokenStream {
@@ -30,6 +31,54 @@ pub(super) fn render(
 			Self::new_unchecked(locale, bytes)
 		}
 
+		/// Load a file for checked use, retaining a report of excluded messages.
+		///
+		/// # Errors
+		/// Rejects invalid files and nonempty contracts with no usable messages.
+		pub fn new_partial(locale: Locale, bytes: impl ::std::convert::Into<::std::vec::Vec<u8>>) -> ::std::result::Result<Partial<Self>, LoadError> {
+			Self::__accept(locale, bytes, true).map(|(_, view)| view)
+		}
+
+		/// Share a single parsed bundle between consumers of this file.
+		#[doc(hidden)]
+		pub fn __accept(
+			locale: Locale,
+			bytes: impl ::std::convert::Into<::std::vec::Vec<u8>>,
+			allow_partial: bool,
+		) -> ::std::result::Result<(::std::option::Option<Self>, Partial<Self>), LoadError> {
+			if !allow_partial {
+				let module = Self::new(locale, bytes)?;
+				let view = module.__as_partial();
+
+				return ::std::result::Result::Ok((::std::option::Option::Some(module), view));
+			}
+
+			let bytes = bytes.into();
+			let report = __fluent_codegen::__accept_module(
+				Self::PATH,
+				&bytes,
+				&[#(#entries,)*],
+				#descriptors::__MESSAGES,
+				#implementation::MESSAGE_CONTRACTS,
+			).map_err(|source| LoadError::Module {
+				locale: ::std::option::Option::Some(locale),
+				path: Self::PATH.into(),
+				source,
+			})?;
+
+			let module = Self::new_unchecked(locale, bytes)?;
+			let full = report.is_empty().then(|| module.clone());
+			let view = #descriptors::__partial::__View::new(module, report);
+
+			::std::result::Result::Ok((full, view))
+		}
+
+		/// Project a complete catalog into its checked view.
+		#[doc(hidden)]
+		pub fn __as_partial(&self) -> Partial<Self> {
+			#descriptors::__partial::__View::new(self.clone(), __fluent_codegen::PartialReport::__complete(Self::PATH))
+		}
+
 		/// Parse FTL without checking its generated message contract.
 		///
 		/// `Vec<u8>` and `String` transfer their allocation; slices are copied once.
@@ -42,7 +91,9 @@ pub(super) fn render(
 			#implementation::L10nLanguage::new(locale, bytes)
 				.map(|catalog| Self(::std::sync::Arc::new(catalog), locale))
 				.map_err(|error| LoadError::Module {
-					locale: ::std::option::Option::Some(locale), path: Self::PATH.into(), message: error.to_string(),
+					locale: ::std::option::Option::Some(locale),
+					path: Self::PATH.into(),
+					source: __fluent_codegen::ModuleLoadError::Upstream(::std::boxed::Box::new(error)),
 				})
 		}
 
@@ -51,23 +102,25 @@ pub(super) fn render(
 		/// Parsing uses temporary allocations; a later constructor parses again.
 		///
 		/// # Errors
-		/// Rejects invalid UTF-8, Fluent syntax or changed keys/references/contracts.
+		/// Rejects invalid UTF-8, syntax, duplicate declarations and changed public
+		/// contracts. References must resolve without cycles, even in unused terms.
 		pub fn validate(bytes: &[u8]) -> ::std::result::Result<(), LoadError> {
-			let check = || -> ::std::result::Result<(), ::std::string::String> {
-				let source = ::std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-				__validation::validate_schema(source, &[#(#entries,)*]).map_err(|error| error.to_string())?;
-				fluent_typed::validate_ftl(bytes, #implementation::MESSAGE_CONTRACTS)
-					.map_err(|error| error.to_string())
-			};
-			check().map_err(|message| LoadError::Module {
-				locale: ::std::option::Option::None, path: Self::PATH.into(), message,
+			__fluent_codegen::__validate_module(
+				bytes,
+				&[#(#entries,)*],
+				#descriptors::__MESSAGES,
+				#implementation::MESSAGE_CONTRACTS,
+			).map_err(|source| LoadError::Module {
+				locale: ::std::option::Option::None,
+				path: Self::PATH.into(),
+				source,
 			})
 		}
 
 		fn __validate_for_locale(locale: Locale, bytes: &[u8]) -> ::std::result::Result<(), LoadError> {
 			Self::validate(bytes).map_err(|error| match error {
-				LoadError::Module { path, message, .. } => LoadError::Module {
-					locale: ::std::option::Option::Some(locale), path, message,
+				LoadError::Module { path, source, .. } => LoadError::Module {
+					locale: ::std::option::Option::Some(locale), path, source,
 				},
 				other => other,
 			})

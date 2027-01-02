@@ -161,10 +161,51 @@ impl fmt::Display for ModuleMismatch {
 	}
 }
 
-/// Configuration, catalog validation, generation or filesystem failure.
+/// An error while reading, validating or generating a catalog.
+///
+/// Use [`try_build`](crate::try_build) to handle failures in your build script.
+/// For [`Self::Validation`], the report groups related diagnostics.
+/// Call [`CatalogReport::causes`](crate::CatalogReport::causes) to inspect the
+/// original input errors. Other variants identify the affected path, module
+/// or operation when available.
+///
+/// Use [`crate::CatalogReport::render`] to display grouped diagnostics.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {
+	/// The application compressor rejected the prepared FTL bundle.
+	Compression {
+		/// Requested output file.
+		path: PathBuf,
+		/// Error returned by the compressor.
+		source: Box<dyn Error + 'static>,
+	},
+	/// A framework extension rejected the validated schema.
+	Extension {
+		/// Extension output requested by the caller.
+		filename: String,
+		/// Original error returned by the extension.
+		source: Box<dyn Error + 'static>,
+	},
+	/// A catalog failed one or more independent checks.
+	Validation {
+		/// Grouped diagnostics and any original input failures.
+		report: Box<crate::CatalogReport>,
+	},
+	/// Generation omitted a structured accessor required by the source contract.
+	MissingStructuredMessage {
+		/// Relative FTL module.
+		module: String,
+		/// Fluent identifier missing from the generated contract.
+		message: String,
+	},
+	/// Validation problems in the chosen catalog or preparation scope.
+	Catalog {
+		/// Configuration or source file.
+		path: PathBuf,
+		/// Diagnostics including affected locales and definitions.
+		message: String,
+	},
 	/// A required Cargo environment variable is absent.
 	Environment {
 		/// Missing environment variable.
@@ -382,6 +423,11 @@ impl From<ConfigError> for BuildError {
 impl fmt::Display for BuildError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
+			Self::MissingStructuredMessage { module, message } => {
+				write!(f, "{module}: missing structured message {message}")
+			}
+			Self::Validation { report } => f.write_str(&report.render("check", None)),
+			Self::Catalog { path, message } => write!(f, "{}: {message}", path.display()),
 			Self::Environment { variable } => write!(f, "{variable} is unset"),
 			Self::Io {
 				operation,
@@ -492,6 +538,10 @@ impl fmt::Display for BuildError {
 				"generated Rust `{}`: unsupported opaque {node:?} (Verbatim); emit structured Rust syntax instead",
 				file.display()
 			),
+			Self::Compression { path, source } => {
+				write!(f, "{}: FTL compression failed: {source}", path.display())
+			}
+			Self::Extension { filename, source } => write!(f, "extension {filename}: {source}"),
 			Self::InvalidExtensionFilename { filename } => {
 				write!(f, "invalid extension output filename: {filename:?}")
 			}
@@ -523,6 +573,10 @@ impl fmt::Display for BuildError {
 impl Error for BuildError {
 	fn source(&self) -> Option<&(dyn Error + 'static)> {
 		match self {
+			Self::Compression { source, .. } | Self::Extension { source, .. } => {
+				Some(source.as_ref())
+			}
+			Self::Validation { report } => report.causes().first().map(|error| error as _),
 			Self::Io { source, .. } => Some(source),
 			Self::Config { source, .. } => Some(source),
 			Self::InvalidLocale { source, .. } => Some(source),

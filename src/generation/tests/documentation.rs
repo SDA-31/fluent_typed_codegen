@@ -29,6 +29,7 @@ fn assert_documented(items: &[Item]) {
 	for item in items {
 		let (visibility, attributes) = match item {
 			Item::Const(item) => (&item.vis, &item.attrs),
+			Item::Fn(item) => (&item.vis, &item.attrs),
 			Item::Struct(item) => (&item.vis, &item.attrs),
 			Item::Enum(item) => {
 				for variant in &item.variants {
@@ -91,4 +92,29 @@ fn has_prose(attributes: &[Attribute]) -> bool {
 		meta.path.is_ident("doc")
 			&& matches!(&meta.value, syn::Expr::Lit(value) if matches!(&value.lit, syn::Lit::Str(text) if !text.value().trim().is_empty()))
 	})
+}
+
+#[test]
+fn descriptor_docs_link_fields_to_their_formatters() {
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let output = fixture.0.join("generated");
+	for locale in ["de", "fr", "pt-BR"] {
+		fixture.write(
+			&format!("data/strings/languages/{locale}/ui/main.ftl"),
+			"title = Menu\n    .type = Hint\n    .format = Text\nlabel = Next\n",
+		);
+	}
+	generate(&fixture.0, &output, &settings).unwrap();
+	let code = fs::read_to_string(output.join("translations.rs")).unwrap();
+	for text in [
+		"main::Title",
+		"Attributes",
+		"r#type.format()",
+		"_format.format()",
+		"TitleType::format",
+		"TitleFormat::format",
+	] {
+		assert!(code.contains(text), "{text}");
+	}
 }

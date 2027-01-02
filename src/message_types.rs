@@ -1,12 +1,14 @@
 //! Public message payloads stay nameable without exposing upstream leaf modules.
+mod methods;
+mod structured;
+pub(crate) use methods::methods;
+
 use crate::{
-	BuildError, NameOwner, build_io,
+	BuildError, NameOwner,
 	tree::{Node, names},
 };
-use std::{
-	collections::{BTreeMap, btree_map::Entry},
-	path::Path,
-};
+use std::collections::{BTreeMap, btree_map::Entry};
+pub(super) use structured::verify_structured;
 use syn::{Ident, Item, Visibility};
 
 /// A name inside the private upstream leaf and its leaf-prefixed public alias.
@@ -17,17 +19,15 @@ pub(super) struct MessageType {
 
 pub(super) type MessageTypes = BTreeMap<String, Vec<MessageType>>;
 
-/// Read type declarations from completed upstream output for the discovered FTL paths.
+/// Read type declarations from the current generation for the discovered FTL paths.
 /// Infrastructure types remain private; payload aliases live in each leaf's parent.
-pub(super) fn discover(paths: &[String], output: &Path) -> Result<MessageTypes, BuildError> {
+pub(super) fn discover(modules: &crate::upstream::Modules) -> Result<MessageTypes, BuildError> {
 	let mut types = MessageTypes::new();
 
-	for path in paths {
+	for (path, generated) in modules {
 		let stem = path.strip_suffix(".ftl").expect("discovered module path");
-		let source_path = output.join("modules").join(stem).join("translations.rs");
-		let source = build_io::read_to_string(&source_path)?;
-		let syntax = syn::parse_file(&source).map_err(|source| BuildError::Syntax {
-			file: source_path,
+		let syntax = syn::parse_file(&generated.rust).map_err(|source| BuildError::Syntax {
+			file: path.into(),
 			source,
 		})?;
 		let leaf = stem.rsplit('/').next().expect("module has a name");
