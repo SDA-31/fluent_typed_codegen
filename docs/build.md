@@ -321,8 +321,11 @@ how to use `Extension::schema_items` to inspect method signatures and reject
 a missing tooltip before the generator writes the output.
 
 For a custom build frontend, use `try_build_with_extension` or `generate_with_extension`.
-Scope descriptors follow deterministic preorder. The generator checks
-reserved names before writing files.
+Scope descriptors follow deterministic preorder. Use
+`scopes.iter().filter(|child| child.is_child_of(parent))` to visit the direct
+children of a `&Scope` in that order.
+
+The generator checks reserved names before writing files.
 Hooks construct trusted syntax, perform no I/O and own their dependency aliases.
 Output filenames must be direct `.rs` children and cannot overwrite core outputs.
 

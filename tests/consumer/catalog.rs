@@ -149,6 +149,7 @@ fn embedded_startup_language_matches_the_generated_metadata() {
 	let startup = texts::Locale::default();
 
 	assert_eq!(texts::SOURCE_LANGUAGE, "en");
+	assert_eq!(texts::Locale::SOURCE.as_ref(), texts::SOURCE_LANGUAGE);
 	assert_eq!(startup.as_ref(), texts::DEFAULT_LANGUAGE);
 	assert_eq!(
 		crate::EMBEDDED.config().default_language,

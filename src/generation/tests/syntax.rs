@@ -96,6 +96,19 @@ fn extension_receives_typed_paths_and_raw_accessors_in_publication_order() {
 	);
 	assert!(scopes[0].module_path.is_none());
 
+	let children = |parent| {
+		scopes
+			.iter()
+			.filter(|child| child.is_child_of(&scopes[parent]))
+			.map(|child| child.logical_path.as_str())
+			.collect::<Vec<_>>()
+	};
+
+	assert_eq!(children(0), ["type", "ui"]);
+	assert_eq!(children(1), ["type/nested", "type/match"]);
+	assert_eq!(children(2), ["type/nested/my-hud"]);
+	assert!(children(3).is_empty());
+
 	let source = fs::read_to_string(output.join(extension.filename())).unwrap();
 	let file = syn::parse_file(&source).unwrap();
 	let expected_import: Item = parse_quote!(
