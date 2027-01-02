@@ -270,7 +270,8 @@ pub(super) fn generate_inner(
 		.map_err(|source| BuildError::io(crate::IoOperation::Write, &config_path, source))?;
 
 	build_io::create_dir_all(output)?;
-	let root = build_io::canonicalize(output)?;
+	let cargo_output = output;
+	let root = build_io::canonicalize(cargo_output)?;
 	let rust_file = options
 		.output_file_path
 		.as_deref()
@@ -327,6 +328,8 @@ pub(super) fn generate_inner(
 		None
 	};
 
+	let bundles = super::ftl::prepare(package, cargo_output, sources)?;
+
 	for module in &sources.modules {
 		plan.write(
 			&format!("prepared/{}/{}", module.language, module.path),
@@ -362,6 +365,10 @@ pub(super) fn generate_inner(
 		Some(entries) => entries.finish()?,
 		None => warnings,
 	};
+
+	if let Some(bundles) = bundles {
+		bundles.write(sources)?;
+	}
 
 	if let Some((file, text)) = source_file {
 		file.write(&text)?;

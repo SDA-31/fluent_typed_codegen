@@ -561,6 +561,7 @@ fn main(){
 fn main() -> std::process::ExitCode {
     l10n::build_with_options(l10n::CatalogBuildOptions::default()
         .with_output_directory("app/texts")
+        .with_ftl_output(l10n::FtlOutputOptions::multi_file("gen"))
         .with_output_file_path("src/texts.rs"))
 }"#,
 	);
@@ -574,6 +575,10 @@ fn main() {
     let ui = texts::Ui::from_manifest(texts::Locale::En, &texts::embed_manifest!()).unwrap();
     assert!(ui.msg_greeting("Ada").contains("Ada"));
     assert_eq!(ui.dsc_greeting().format("Ada"), ui.msg_greeting("Ada"));
+    let es = texts::Locale::Es;
+    let bytes = include_bytes!("../gen/es.ftl");
+    let translated = texts::Ui::new(es, es.ftl_bytes(texts::Ui::PATH, bytes).unwrap()).unwrap();
+    assert!(translated.msg_greeting("Ada").contains("Hola"));
     assert_eq!(texts::MANIFEST_CONFIG, include_str!("../localization.toml"));
 }"#,
 	);

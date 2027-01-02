@@ -181,6 +181,7 @@ Choose the entry point that fits your build.
 | Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
 | Add framework code | Implement [`Extension`] and call [`build_with_extension()`], [`try_build_with_extension()`] or [`generate_with_extension()`]. |
 | Validate translations | Call [`check()`] for the whole catalog or a specific locale and module. |
+| Write FTL bundles during a build | Pass [`FtlOutputOptions`] to [`CatalogBuildOptions::with_ftl_output`]. |
 | Prepare files for delivery | Call [`export()`] to write complete FTL files to a new or empty directory. |
 
 Both [`check()`] and [`export()`] can return `Ok` with an invalid report.
@@ -213,6 +214,9 @@ mod descriptors;
 pub use build_options::CatalogBuildOptions;
 #[cfg(feature = "build")]
 pub use catalog_schema::{Attribute, CatalogSchema, Definition, Message, Method, Module};
+/// Upstream FTL packaging modes for [`CatalogBuildOptions::with_ftl_output`].
+#[cfg(feature = "build")]
+pub use fluent_typed::FtlOutputOptions;
 #[cfg(feature = "build")]
 pub use generation::outcome::{Decision, Origin};
 mod errors;

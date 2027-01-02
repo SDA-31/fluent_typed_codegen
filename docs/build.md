@@ -9,6 +9,7 @@ to choose Cargo features, inspect generated files or integrate a framework.
 - [Use a local checkout](#use-a-local-checkout)
 - [Outputs and indexing](#outputs-and-indexing)
   - [Generate a Rust module in src](#generate-a-rust-module-in-src)
+  - [Choose where to write FTL](#choose-where-to-write-ftl)
   - [Group Cargo output](#group-cargo-output)
 - [Framework extensions](#framework-extensions)
 - [Custom build tooling](#custom-build-tooling)
@@ -156,6 +157,64 @@ Choose a dedicated `.rs` file inside the package, outside the translation
 directory and `OUT_DIR`. The generator rejects symlinks and existing files
 without its header. It skips identical files and replaces generated files
 when the output changes. If you change the path, remove the old file yourself.
+
+### Choose where to write FTL
+
+To ship one file per language, pass the re-exported
+[`FtlOutputOptions`](https://docs.rs/fluent-typed/0.11.0/fluent_typed/enum.FtlOutputOptions.html)
+to `with_ftl_output` in `build.rs`. The Rust module and the FTL can go to
+different directories. If you run generation on a worker thread, construct
+`CatalogBuildOptions` on that thread. A compressor can capture thread-local
+state, so the options implement neither `Send` nor `Sync`.
+
+```rust
+use fluent_typed_codegen::{CatalogBuildOptions, FtlOutputOptions, build_with_options};
+
+fn main() -> std::process::ExitCode {
+    let options = CatalogBuildOptions::default()
+        .with_output_file_path("src/l10n.rs")
+        .with_ftl_output(FtlOutputOptions::multi_file("gen"));
+    build_with_options(options)
+}
+```
+
+| Setting | Files for English and Spanish |
+| --- | --- |
+| `FtlOutputOptions::default()` | `gen/translations.ftl` contains both languages |
+| `multi_file("gen")` | `gen/en.ftl` and `gen/es.ftl` |
+| `single_file("gen/all.ftl")` | `gen/all.ftl` contains both languages |
+| `single_compressed_file("gen/all.bin", compress)` | `gen/all.bin` contains the bytes returned by your compressor |
+
+Each file contains complete translations after inheritance and filtering.
+Two modules can both define `title`. The generated code knows the byte range
+of each module, so you can read just the HUD from the Spanish file.
+
+```rust
+#[rustfmt::skip]
+mod l10n;
+
+use l10n::{Locale, presentation::Hud};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = std::fs::read("gen/es.ftl")?;
+    let locale = Locale::Es;
+    let ftl = locale.ftl_bytes(Hud::PATH, &bytes).ok_or("missing HUD")?;
+    let hud = Hud::new(locale, ftl)?;
+    println!("{}", hud.msg_greeting("Ada"));
+    Ok(())
+}
+```
+
+Ship bundles with the code from the same build. The offsets depend on the
+exact bytes, including line endings. For a compressed bundle, decompress
+the whole file before calling `ftl_bytes`. For independently editable
+modules, use [CLI export](cli.md#export-complete-files) instead.
+
+Use dedicated paths inside your package or an absolute path under Cargo's
+`OUT_DIR`. Keep the output outside the input directory. Use a `.ftl`
+extension for uncompressed files. Generation replaces changed files and
+leaves old destinations alone. These files are optional. The default build and `embed_manifest!`
+continue to use individual prepared modules under `OUT_DIR`.
 
 ### Group Cargo output
 

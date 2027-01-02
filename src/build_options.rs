@@ -1,4 +1,5 @@
 //! Overrides for one generation. The manifest remains the source of catalog policy.
+use crate::generation::ftl::Output;
 use crate::{BuildError, CatalogConfig, ConfigField, build_io, configuration::identifier, paths};
 use fluent_typed::LintLevel;
 use std::path::{Path, PathBuf};
@@ -7,6 +8,10 @@ use std::path::{Path, PathBuf};
 ///
 /// Defaults read no files. At generation time the manifest selects the input directory
 /// and startup locale unless overridden here. Repeated calls use the last value.
+///
+/// Configure the build on the calling thread. Upstream compressors may capture
+/// thread-local state, so this type is neither `Send` nor `Sync`. Clones share
+/// the same compressor. Different callbacks compare unequal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use]
 pub struct CatalogBuildOptions {
@@ -14,6 +19,7 @@ pub struct CatalogBuildOptions {
 	pub(crate) translations_directory: Option<PathBuf>,
 	pub(crate) output_directory: Option<PathBuf>,
 	pub(crate) output_file_path: Option<PathBuf>,
+	pub(crate) ftl_output: Option<Output>,
 	pub(crate) prefix: String,
 	pub(crate) descriptor_prefix: String,
 	pub(crate) lint_level: LintLevel,
@@ -27,6 +33,7 @@ impl Default for CatalogBuildOptions {
 			translations_directory: None,
 			output_directory: None,
 			output_file_path: None,
+			ftl_output: None,
 			prefix: "msg_".into(),
 			descriptor_prefix: "dsc_".into(),
 			lint_level: LintLevel::Strict,
@@ -81,7 +88,7 @@ impl CatalogBuildOptions {
 	///
 	/// Paths are relative to the consuming package. Use a dedicated `.rs` file.
 	/// An existing handwritten file or a symlink causes a build error.
-	/// Without this option all output stays in `OUT_DIR`.
+	/// Without this option all generated Rust stays in `OUT_DIR`.
 	///
 	/// ```no_run
 	/// use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
@@ -93,6 +100,34 @@ impl CatalogBuildOptions {
 	/// ```
 	pub fn with_output_file_path(mut self, path: impl Into<PathBuf>) -> Self {
 		self.output_file_path = Some(path.into());
+		self
+	}
+
+	/// Write prepared translations to a file or one file per locale.
+	///
+	/// Use [`crate::FtlOutputOptions::multi_file`] for `gen/en.ftl`, `gen/es.ftl`,
+	/// etc., or [`crate::FtlOutputOptions::single_file`] for a single bundle.
+	/// The compressor in [`crate::FtlOutputOptions::single_compressed_file`]
+	/// runs once on the complete bundle. Decompress it in the application
+	/// before selecting a module with `locale.ftl_bytes(Hud::PATH, &bytes)`.
+	///
+	/// Use package-relative paths, or an absolute path under Cargo's
+	/// `OUT_DIR` for per-profile bundles. Choose dedicated output files
+	/// outside the input tree. Rebuilding replaces changed files. This
+	/// option leaves `embed_manifest!` and the runtime asset paths unchanged.
+	/// Without it, all prepared FTL stays in Cargo's build directory.
+	///
+	/// ```no_run
+	/// use fluent_typed_codegen::{CatalogBuildOptions, FtlOutputOptions, build_with_options};
+	///
+	/// fn main() -> std::process::ExitCode {
+	///     let options = CatalogBuildOptions::default()
+	///         .with_ftl_output(FtlOutputOptions::multi_file("gen"));
+	///     build_with_options(options)
+	/// }
+	/// ```
+	pub fn with_ftl_output(mut self, output: crate::FtlOutputOptions) -> Self {
+		self.ftl_output = Some(Output::new(output));
 		self
 	}
 

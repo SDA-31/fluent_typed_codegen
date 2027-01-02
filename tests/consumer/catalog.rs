@@ -9,6 +9,34 @@ fn load(locale: texts::Locale) -> Result<texts::Translations, texts::LoadError> 
 	texts::Translations::from_manifest(locale, &EMBEDDED)
 }
 
+#[test]
+fn combined_ftl_preserves_module_boundaries_and_duplicate_keys() {
+	use texts::{Locale, Menu, presentation::Hud};
+
+	let bytes = include_bytes!(concat!(env!("OUT_DIR"), "/all.ftl"));
+
+	for &(locale, path) in texts::MODULES {
+		let language: Locale = locale.parse().unwrap();
+		let module = language.ftl_bytes(path, bytes).unwrap();
+		assert_eq!(module, EMBEDDED.read(locale, path).unwrap().as_ref());
+	}
+
+	let es = Locale::Es;
+	let menu = Menu::new(es, es.ftl_bytes(Menu::PATH, bytes).unwrap()).unwrap();
+	let hud = Hud::new(es, es.ftl_bytes(Hud::PATH, bytes).unwrap()).unwrap();
+	assert_eq!(menu.msg_title(), "Title");
+	assert_eq!(hud.msg_title(), "Estado");
+	assert!(es.ftl_bytes(Hud::PATH, &[]).is_none());
+	assert!(es.ftl_bytes("missing.ftl", bytes).is_none());
+	assert!(
+		"es-AR"
+			.parse::<Locale>()
+			.unwrap()
+			.ftl_bytes(Hud::PATH, bytes)
+			.is_none()
+	);
+}
+
 #[deny(unused_imports)]
 mod inferred {
 	l10n::translations!(mod texts);
