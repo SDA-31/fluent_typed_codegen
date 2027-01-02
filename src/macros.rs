@@ -8,7 +8,14 @@
 ///
 /// # Load one language
 ///
-/// This example uses the [minimal application's catalogs](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal).
+/// Define `greeting` in the source language's `presentation/hud.ftl`.
+/// The type annotation makes `msg_greeting` accept a string.
+///
+/// ```ftl
+/// # $name (String) - Person to greet.
+/// greeting = Hello, { $name }!
+/// ```
+///
 /// The generated `embed_manifest!` macro embeds all languages.
 /// `from_manifest` parses the requested language.
 ///
@@ -55,8 +62,8 @@
 /// the whole tree.
 ///
 /// Calling `translations!` alone embeds no FTL. Without `embed_manifest!`,
-/// supply [files or bytes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md)
-/// at runtime.
+/// pass a file-backed [`crate::LocalizationManifest`] to `from_manifest`
+/// or supply bytes directly to the generated module's `new` constructor.
 #[cfg(feature = "runtime")]
 #[macro_export]
 macro_rules! translations {

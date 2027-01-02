@@ -20,7 +20,7 @@ pub struct ArgumentInfo {
 	pub name: &'static str,
 	/// Identifier in the generated Rust signature.
 	pub parameter: &'static str,
-	/// Conversion accepted by the generated method.
+	/// The [`ArgumentKind`] determines which values the generated method accepts.
 	pub kind: ArgumentKind,
 }
 
@@ -40,9 +40,10 @@ pub struct MessageInfo {
 	pub key: &'static str,
 	/// Original attribute name, if this entry describes an attribute.
 	pub attribute: Option<&'static str>,
-	/// Values supplied by the caller, excluding inline markers.
+	/// Values supplied by the caller, in Rust argument order. See [`ArgumentInfo::kind`]
+	/// for the accepted type and [`Self::elements`] for inline markers.
 	pub arguments: &'static [ArgumentInfo],
-	/// Inline markers, in output order.
+	/// Inline markers, in output order. Each [`ElementInfo`] identifies a variable or term.
 	pub elements: &'static [ElementInfo],
 	#[doc(hidden)]
 	pub __has_value: bool,

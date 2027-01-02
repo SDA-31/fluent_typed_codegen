@@ -128,11 +128,15 @@
 //!   checked descriptors and a report of excluded messages.
 //!   To inspect a key and its arguments, use a
 //!   [message descriptor](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#inspect-a-message).
-//!   Call [`try_format`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error)
-//!   on the descriptor to handle a lookup or formatting error for one message.
+//!   Call `try_format` on the descriptor to handle a lookup or formatting error.
+#![cfg_attr(
+	feature = "runtime",
+	doc = "  See [`MessageInfo`] for metadata and [`FormatError`] for failures."
+)]
 //!
 //! # Translation guides
 //!
+//! - [Handle a formatting error](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error) with a generated descriptor.
 //! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md#catalog-settings)
 //!   and [locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
 //!   explain how to override just the regional differences.

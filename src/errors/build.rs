@@ -169,8 +169,7 @@ impl fmt::Display for ModuleMismatch {
 /// original input errors. Other variants identify the affected path, module
 /// or operation when available.
 ///
-/// See the [error handling examples](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#typed-errors)
-/// for matching variants and displaying diagnostics.
+/// Use [`crate::CatalogReport::render`] to display grouped diagnostics.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {

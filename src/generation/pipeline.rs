@@ -133,9 +133,8 @@ fn read_settings(package: &Path) -> Result<Settings, BuildError> {
 ///
 /// # Example
 ///
-/// Run the [example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/generate)
-/// from the generator checkout. The first path selects the minimal
-/// application. The second tells the tool where to write its files.
+/// Run `generate` from the generator checkout. The first path selects the
+/// minimal application. The second tells the tool where to write its files.
 ///
 /// ```sh
 /// cargo run --locked --example generate -- examples/minimal target/generated
