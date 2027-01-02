@@ -30,7 +30,9 @@ use std::{
 /// on failure. Diagnostics go to stderr. Use [`try_build`] to handle
 /// [`BuildError`] directly. To choose a subdirectory for [`build_with_options`],
 /// set [`CatalogBuildOptions::with_output_directory`] in your build script.
-/// Custom tools can supply an explicit destination to [`generate`].
+/// For a regular Rust module such as `src/l10n.rs`, set
+/// [`CatalogBuildOptions::with_output_file_path`]. Custom tools can supply
+/// an explicit destination to [`generate`].
 #[must_use = "return this exit code from build.rs main so generation failures stop the build"]
 pub fn build() -> ExitCode {
 	diagnostics::build_outcome(try_build(), &mut std::io::stderr().lock())
@@ -269,6 +271,11 @@ pub(super) fn generate_inner(
 
 	build_io::create_dir_all(output)?;
 	let root = build_io::canonicalize(output)?;
+	let rust_file = options
+		.output_file_path
+		.as_deref()
+		.map(|path| super::rust_file::RustFile::prepare(package, path, &sources.root, &root))
+		.transpose()?;
 	let output = options.cargo_output(&root, filename)?;
 	let relative = output
 		.strip_prefix(&root)
@@ -312,6 +319,14 @@ pub(super) fn generate_inner(
 		roots.push((filename, source::format(items, filename)?));
 	}
 
+	let source_file = if let Some(file) = rust_file {
+		let entry = roots.last().expect("generated catalog root");
+		let text = file.render(&entry.1, &roots[0].1, &modules)?;
+		Some((file, text))
+	} else {
+		None
+	};
+
 	for module in &sources.modules {
 		plan.write(
 			&format!("prepared/{}/{}", module.language, module.path),
@@ -347,6 +362,10 @@ pub(super) fn generate_inner(
 		Some(entries) => entries.finish()?,
 		None => warnings,
 	};
+
+	if let Some((file, text)) = source_file {
+		file.write(&text)?;
+	}
 
 	for warning in warnings {
 		println!("cargo::warning={warning}");

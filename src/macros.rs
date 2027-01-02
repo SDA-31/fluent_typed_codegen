@@ -187,3 +187,17 @@ macro_rules! __declare_embedded {
 		};
 	};
 }
+
+// An allowed dead-code item counts as a live caller in rustc. Keep the
+// forwarding method in an external macro so its own unused warning stays
+// inside the macro while the real accessor in the application can warn.
+#[doc(hidden)]
+#[cfg(feature = "runtime")]
+#[macro_export]
+macro_rules! __descriptor_format {
+    ($(#[$attr:meta])* pub fn format $($rest:tt)*) => {
+        $(#[$attr])*
+        #[warn(dead_code)]
+        pub fn format $($rest)*
+    };
+}

@@ -17,6 +17,7 @@ mod incremental;
 mod leaf_api;
 mod loading;
 mod resolution;
+mod source_file;
 mod syntax;
 mod upstream;
 

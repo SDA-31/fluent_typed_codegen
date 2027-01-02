@@ -13,7 +13,12 @@ pub(super) fn render(
 	let default_language = &sources.configuration.default_language;
 	let source_language = &sources.configuration.source_language;
 	let translations_directory = BuildError::utf8(&sources.configuration.translations_directory)?;
-	let configuration = BuildError::utf8(config_path)?;
+	let configuration = if sources.options.output_file_path.is_some() {
+		quote!(::std::concat!(::std::env!("CARGO_MANIFEST_DIR"), "/", #catalog))
+	} else {
+		let path = BuildError::utf8(config_path)?;
+		quote!(#path)
+	};
 	let mut modules = Vec::new();
 
 	for module in &sources.modules {

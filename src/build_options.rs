@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 pub struct CatalogBuildOptions {
 	pub(crate) startup_language: Option<String>,
 	pub(crate) translations_directory: Option<PathBuf>,
-	output_directory: Option<PathBuf>,
+	pub(crate) output_directory: Option<PathBuf>,
+	pub(crate) output_file_path: Option<PathBuf>,
 	pub(crate) prefix: String,
 	pub(crate) descriptor_prefix: String,
 	pub(crate) lint_level: LintLevel,
@@ -25,6 +26,7 @@ impl Default for CatalogBuildOptions {
 			startup_language: None,
 			translations_directory: None,
 			output_directory: None,
+			output_file_path: None,
 			prefix: "msg_".into(),
 			descriptor_prefix: "dsc_".into(),
 			lint_level: LintLevel::Strict,
@@ -67,6 +69,30 @@ impl CatalogBuildOptions {
 	/// ```
 	pub fn with_output_directory(mut self, path: impl Into<PathBuf>) -> Self {
 		self.output_directory = Some(path.into());
+		self
+	}
+
+	/// Write the complete Rust module to a file such as `src/l10n.rs`.
+	///
+	/// Declare it with `mod l10n;` in the application. The module contains the
+	/// typed methods, descriptors and metadata. Cargo still prepares the FTL
+	/// under `OUT_DIR` for `embed_manifest!`. Keep the build script in the package.
+	/// Use [`Self::with_output_directory`] to group those build artifacts.
+	///
+	/// Paths are relative to the consuming package. Use a dedicated `.rs` file.
+	/// An existing handwritten file or a symlink causes a build error.
+	/// Without this option all output stays in `OUT_DIR`.
+	///
+	/// ```no_run
+	/// use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
+	///
+	/// fn main() -> std::process::ExitCode {
+	///     let options = CatalogBuildOptions::default().with_output_file_path("src/l10n.rs");
+	///     build_with_options(options)
+	/// }
+	/// ```
+	pub fn with_output_file_path(mut self, path: impl Into<PathBuf>) -> Self {
+		self.output_file_path = Some(path.into());
 		self
 	}
 

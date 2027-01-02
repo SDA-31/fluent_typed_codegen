@@ -553,6 +553,49 @@ fn main(){
 			manifest
 		);
 	}
+
+	// The same dependency alias also works in a checked-in Rust module.
+	fixture.write(
+		"build.rs",
+		r#"
+fn main() -> std::process::ExitCode {
+    l10n::build_with_options(l10n::CatalogBuildOptions::default()
+        .with_output_directory("app/texts")
+        .with_output_file_path("src/texts.rs"))
+}"#,
+	);
+	fixture.write(
+		"src/main.rs",
+		r#"
+#![deny(warnings)]
+mod texts;
+
+fn main() {
+    let ui = texts::Ui::from_manifest(texts::Locale::En, &texts::embed_manifest!()).unwrap();
+    assert!(ui.msg_greeting("Ada").contains("Ada"));
+    assert_eq!(ui.dsc_greeting().format("Ada"), ui.msg_greeting("Ada"));
+    assert_eq!(texts::MANIFEST_CONFIG, include_str!("../localization.toml"));
+}"#,
+	);
+	cargo(&fixture, &["run", "--offline", "--locked", "--quiet"]);
+
+	fixture.write(
+		"src/main.rs",
+		r#"
+mod texts;
+
+fn main() {
+    let _ui = texts::Ui::from_manifest(texts::Locale::En, &texts::embed_manifest!()).unwrap();
+}"#,
+	);
+	let result = run_cargo(&fixture, &["check", "--offline", "--locked", "--quiet"]);
+	let diagnostics = String::from_utf8_lossy(&result.stderr);
+	assert!(result.status.success(), "{diagnostics}");
+	assert!(
+		diagnostics.contains("method `msg_greeting` is never used"),
+		"{diagnostics}"
+	);
+	assert_eq!(diagnostics.matches("warning:").count(), 1, "{diagnostics}");
 }
 
 #[test]

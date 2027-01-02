@@ -329,7 +329,11 @@ fn render_node(
 
 	if node.leaf.is_some() {
 		let source = format!("modules/{}/translations.rs", node.path);
-		let descriptors = crate::descriptors::render(&catalog.modules[&node.path], &implementation);
+		let descriptors = crate::descriptors::render(
+			&catalog.modules[&node.path],
+			&implementation,
+			catalog.sources().options.output_file_path.is_some(),
+		);
 		let exports = message_types[&node.path].iter().map(|export| {
 			let original = &export.original;
 			let alias = &export.alias;

@@ -8,6 +8,8 @@ to choose Cargo features, inspect generated files or integrate a framework.
 - [Build two editions](#build-two-editions)
 - [Use a local checkout](#use-a-local-checkout)
 - [Outputs and indexing](#outputs-and-indexing)
+  - [Generate a Rust module in src](#generate-a-rust-module-in-src)
+  - [Group Cargo output](#group-cargo-output)
 - [Framework extensions](#framework-extensions)
 - [Custom build tooling](#custom-build-tooling)
 - [Local API reference](#local-api-reference)
@@ -111,9 +113,55 @@ The checkout's version must match both dependency requirements. Run
 
 ## Outputs and indexing
 
-Cargo selects `OUT_DIR` for each profile and target. By default the generator
-writes directly there. To group the catalog under `OUT_DIR/app/texts`, set
-the output directory in `build.rs`.
+By default, `build()` keeps all generated files in Cargo's `OUT_DIR` for
+the current profile and target. Use `translations!(mod texts)` to include them.
+
+### Generate a Rust module in src
+
+To review the typed methods in a pull request or open them directly in your
+editor, choose a source file in `build.rs`. This follows the
+[`fluent-typed` output option](https://docs.rs/fluent-typed/0.11.0/fluent_typed/struct.BuildOptions.html#method.with_output_file_path).
+
+```rust
+use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
+
+fn main() -> std::process::ExitCode {
+    let options = CatalogBuildOptions::default().with_output_file_path("src/l10n.rs");
+    build_with_options(options)
+}
+```
+
+Replace the `translations!` declaration in `src/main.rs` or `src/lib.rs` with
+a regular module. The attribute keeps rustfmt from reformatting generated code.
+
+```rust
+#[rustfmt::skip]
+mod l10n;
+```
+
+Run `cargo check`. Open `src/l10n.rs` to find the actual accessors, descriptors,
+metadata and any framework extension. In a private module, Rust can warn about
+unused direct methods such as `msg_greeting`. Calls to `try_format` use a
+separate code path, so this warning alone cannot tell you whether a translation
+is safe to delete.
+
+The file can be committed. Keep `build.rs`, the manifest and the FTL in your
+package. The generated module reads the manifest at compile time and
+`embed_manifest!` still uses prepared translations under `OUT_DIR`.
+[Cargo recommends keeping build output there](https://doc.rust-lang.org/cargo/reference/build-scripts.html#outputs-of-the-build-script).
+Use the default for read-only checkouts or when several builds generate
+different APIs from the same checkout.
+
+Choose a dedicated `.rs` file inside the package, outside the translation
+directory and `OUT_DIR`. The generator rejects symlinks and existing files
+without its header. It skips identical files and replaces generated files
+when the output changes. If you change the path, remove the old file yourself.
+
+### Group Cargo output
+
+To group build artifacts under `OUT_DIR/app/texts`, set the output directory
+in `build.rs`. You can combine this with `with_output_file_path` without
+changing the path to the Rust module.
 
 ```rust
 use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
@@ -124,7 +172,7 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
-Keep `translations!(mod texts)` as it is. The Rust entry files in `OUT_DIR`
+For macro users, `translations!(mod texts)` stays the same. The entry files in `OUT_DIR`
 include the selected files, so the [manual declaration](#include-generated-code-manually)
 and framework extensions also keep working. The generator tracks these
 entry files in `OUT_DIR/.fluent-typed-codegen.json`. Switching directories

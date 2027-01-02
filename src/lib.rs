@@ -36,7 +36,11 @@
 //! ## 2. build.rs
 //!
 //! Create `build.rs` beside `Cargo.toml`. Cargo runs it to check the catalogs
-//! and write the Rust code to `OUT_DIR`.
+//! and write the Rust code to `OUT_DIR` by default.
+#![cfg_attr(
+	feature = "build",
+	doc = "To generate a regular Rust module, see [`CatalogBuildOptions::with_output_file_path`]."
+)]
 //!
 #![cfg_attr(feature = "build", doc = "```no_run")]
 #![cfg_attr(not(feature = "build"), doc = "```ignore")]

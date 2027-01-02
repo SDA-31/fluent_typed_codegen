@@ -9,6 +9,7 @@ pub(crate) mod parents;
 mod patterns;
 mod pipeline;
 mod rules;
+mod rust_file;
 pub(crate) mod selection;
 
 pub use check::check;
