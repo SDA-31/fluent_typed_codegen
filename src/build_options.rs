@@ -1,17 +1,18 @@
 //! Overrides for one generation. The manifest remains the source of catalog policy.
-use crate::{BuildError, CatalogConfig, ConfigField, configuration::identifier, paths};
+use crate::{BuildError, CatalogConfig, ConfigField, build_io, configuration::identifier, paths};
 use fluent_typed::LintLevel;
 use std::path::{Path, PathBuf};
 
 /// Configure one invocation of [`crate::build_with_options`].
 ///
-/// Defaults read no files. At generation time the manifest selects the directory
+/// Defaults read no files. At generation time the manifest selects the input directory
 /// and startup locale unless overridden here. Repeated calls use the last value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use]
 pub struct CatalogBuildOptions {
 	pub(crate) startup_language: Option<String>,
 	pub(crate) translations_directory: Option<PathBuf>,
+	output_directory: Option<PathBuf>,
 	pub(crate) prefix: String,
 	pub(crate) descriptor_prefix: String,
 	pub(crate) lint_level: LintLevel,
@@ -23,6 +24,7 @@ impl Default for CatalogBuildOptions {
 		Self {
 			startup_language: None,
 			translations_directory: None,
+			output_directory: None,
 			prefix: "msg_".into(),
 			descriptor_prefix: "dsc_".into(),
 			lint_level: LintLevel::Strict,
@@ -41,6 +43,30 @@ impl CatalogBuildOptions {
 	/// Read FTL from this directory relative to the localization manifest.
 	pub fn with_translations_directory(mut self, path: impl Into<PathBuf>) -> Self {
 		self.translations_directory = Some(path.into());
+		self
+	}
+
+	/// Place the generated catalog in a dedicated subdirectory of Cargo's `OUT_DIR`.
+	///
+	/// The default writes directly to `OUT_DIR`. The `translations!` macro
+	/// and framework extensions keep their entry points in the root. They use
+	/// `include!` to reach the new directory. Use [`Self::with_translations_directory`]
+	/// to change where the generator reads FTL.
+	///
+	/// Use a relative path such as `"generated/texts"`. Empty paths, absolute
+	/// paths, parent components and symbolic links are rejected at build time.
+	/// Choose a directory separate from the default output files and folders.
+	///
+	/// ```no_run
+	/// use fluent_typed_codegen::{CatalogBuildOptions, try_build_with_options};
+	///
+	/// fn main() -> Result<(), fluent_typed_codegen::BuildError> {
+	///     let options = CatalogBuildOptions::default().with_output_directory("texts");
+	///     try_build_with_options(options)
+	/// }
+	/// ```
+	pub fn with_output_directory(mut self, path: impl Into<PathBuf>) -> Self {
+		self.output_directory = Some(path.into());
 		self
 	}
 
@@ -67,6 +93,63 @@ impl CatalogBuildOptions {
 	pub fn without_bidi_isolation(mut self) -> Self {
 		self.bidi_isolation = false;
 		self
+	}
+
+	pub(crate) fn cargo_output(
+		&self,
+		root: &Path,
+		extension: Option<&str>,
+	) -> Result<PathBuf, BuildError> {
+		let Some(relative) = &self.output_directory else {
+			return Ok(root.to_owned());
+		};
+
+		let name = BuildError::utf8(relative)?;
+
+		let invalid = || BuildError::Catalog {
+			path: root.into(),
+			message: format!(
+				"with_output_directory({relative:?}): expected a relative subdirectory of OUT_DIR"
+			),
+		};
+
+		if name.contains(':')
+			|| (!cfg!(windows) && name.contains('\\'))
+			|| name.chars().any(char::is_control)
+		{
+			return Err(invalid());
+		}
+
+		let path = build_io::output_path(root, relative).map_err(|error| match error {
+			BuildError::Io { ref source, .. }
+				if source.kind() == std::io::ErrorKind::InvalidInput =>
+			{
+				invalid()
+			}
+			other => other,
+		})?;
+		let first = relative.iter().next().ok_or_else(invalid)?;
+		let reserved = [
+			"translations.rs",
+			"locale_modules.rs",
+			".fluent-typed-codegen.json",
+			"modules",
+			"prepared",
+			"inputs",
+		];
+
+		if reserved
+			.into_iter()
+			.chain(extension)
+			.any(|entry| first.eq_ignore_ascii_case(entry))
+		{
+			return Err(BuildError::Catalog {
+				path,
+				message: format!("with_output_directory({relative:?}) overlaps a generated path"),
+			});
+		}
+
+		Ok(path)
 	}
 
 	pub(crate) fn apply(&self, config: &mut CatalogConfig, path: &Path) -> Result<(), BuildError> {

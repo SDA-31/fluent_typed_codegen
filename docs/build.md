@@ -111,7 +111,31 @@ The checkout's version must match both dependency requirements. Run
 
 ## Outputs and indexing
 
-Cargo places the generated files in `OUT_DIR` for the selected profile and target.
+Cargo selects `OUT_DIR` for each profile and target. By default the generator
+writes directly there. To group the catalog under `OUT_DIR/app/texts`, set
+the output directory in `build.rs`.
+
+```rust
+use fluent_typed_codegen::{CatalogBuildOptions, build_with_options};
+
+fn main() -> std::process::ExitCode {
+    let options = CatalogBuildOptions::default().with_output_directory("app/texts");
+    build_with_options(options)
+}
+```
+
+Keep `translations!(mod texts)` as it is. The Rust entry files in `OUT_DIR`
+include the selected files, so the [manual declaration](#include-generated-code-manually)
+and framework extensions also keep working. The generator tracks these
+entry files in `OUT_DIR/.fluent-typed-codegen.json`. Switching directories
+leaves previously selected subdirectories intact.
+
+Use a dedicated subdirectory. Absolute paths, `..`, symlinks and names that
+overlap the default outputs are rejected. To select the **input** FTL instead,
+use [`with_translations_directory`](#build-two-editions). For an explicit
+destination outside `OUT_DIR`, see [custom build tooling](#custom-build-tooling).
+
+The paths below are relative to the selected directory.
 
 | Output | Purpose |
 | --- | --- |

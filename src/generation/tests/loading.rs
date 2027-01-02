@@ -482,20 +482,44 @@ l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,
 [build-dependencies]
 l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,features=["build"]}}
 "#));
-	fixture.write("build.rs",r#"
+	fixture.write(
+		"build.rs",
+		r#"
 fn main() -> std::process::ExitCode {
     println!("cargo::rerun-if-env-changed=EDITION");
     let options=l10n::CatalogBuildOptions::default();
     match std::env::var("EDITION").unwrap().as_str() {
-        "a"=>l10n::build_with_options(options.with_startup_language("es-419").with_translations_directory("extended").without_bidi_isolation()),
-        "b"=>l10n::build_with_options(options.with_translations_directory("extended").with_startup_language("es-419").without_bidi_isolation()),
+        "a" => l10n::build_with_options(options
+            .with_output_directory("unused")
+            .with_output_directory("app/texts")
+            .with_startup_language("es-419")
+            .with_translations_directory("extended")
+            .without_bidi_isolation()),
+        "b" => l10n::build_with_options(options
+            .with_output_directory("second")
+            .with_translations_directory("extended")
+            .with_startup_language("es-419")
+            .without_bidi_isolation()),
         _=>l10n::build(),
     }
-}"#);
+}"#,
+	);
 	fixture.write("src/main.rs",r#"
 l10n::translations!(mod texts);
 fn main(){
-    let extended=std::env::var("EDITION").unwrap()!="base";
+    let edition=std::env::var("EDITION").unwrap();
+    let extended=edition!="base";
+    let root=std::path::Path::new(env!("OUT_DIR"));
+    let output=root.join(match edition.as_str() {
+        "a" => "app/texts",
+        "b" => "second",
+        _ => "",
+    });
+    assert!(!root.join("unused").exists());
+    for path in ["translations.rs","locale_modules.rs","modules/ui/translations.rs",
+                 "prepared/en/ui.ftl",".fluent-typed-codegen.json"] {
+        assert!(output.join(path).is_file(), "missing {path} under {output:?}");
+    }
     let locale=texts::Locale::default();
     let embedded=texts::embed_manifest!();
     let config=embedded.config();
