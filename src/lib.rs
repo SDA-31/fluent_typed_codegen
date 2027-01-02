@@ -36,7 +36,11 @@
 //! ## 2. build.rs
 //!
 //! Create `build.rs` beside `Cargo.toml`. Cargo runs it to check the catalogs
-//! and write the Rust code to `OUT_DIR`.
+//! and write the Rust code to `OUT_DIR` by default.
+#![cfg_attr(
+	feature = "build",
+	doc = "To generate a regular Rust module, see [`CatalogBuildOptions::with_output_file_path`]."
+)]
 //!
 #![cfg_attr(feature = "build", doc = "```no_run")]
 #![cfg_attr(not(feature = "build"), doc = "```ignore")]
@@ -128,11 +132,15 @@
 //!   checked descriptors and a report of excluded messages.
 //!   To inspect a key and its arguments, use a
 //!   [message descriptor](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#inspect-a-message).
-//!   Call [`try_format`](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error)
-//!   on the descriptor to handle a lookup or formatting error for one message.
+//!   Call `try_format` on the descriptor to handle a lookup or formatting error.
+#![cfg_attr(
+	feature = "runtime",
+	doc = "  See [`MessageInfo`] for metadata and [`FormatError`] for failures."
+)]
 //!
 //! # Translation guides
 //!
+//! - [Handle a formatting error](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/catalogs.md#handle-a-formatting-error) with a generated descriptor.
 //! - [Catalog settings](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/configuration.md#catalog-settings)
 //!   and [locale inheritance](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/locale-inheritance.md)
 //!   explain how to override just the regional differences.
@@ -173,6 +181,7 @@ Choose the entry point that fits your build.
 | Choose the input and output directories | Read [`Settings::from_manifest`] and call [`generate()`]. |
 | Add framework code | Implement [`Extension`] and call [`build_with_extension()`], [`try_build_with_extension()`] or [`generate_with_extension()`]. |
 | Validate translations | Call [`check()`] for the whole catalog or a specific locale and module. |
+| Write FTL bundles during a build | Pass [`FtlOutputOptions`] to [`CatalogBuildOptions::with_ftl_output`]. |
 | Prepare files for delivery | Call [`export()`] to write complete FTL files to a new or empty directory. |
 
 Both [`check()`] and [`export()`] can return `Ok` with an invalid report.
@@ -205,6 +214,9 @@ mod descriptors;
 pub use build_options::CatalogBuildOptions;
 #[cfg(feature = "build")]
 pub use catalog_schema::{Attribute, CatalogSchema, Definition, Message, Method, Module};
+/// Upstream FTL packaging modes for [`CatalogBuildOptions::with_ftl_output`].
+#[cfg(feature = "build")]
+pub use fluent_typed::FtlOutputOptions;
 #[cfg(feature = "build")]
 pub use generation::outcome::{Decision, Origin};
 mod errors;

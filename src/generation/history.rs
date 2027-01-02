@@ -55,6 +55,20 @@ impl<'a> Plan<'a> {
 		Self::new(output, &sources.catalog, &sources.parents, paths, extension)
 	}
 
+	pub(super) fn entry_points(
+		root: &'a Path,
+		sources: &CatalogSources,
+		extension: Option<&str>,
+	) -> Result<Self, BuildError> {
+		Self::new(
+			root,
+			&sources.catalog,
+			&sources.parents,
+			BTreeSet::new(),
+			extension,
+		)
+	}
+
 	fn new(
 		output: &'a Path,
 		catalog: &Path,

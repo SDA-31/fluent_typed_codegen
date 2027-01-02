@@ -482,20 +482,44 @@ l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,
 [build-dependencies]
 l10n={{package="fluent_typed_codegen",path={generator:?},default-features=false,features=["build"]}}
 "#));
-	fixture.write("build.rs",r#"
+	fixture.write(
+		"build.rs",
+		r#"
 fn main() -> std::process::ExitCode {
     println!("cargo::rerun-if-env-changed=EDITION");
     let options=l10n::CatalogBuildOptions::default();
     match std::env::var("EDITION").unwrap().as_str() {
-        "a"=>l10n::build_with_options(options.with_startup_language("es-419").with_translations_directory("extended").without_bidi_isolation()),
-        "b"=>l10n::build_with_options(options.with_translations_directory("extended").with_startup_language("es-419").without_bidi_isolation()),
+        "a" => l10n::build_with_options(options
+            .with_output_directory("unused")
+            .with_output_directory("app/texts")
+            .with_startup_language("es-419")
+            .with_translations_directory("extended")
+            .without_bidi_isolation()),
+        "b" => l10n::build_with_options(options
+            .with_output_directory("second")
+            .with_translations_directory("extended")
+            .with_startup_language("es-419")
+            .without_bidi_isolation()),
         _=>l10n::build(),
     }
-}"#);
+}"#,
+	);
 	fixture.write("src/main.rs",r#"
 l10n::translations!(mod texts);
 fn main(){
-    let extended=std::env::var("EDITION").unwrap()!="base";
+    let edition=std::env::var("EDITION").unwrap();
+    let extended=edition!="base";
+    let root=std::path::Path::new(env!("OUT_DIR"));
+    let output=root.join(match edition.as_str() {
+        "a" => "app/texts",
+        "b" => "second",
+        _ => "",
+    });
+    assert!(!root.join("unused").exists());
+    for path in ["translations.rs","locale_modules.rs","modules/ui/translations.rs",
+                 "prepared/en/ui.ftl",".fluent-typed-codegen.json"] {
+        assert!(output.join(path).is_file(), "missing {path} under {output:?}");
+    }
     let locale=texts::Locale::default();
     let embedded=texts::embed_manifest!();
     let config=embedded.config();
@@ -529,6 +553,54 @@ fn main(){
 			manifest
 		);
 	}
+
+	// The same dependency alias also works in a checked-in Rust module.
+	fixture.write(
+		"build.rs",
+		r#"
+fn main() -> std::process::ExitCode {
+    l10n::build_with_options(l10n::CatalogBuildOptions::default()
+        .with_output_directory("app/texts")
+        .with_ftl_output(l10n::FtlOutputOptions::multi_file("gen"))
+        .with_output_file_path("src/texts.rs"))
+}"#,
+	);
+	fixture.write(
+		"src/main.rs",
+		r#"
+#![deny(warnings)]
+mod texts;
+
+fn main() {
+    let ui = texts::Ui::from_manifest(texts::Locale::En, &texts::embed_manifest!()).unwrap();
+    assert!(ui.msg_greeting("Ada").contains("Ada"));
+    assert_eq!(ui.dsc_greeting().format("Ada"), ui.msg_greeting("Ada"));
+    let es = texts::Locale::Es;
+    let bytes = include_bytes!("../gen/es.ftl");
+    let translated = texts::Ui::new(es, es.ftl_bytes(texts::Ui::PATH, bytes).unwrap()).unwrap();
+    assert!(translated.msg_greeting("Ada").contains("Hola"));
+    assert_eq!(texts::MANIFEST_CONFIG, include_str!("../localization.toml"));
+}"#,
+	);
+	cargo(&fixture, &["run", "--offline", "--locked", "--quiet"]);
+
+	fixture.write(
+		"src/main.rs",
+		r#"
+mod texts;
+
+fn main() {
+    let _ui = texts::Ui::from_manifest(texts::Locale::En, &texts::embed_manifest!()).unwrap();
+}"#,
+	);
+	let result = run_cargo(&fixture, &["check", "--offline", "--locked", "--quiet"]);
+	let diagnostics = String::from_utf8_lossy(&result.stderr);
+	assert!(result.status.success(), "{diagnostics}");
+	assert!(
+		diagnostics.contains("method `msg_greeting` is never used"),
+		"{diagnostics}"
+	);
+	assert_eq!(diagnostics.matches("warning:").count(), 1, "{diagnostics}");
 }
 
 #[test]

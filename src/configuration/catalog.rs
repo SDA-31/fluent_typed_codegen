@@ -18,12 +18,13 @@ use toml_edit::{DocumentMut, Table};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogConfig {
 	/// Required `translations-directory`, relative to the configuration file.
-	/// Use `.` for locale folders beside the file.
+	/// Use `.` for locale folders beside the file. For a file-backed source,
+	/// [`crate::LocalizationManifest::file_path`] gives the path to that file.
 	pub translations_directory: PathBuf,
 	/// Canonical locale code whose messages and annotations define the typed API.
 	pub source_language: String,
 	/// Startup locale. At build time this sets both `Locale::default()` and
-	/// `DEFAULT_LANGUAGE`. Omitting `default-language` uses `source-language`.
+	/// `DEFAULT_LANGUAGE`. Omitting `default-language` uses [`Self::source_language`].
 	pub default_language: String,
 }
 

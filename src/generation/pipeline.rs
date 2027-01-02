@@ -28,7 +28,11 @@ use std::{
 /// Cargo runs this script when the configuration or translation files change.
 /// It writes generated files to `OUT_DIR`. Return the exit code so Cargo stops
 /// on failure. Diagnostics go to stderr. Use [`try_build`] to handle
-/// [`BuildError`] directly or [`generate`] to choose an output directory.
+/// [`BuildError`] directly. To choose a subdirectory for [`build_with_options`],
+/// set [`CatalogBuildOptions::with_output_directory`] in your build script.
+/// For a regular Rust module such as `src/l10n.rs`, set
+/// [`CatalogBuildOptions::with_output_file_path`]. Custom tools can supply
+/// an explicit destination to [`generate`].
 #[must_use = "return this exit code from build.rs main so generation failures stop the build"]
 pub fn build() -> ExitCode {
 	diagnostics::build_outcome(try_build(), &mut std::io::stderr().lock())
@@ -133,9 +137,8 @@ fn read_settings(package: &Path) -> Result<Settings, BuildError> {
 ///
 /// # Example
 ///
-/// Run the [example](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/generate)
-/// from the generator checkout. The first path selects the minimal
-/// application. The second tells the tool where to write its files.
+/// Run `generate` from the generator checkout. The first path selects the
+/// minimal application. The second tells the tool where to write its files.
 ///
 /// ```sh
 /// cargo run --locked --example generate -- examples/minimal target/generated
@@ -267,7 +270,24 @@ pub(super) fn generate_inner(
 		.map_err(|source| BuildError::io(crate::IoOperation::Write, &config_path, source))?;
 
 	build_io::create_dir_all(output)?;
-	let output = build_io::canonicalize(output)?;
+	let cargo_output = output;
+	let root = build_io::canonicalize(cargo_output)?;
+	let rust_file = options
+		.output_file_path
+		.as_deref()
+		.map(|path| super::rust_file::RustFile::prepare(package, path, &sources.root, &root))
+		.transpose()?;
+	let output = options.cargo_output(&root, filename)?;
+	let relative = output
+		.strip_prefix(&root)
+		.expect("validated output directory");
+	let mut entries = if output == root {
+		None
+	} else {
+		let entries = super::history::Plan::entry_points(&root, &sources, filename)?;
+		build_io::create_dir_all(&output)?;
+		Some(entries)
+	};
 
 	sources.plan_paths(&output)?;
 	let mut plan = super::history::Plan::prepare(&output, &sources, filename)?;
@@ -300,6 +320,16 @@ pub(super) fn generate_inner(
 		roots.push((filename, source::format(items, filename)?));
 	}
 
+	let source_file = if let Some(file) = rust_file {
+		let entry = roots.last().expect("generated catalog root");
+		let text = file.render(&entry.1, &roots[0].1, &modules)?;
+		Some((file, text))
+	} else {
+		None
+	};
+
+	let bundles = super::ftl::prepare(package, cargo_output, sources)?;
+
 	for module in &sources.modules {
 		plan.write(
 			&format!("prepared/{}/{}", module.language, module.path),
@@ -314,10 +344,37 @@ pub(super) fn generate_inner(
 			build_io::read(&module.scratch.path().join("translations.ftl"))?,
 		)?;
 	}
-	for (path, text) in roots {
+	for (path, text) in &roots {
 		plan.write(path, text)?;
 	}
-	for warning in plan.finish()? {
+
+	// Keep existing include! paths for translations! and framework adapters.
+	// Track the root files too, so disabling an extension retires its entry.
+	if let Some(entries) = &mut entries {
+		for (path, _) in roots {
+			let target = relative.join(path);
+			let target = BuildError::utf8(&target)?;
+			entries.write(path, format!("include!({target:?});\n"))?;
+		}
+	}
+
+	// Only the active Cargo entry points see every change of directory.
+	// Reporting both histories could repeat a parent change or report a stale one.
+	let warnings = plan.finish()?;
+	let warnings = match entries {
+		Some(entries) => entries.finish()?,
+		None => warnings,
+	};
+
+	if let Some(bundles) = bundles {
+		bundles.write(sources)?;
+	}
+
+	if let Some((file, text)) = source_file {
+		file.write(&text)?;
+	}
+
+	for warning in warnings {
 		println!("cargo::warning={warning}");
 	}
 	Ok(())

@@ -28,6 +28,7 @@ pub(super) fn variants<'a>(
 
 pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError> {
 	let variants = variants(sources.parents.keys())?;
+	let ftl = crate::generation::ftl::accessor(sources);
 	let startup = &sources.configuration.default_language;
 	let capacity = crate::CUSTOM_LOCALE_BYTES;
 	let identifiers: Vec<_> = variants
@@ -122,6 +123,8 @@ pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError
 		}
 
 		impl Locale {
+			#ftl
+
 			/// Iterate over compiled languages.
 			pub fn iter() -> ::std::slice::Iter<'static, Self> {
 				[#(Self::#identifiers,)*].iter()

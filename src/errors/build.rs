@@ -169,11 +169,17 @@ impl fmt::Display for ModuleMismatch {
 /// original input errors. Other variants identify the affected path, module
 /// or operation when available.
 ///
-/// See the [error handling examples](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/errors.md#typed-errors)
-/// for matching variants and displaying diagnostics.
+/// Use [`crate::CatalogReport::render`] to display grouped diagnostics.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum BuildError {
+	/// The application compressor rejected the prepared FTL bundle.
+	Compression {
+		/// Requested output file.
+		path: PathBuf,
+		/// Error returned by the compressor.
+		source: Box<dyn Error + 'static>,
+	},
 	/// A framework extension rejected the validated schema.
 	Extension {
 		/// Extension output requested by the caller.
@@ -532,6 +538,9 @@ impl fmt::Display for BuildError {
 				"generated Rust `{}`: unsupported opaque {node:?} (Verbatim); emit structured Rust syntax instead",
 				file.display()
 			),
+			Self::Compression { path, source } => {
+				write!(f, "{}: FTL compression failed: {source}", path.display())
+			}
 			Self::Extension { filename, source } => write!(f, "extension {filename}: {source}"),
 			Self::InvalidExtensionFilename { filename } => {
 				write!(f, "invalid extension output filename: {filename:?}")
@@ -564,7 +573,9 @@ impl fmt::Display for BuildError {
 impl Error for BuildError {
 	fn source(&self) -> Option<&(dyn Error + 'static)> {
 		match self {
-			Self::Extension { source, .. } => Some(source.as_ref()),
+			Self::Compression { source, .. } | Self::Extension { source, .. } => {
+				Some(source.as_ref())
+			}
 			Self::Validation { report } => report.causes().first().map(|error| error as _),
 			Self::Io { source, .. } => Some(source),
 			Self::Config { source, .. } => Some(source),

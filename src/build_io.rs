@@ -90,7 +90,7 @@ pub(super) fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> Resul
 	persist(path, contents.as_ref(), || check_output(path).map(|_| ())).map(|_| ())
 }
 
-fn persist(
+pub(super) fn persist(
 	path: &Path,
 	contents: &[u8],
 	check: impl FnOnce() -> Result<(), BuildError>,

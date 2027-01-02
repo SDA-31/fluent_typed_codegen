@@ -8,7 +8,14 @@
 ///
 /// # Load one language
 ///
-/// This example uses the [minimal application's catalogs](https://github.com/SDA-31/fluent_typed_codegen/tree/main/examples/minimal).
+/// Define `greeting` in the source language's `presentation/hud.ftl`.
+/// The type annotation makes `msg_greeting` accept a string.
+///
+/// ```ftl
+/// # $name (String) - Person to greet.
+/// greeting = Hello, { $name }!
+/// ```
+///
 /// The generated `embed_manifest!` macro embeds all languages.
 /// `from_manifest` parses the requested language.
 ///
@@ -55,8 +62,8 @@
 /// the whole tree.
 ///
 /// Calling `translations!` alone embeds no FTL. Without `embed_manifest!`,
-/// supply [files or bytes](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md)
-/// at runtime.
+/// pass a file-backed [`crate::LocalizationManifest`] to `from_manifest`
+/// or supply bytes directly to the generated module's `new` constructor.
 #[cfg(feature = "runtime")]
 #[macro_export]
 macro_rules! translations {
@@ -179,4 +186,18 @@ macro_rules! __declare_embedded {
 			$crate::LocalizationManifest::__embedded_static(RECIPE.3, &CONFIG)
 		};
 	};
+}
+
+// An allowed dead-code item counts as a live caller in rustc. Keep the
+// forwarding method in an external macro so its own unused warning stays
+// inside the macro while the real accessor in the application can warn.
+#[doc(hidden)]
+#[cfg(feature = "runtime")]
+#[macro_export]
+macro_rules! __descriptor_format {
+    ($(#[$attr:meta])* pub fn format $($rest:tt)*) => {
+        $(#[$attr])*
+        #[warn(dead_code)]
+        pub fn format $($rest)*
+    };
 }

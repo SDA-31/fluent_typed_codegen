@@ -13,10 +13,12 @@ mod directories;
 mod documentation;
 mod embedding;
 mod errors;
+mod ftl;
 mod incremental;
 mod leaf_api;
 mod loading;
 mod resolution;
+mod source_file;
 mod syntax;
 mod upstream;
 

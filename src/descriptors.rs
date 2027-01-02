@@ -66,7 +66,7 @@ fn signature(method: &Method, namespace: TokenStream) -> (syn::Signature, Type) 
 	(signature, result)
 }
 
-fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
+fn formatter(method: &Method, implementation: &Ident, standalone: bool) -> TokenStream {
 	let (signature, result) = signature(method, quote!(super));
 	let direct = method.ident();
 	let parameters = method.arguments().map(|(_, id, _)| id);
@@ -76,7 +76,7 @@ fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
 		parse_quote!(-> ::std::result::Result<#result, __fluent_codegen::fluent_typed::L10nError>);
 	let body = fallible::body(method, implementation, &result);
 	let docs = format!("Format this translation with the same arguments as `{direct}`.");
-	quote! {
+	let forwarding = quote! {
 		#[doc = #docs]
 		///
 		/// # Panics
@@ -86,6 +86,15 @@ fn formatter(method: &Method, implementation: &Ident) -> TokenStream {
 		pub #signature {
 			self.owner().#direct(#(#parameters),*)
 		}
+	};
+	let forwarding = if standalone {
+		quote!(__fluent_codegen::__descriptor_format! { #forwarding })
+	} else {
+		forwarding
+	};
+
+	quote! {
+		#forwarding
 
 		/// Format this translation with the same arguments and output as [`format`](Self::format).
 		///
@@ -141,6 +150,7 @@ impl Output {
 		implementation: &Ident,
 		message: &Message,
 		attr: Option<&Attribute>,
+		standalone: bool,
 	) {
 		let name = last(attr.map_or_else(|| message.type_path(), Attribute::type_path));
 		let method = match attr {
@@ -160,7 +170,7 @@ impl Output {
 			let ty = last(a.type_path());
 			quote!(#field: #ty::new(owner))
 		});
-		let format = method.map(|method| formatter(method, implementation));
+		let format = method.map(|method| formatter(method, implementation, standalone));
 		let docs = description(message, attr);
 		self.views.push(quote! {
 			/// Read-only descriptor fields.
@@ -212,7 +222,7 @@ impl Output {
 	}
 }
 
-pub(crate) fn render(module: &Module, implementation: &Ident) -> TokenStream {
+pub(crate) fn render(module: &Module, implementation: &Ident, standalone: bool) -> TokenStream {
 	let owner = last(module.type_path());
 	let space = module.accessors().last().unwrap();
 	let mut out = Output::default();
@@ -226,9 +236,9 @@ pub(crate) fn render(module: &Module, implementation: &Ident) -> TokenStream {
 				#space::#name::new(self)
 			}
 		});
-		out.add(owner, implementation, message, None);
+		out.add(owner, implementation, message, None, standalone);
 		for attribute in message.attributes() {
-			out.add(owner, implementation, message, Some(attribute));
+			out.add(owner, implementation, message, Some(attribute), standalone);
 		}
 	}
 	let Output {
