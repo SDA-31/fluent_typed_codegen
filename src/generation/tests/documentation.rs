@@ -29,6 +29,7 @@ fn assert_documented(items: &[Item]) {
 	for item in items {
 		let (visibility, attributes) = match item {
 			Item::Const(item) => (&item.vis, &item.attrs),
+			Item::Fn(item) => (&item.vis, &item.attrs),
 			Item::Struct(item) => (&item.vis, &item.attrs),
 			Item::Enum(item) => {
 				for variant in &item.variants {

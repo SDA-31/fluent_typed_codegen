@@ -183,7 +183,8 @@ fn term_cases(root: &Path) {
 	let region = terms::Locale::default();
 
 	assert_eq!(region, terms::Locale::RuKz);
-	assert_eq!(terms::SOURCE_LANGUAGE, "en");
+	assert_eq!(terms::Locale::SOURCE, terms::Locale::En);
+	assert_eq!(terms::Locale::SOURCE.as_ref(), terms::SOURCE_LANGUAGE);
 	assert_eq!(embedded.config().default_language, region.as_ref());
 
 	let menu = terms::Menu::from_manifest(region, &embedded).unwrap();

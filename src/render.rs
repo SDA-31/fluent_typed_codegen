@@ -6,7 +6,7 @@ use crate::{
 use proc_macro2::TokenStream;
 use quote::quote;
 use std::collections::BTreeMap;
-use syn::{Ident, Path, parse_quote};
+use syn::{Ident, Path, ext::IdentExt, parse_quote};
 
 pub(super) fn render(
 	root: &Node,
@@ -63,6 +63,31 @@ pub(super) fn render(
 		catalog.validate_items(&items)?;
 	}
 
+	// Existing adapters may already supply this constructor at the root.
+	let has_manifest = items.iter().any(
+		|item| matches!(item, syn::Item::Fn(function) if function.sig.ident.unraw() == "manifest"),
+	);
+	let manifest = (!has_manifest).then(|| {
+		quote! {
+			/// Describe the external FTL files using the settings selected at build time.
+			///
+			/// This uses the package-relative [`MANIFEST_PATH`] without opening the TOML
+			/// or any FTL files. [`Translations::from_manifest`] reads complete files
+			/// relative to the working directory. Use [`LocalizationManifest::from_config`]
+			/// to supply another location.
+			pub fn manifest() -> LocalizationManifest {
+				let config = __fluent_codegen::CatalogConfig {
+					translations_directory: TRANSLATIONS_DIRECTORY.into(),
+					source_language: SOURCE_LANGUAGE.into(),
+					default_language: DEFAULT_LANGUAGE.into(),
+				};
+
+				LocalizationManifest::from_package(config, MANIFEST_PATH)
+					.expect("build-validated catalog path")
+			}
+		}
+	});
+
 	Ok(quote! {
 		#(#imports)*
 
@@ -94,6 +119,7 @@ pub(super) fn render(
 		}
 
 		#errors
+		#manifest
 		#embedding
 		#tree
 		#constructors

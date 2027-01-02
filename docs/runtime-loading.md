@@ -7,6 +7,9 @@ Each recipe uses the [Get Started](../README.md#get-started) catalogs
 and replaces `src/main.rs`. Keep `build.rs` and Cargo metadata. Run
 `cargo run` in the application directory unless a recipe specifies a different command.
 
+Keep `runtime` on the application dependency. The only recipe that adds
+`manifest` is [Read `localization.toml` at runtime](#read-localizationtoml-at-runtime).
+
 The build resolves [locale inheritance](locale-inheritance.md) and
 [translation rules](translation-rules.md) before your application starts.
 Embedding includes those results. For partial source catalogs stored as
@@ -16,7 +19,8 @@ first. Message accessors never open files or load another module.
 | What you want | Entry point |
 | --- | --- |
 | Small application with no runtime files | [Explicit embedding](#embed-one-module) or the README's whole-language example |
-| A runtime directory described by TOML | [File manifest](#read-files-through-a-manifest) |
+| External files in the layout selected at build time | [Load external FTL files](#load-external-ftl-files) |
+| A configuration file supplied with the application | [Read `localization.toml` at runtime](#read-localizationtoml-at-runtime) |
 | Bytes from your own file/archive/network code | [One module from bytes](#load-one-module-from-bytes) |
 | A language installed after the build | [External language packs](#install-a-language-after-the-build) |
 | Compatible messages in an older file | [Partial loading](#use-an-older-translation) |
@@ -27,65 +31,72 @@ first. Message accessors never open files or load another module.
 | A custom store or service | [Storage and schema](#choose-storage-separately-from-the-schema) |
 | A setup or loading error | [Troubleshooting](troubleshooting.md) |
 
-## Read files through a manifest
+## Load external FTL files
 
-First replace only the `fluent_typed_codegen` entry under `[dependencies]` with:
-
-```toml
-fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime", "manifest"] }
-```
-
-Keep the `[build-dependencies]` entry unchanged. The `manifest` feature enables
-TOML parsing in the application; enabling `build` in the build script does not
-enable runtime TOML parsing.
-
-The README catalogs already contain complete modules. With partial inputs,
-point the file manifest at the [exported tree](cli.md#export-complete-files).
-Runtime constructors read a single ready file per module and locale.
-
-Use this `src/main.rs` for the README catalogs.
+Use `texts::manifest()` when the files follow the same layout as at build time.
+The `runtime` feature from Get Started is enough. Ship the complete FTL files
+in their language folders. The installed application needs no TOML file.
 
 ```rust
-use fluent_typed_codegen::LocalizationManifest;
-
 fluent_typed_codegen::translations!(pub mod texts);
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let manifest = LocalizationManifest::from_file(texts::MANIFEST_PATH)?;
+fn main() -> Result<(), texts::LoadError> {
+    let manifest = texts::manifest();
     let hud = texts::presentation::Hud::from_manifest(texts::Locale::En, &manifest)?;
     println!("{}", hud.msg_greeting("Ada"));
     Ok(())
 }
 ```
 
-`from_file` reads the TOML and creates a `LocalizationManifest`, a description of
-the source. It does not read any FTL or create a translation catalog. The next
-line reads, validates and parses only `en/presentation/hud.ftl`.
-
-To load a complete language instead, replace the `hud` and `println!` lines with:
+`texts::manifest()` uses the settings from the build, including any
+[overrides](build.md#build-two-editions). It opens no files. `Hud::from_manifest`
+reads and validates just `assets/localizations/en/presentation/hud.ftl`.
+To load all English modules, use these two lines in place of the HUD call and its output.
 
 ```rust
 let translations = texts::Translations::from_manifest(texts::Locale::En, &manifest)?;
 println!("{}", translations.presentation().hud().msg_greeting("Ada"));
 ```
 
-`MANIFEST_PATH` retains the package-relative build setting. This recipe runs from
-the consuming package directory. `from_file` resolves relative paths from the
-process's working directory. Ship the TOML alongside the translation tree
-and pass its installed path. File reads are synchronous.
+File reads are synchronous. Paths start at the working directory, so run this
+example from the package root. To relocate the files, pass your `CatalogConfig`
+and a path such as `"data/localization.toml"` to `LocalizationManifest::from_config`.
+It resolves `translations-directory` relative to the parent of that path.
+The TOML file itself can be absent.
 
-If the application already has the configuration, you can ship just the FTL
-files. Use `LocalizationManifest::parse(text, origin)` for TOML text or
-`LocalizationManifest::from_config(config, origin)` for a `CatalogConfig`.
-Only the first of these two calls needs the `manifest` feature. Both use the
-parent of `origin` to locate translations. Include the filename in `origin`
-even when the TOML file is absent.
+<a name="read-files-through-a-manifest"></a>
+
+## Read `localization.toml` at runtime
+
+Use this option if an installed TOML file determines where to find the FTL
+files. Enable the TOML parser on the application dependency in `Cargo.toml`.
+Keep `[build-dependencies]` unchanged.
+
+```toml
+fluent_typed_codegen = { version = "0.4.0", default-features = false, features = ["runtime", "manifest"] }
+```
+
+In the [external files example](#load-external-ftl-files), change only the line
+that creates the manifest.
+
+```rust
+let manifest = texts::LocalizationManifest::from_file(texts::MANIFEST_PATH)?;
+```
+
+`MANIFEST_PATH` is the package-relative path from Cargo metadata. Pass the
+installed path if it differs. `from_file` reads only the TOML. If you already
+have its text, use `texts::LocalizationManifest::parse(text, origin)`, where
+`origin` includes the filename. Both calls require `manifest` and resolve
+relative paths from the TOML file's directory.
+
+The parser reads the supplied settings. It does not apply `build.rs` overrides,
+change `Locale::default()` or resolve inheritance. For partial source files,
+[export complete modules](cli.md#export-complete-files) before shipping them.
 
 ## Load one module from bytes
 
-This recipe needs no `manifest` feature. Replace the file read with your own
-download, decryption or decompression step when needed; pass readable FTL bytes
-to the constructor.
+Pass readable FTL bytes to the constructor. You can replace the file read
+with a download, decryption or decompression step.
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);
@@ -217,8 +228,7 @@ underlying Fluent error when available.
 
 ## Load a complete language from pairs
 
-This recipe also needs no `manifest` feature. The setup has one FTL file per
-language, so one pair is its complete module set:
+The example has one FTL file per language, so one pair supplies every module.
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);
@@ -277,11 +287,8 @@ language instead when retaining the entire set is too expensive.
 
 ## Embed one module
 
-Embedding needs no `manifest` feature and performs no runtime filesystem reads.
-The macro uses the manifest already processed by `build.rs`; it takes no runtime
-path or `LocalizationManifest` value.
-
-Use generator 0.4.0 in both normal and build dependencies for this recipe.
+The macro embeds the files prepared by `build.rs`. It takes no runtime path
+or `LocalizationManifest` value. Loading an embedded module reads no files.
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);
@@ -323,7 +330,7 @@ on unload. The macro is available only inside the crate declaring `translations!
 
 With the generated API, lazy loading means your application calls a constructor
 when a module is needed. There is no background loader or special `Lazy` type.
-The example below uses the `manifest` dependency feature from the file recipe.
+This example uses the [same file layout](#load-external-ftl-files) as Get Started.
 
 ```rust
 use fluent_typed_codegen::LocalizationManifest;
@@ -351,9 +358,9 @@ impl Screen {
     }
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), texts::LoadError> {
     let mut screen = Screen {
-        manifest: LocalizationManifest::from_file("assets/localizations/localization.toml")?,
+        manifest: texts::manifest(),
         locale: Locale::En,
         hud: None,
     };
@@ -381,9 +388,8 @@ current text on failure. There is no automatic fallback or eviction policy.
 
 ## Validate without keeping a catalog
 
-Validation is useful for checking a downloaded translation pack before saving
-it. It still parses the input and uses temporary memory. This recipe needs no
-`manifest` feature:
+Use `validate` to check a downloaded translation pack before saving it.
+Validation parses the input and uses temporary memory.
 
 ```rust
 fluent_typed_codegen::translations!(pub mod texts);

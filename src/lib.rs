@@ -122,9 +122,11 @@
 //!
 //! - **Embedded files.** Use [`translations!`] to declare the module.
 //!   Choose the entire catalog or [embed one module](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#embed-one-module).
-//! - **External files.** A [`LocalizationManifest`] describes the source.
-//!   [Load a single module](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#read-files-through-a-manifest)
-//!   or pass [bytes from an archive](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes).
+//! - **External files.** Use `texts::manifest()` for the layout selected by
+//!   `build.rs`. The `from_manifest` call reads the FTL files. Both calls need
+//!   only `runtime`. See [`LocalizationManifest::from_config`] for a custom location.
+//! - **Custom storage.** Supply [bytes from an archive](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#load-one-module-from-bytes)
+//!   or inspect the source with [`LocalizationManifest`].
 //! - **Updates.** Validate replacement text before switching catalogs.
 //!   Changes to compiled languages, module paths or typed arguments require regeneration.
 //!   An application can also [install a new language](https://github.com/SDA-31/fluent_typed_codegen/blob/main/docs/runtime-loading.md#install-a-language-after-the-build)

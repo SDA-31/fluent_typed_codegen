@@ -34,9 +34,11 @@ pub enum PathOrigin {
 ///   `texts::embed_manifest!()` for all modules. With `runtime` enabled,
 ///   [`crate::translations!`] shows how to select just one module.
 ///   Inspect the result with [`Self::embedded_modules`].
-/// - **On disk.** Enable `manifest` to use `from_file` or `parse`. If you
-///   already have the configuration, use [`Self::from_config`].
-///   Provide complete FTL files for the locale you want to load.
+/// - **On disk.** Use `texts::manifest()` for the layout selected at build time.
+///   Supply complete FTL files for each requested module. To change the
+///   location, use [`Self::from_config`] with your own configuration.
+/// - **Runtime TOML.** Enable `manifest` to read an installed TOML file with
+///   `from_file` or to parse TOML text with `parse`.
 /// - **Framework adapters.** Use [`Self::from_package`] for a path relative to
 ///   the Cargo package. Inspect [`Self::path_origin`] before mapping the path.
 /// - **Custom storage.** Use [`Self::config`] and [`Self::file_path`] to

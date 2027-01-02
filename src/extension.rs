@@ -16,6 +16,18 @@ pub struct Scope {
 	pub module_path: Option<String>,
 }
 
+impl Scope {
+	/// Whether this scope is a direct child of `parent` in the same catalog.
+	///
+	/// This compares the generated accessor path, including raw identifiers.
+	/// Filter the scopes in their original order to preserve declaration order.
+	pub fn is_child_of(&self, parent: &Self) -> bool {
+		self.accessors
+			.split_last()
+			.is_some_and(|(_, ancestors)| ancestors == parent.accessors)
+	}
+}
+
 /// Generate a second Rust module for a framework integration.
 ///
 /// Call [`build_with_extension`](crate::build_with_extension) from `build.rs` or
@@ -106,7 +118,8 @@ pub trait Extension {
 
 	/// Items appended at the root, with root-first depth-first wrapper descriptors.
 	/// Siblings are ordered by normalized Rust identifiers; locale and message
-	/// payload types are excluded from `scopes`.
+	/// payload types are excluded from `scopes`. If this hook or [`Self::schema_items`]
+	/// supplies a root `fn manifest`, the adapter keeps its own constructor.
 	fn root_items(&self, _scopes: &[Scope]) -> Vec<Item> {
 		Vec::new()
 	}

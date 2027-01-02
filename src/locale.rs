@@ -30,6 +30,8 @@ pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError
 	let variants = variants(sources.parents.keys())?;
 	let ftl = crate::generation::ftl::accessor(sources);
 	let startup = &sources.configuration.default_language;
+	let (_, source) = names(&sources.configuration.source_language)?;
+	let source = format_ident!("{source}");
 	let capacity = crate::CUSTOM_LOCALE_BYTES;
 	let identifiers: Vec<_> = variants
 		.keys()
@@ -123,6 +125,10 @@ pub(super) fn render(sources: &CatalogSources) -> Result<TokenStream, BuildError
 		}
 
 		impl Locale {
+			/// Language whose Fluent files define the typed API.
+			/// The startup language selected by `Self::default()` may differ.
+			pub const SOURCE: Self = Self::#source;
+
 			#ftl
 
 			/// Iterate over compiled languages.

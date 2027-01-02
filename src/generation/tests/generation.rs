@@ -282,6 +282,7 @@ fn extension_entrypoint_is_generated_without_changing_raw_outputs() {
 	let manifest = fs::read(output.join("locale_modules.rs")).unwrap();
 
 	assert!(entrypoint.contains("// custom adapter"));
+	assert!(entrypoint.contains("pub fn manifest()"));
 	assert!(entrypoint.contains("#[allow(dead_code)]"));
 	assert!(entrypoint.contains("include!(\"modules/ui/main/translations.rs\")"));
 	assert!(entrypoint.contains("include!(\"locale_modules.rs\")"));
@@ -301,6 +302,38 @@ fn extension_entrypoint_is_generated_without_changing_raw_outputs() {
 		fs::read(output.join("locale_modules.rs")).unwrap(),
 		manifest
 	);
+}
+
+#[test]
+fn an_adapter_can_supply_its_own_manifest_without_shadowing_the_plain_constructor() {
+	struct Adapter;
+
+	impl crate::Extension for Adapter {
+		fn filename(&self) -> &str {
+			"adapter.rs"
+		}
+
+		fn root_items(&self, _: &[crate::Scope]) -> Vec<Item> {
+			vec![parse_quote! {
+				pub fn manifest() -> LocalizationManifest {
+					embed_manifest!()
+				}
+			}]
+		}
+	}
+
+	let fixture = Fixture::new();
+	let settings = fixture.catalogs();
+	let output = fixture.0.join("generated");
+	crate::generate_with_extension(&fixture.0, &output, &settings, &Adapter).unwrap();
+
+	let adapter = fs::read_to_string(output.join("adapter.rs")).unwrap();
+	let plain = fs::read_to_string(output.join("translations.rs")).unwrap();
+
+	assert_eq!(adapter.matches("pub fn manifest()").count(), 1);
+	assert!(adapter.contains("embed_manifest!()"));
+	assert_eq!(plain.matches("pub fn manifest()").count(), 1);
+	assert!(plain.contains("LocalizationManifest::from_package"));
 }
 
 #[test]

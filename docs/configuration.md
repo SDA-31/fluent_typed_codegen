@@ -59,7 +59,11 @@ skips hidden directories such as `.history` and rejects symbolic links.
 With the settings above, `texts::Locale::default()` returns `texts::Locale::EsMx`
 and `texts::DEFAULT_LANGUAGE` is `"es-MX"`. Omitting `default-language` selects
 `texts::Locale::En` and sets `texts::DEFAULT_LANGUAGE` to `"en"`. An empty
-value is an error. In both cases, `texts::SOURCE_LANGUAGE` is `"en"`.
+value is an error.
+
+In both cases, `texts::Locale::SOURCE` is `texts::Locale::En`. Its tag is
+`texts::SOURCE_LANGUAGE` (`"en"`). Use the typed constant to load the language
+that defines the generated API, even when the startup language differs.
 
 [Get Started](../README.md#4-use-the-generated-api) passes `Locale::default()`
 to `Translations::from_manifest`. This default is fixed at build time.

@@ -182,7 +182,7 @@ and [return one source file](examples/regional-menu/README.md#return-one-source-
 
 The [Get Started](#get-started) application embeds every compiled language
 and parses only the one you select. You can also [embed one module](docs/runtime-loading.md#embed-one-module)
-or [read files at runtime](docs/runtime-loading.md#read-files-through-a-manifest).
+or [load external FTL files](docs/runtime-loading.md#load-external-ftl-files) with `texts::manifest()`.
 
 To [install a language after the build](docs/runtime-loading.md#install-a-language-after-the-build),
 ship [complete files](docs/cli.md#export-complete-files) matching the compiled
